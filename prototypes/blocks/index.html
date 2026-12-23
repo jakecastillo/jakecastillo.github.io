@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Jake Castillo, Software Engineer</title>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..850&display=swap"
+  />
+  <style>
+    :root {
+      --g: #2440e0;
+      --t: #fff;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    html {
+      background: var(--g);
+    }
+    body {
+      color: var(--t);
+      font:
+        450 18px/1.5 Archivo,
+        system-ui,
+        sans-serif;
+      overflow-x: hidden;
+    }
+    ::selection {
+      background: #14141a;
+      color: #fff;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    main {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+    a,
+    button,
+    li[data-b] {
+      pointer-events: auto;
+      color: inherit;
+    }
+    #behind {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #behind div {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 11vh;
+      text-align: center;
+      font-size: 8.3vw;
+      visibility: hidden;
+      white-space: nowrap;
+    }
+    h1,
+    h2,
+    #behind div {
+      font-weight: 830;
+      font-stretch: 125%;
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+    }
+    h2 {
+      font-size: clamp(34px, 5vw, 86px);
+      text-wrap: balance;
+      max-width: 11ch;
+    }
+    h2 span:not(.sr) {
+      display: inline-block;
+    }
+    details {
+      margin-top: 18px;
+      max-width: 430px;
+      pointer-events: auto;
+    }
+    summary {
+      font-weight: 700;
+      cursor: pointer;
+      padding: 10px 0;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+      list-style: none;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    details ul {
+      padding: 10px 18px 12px 20px;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    details li + li {
+      margin-top: 8px;
+    }
+    .sub {
+      display: none;
+    }
+    .sub.on {
+      display: block;
+    }
+    .try {
+      margin-top: auto;
+      font-weight: 650;
+    }
+    .cred {
+      font-size: 16px;
+      line-height: 1.55;
+      margin-top: 20px;
+    }
+    header {
+      position: fixed;
+      z-index: 4;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: clamp(14px, 2vw, 28px) clamp(18px, 3vw, 48px);
+      font-weight: 650;
+      pointer-events: none;
+    }
+    nav {
+      display: flex;
+      gap: 26px;
+    }
+    header a {
+      text-decoration: none;
+      padding: 8px 0;
+    }
+    header a:hover,
+    .row a:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 6px;
+    }
+    section {
+      position: relative;
+    }
+    .in {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      padding: clamp(76px, 11vh, 120px) clamp(18px, 3vw, 48px)
+        clamp(20px, 3vw, 44px);
+      display: flex;
+      flex-direction: column;
+    }
+    p {
+      max-width: 38ch;
+      margin-top: 18px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 28px;
+      margin-top: 16px;
+      font-weight: 700;
+    }
+    .row a {
+      padding: 10px 0;
+      text-underline-offset: 6px;
+      text-decoration-thickness: 2px;
+    }
+    #hero .in {
+      padding-bottom: 3.4vh;
+    }
+    h1 {
+      font-size: 8.3vw;
+      text-align: center;
+      margin-top: auto;
+      white-space: nowrap;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    #hero .side {
+      position: absolute;
+      left: clamp(18px, 3vw, 48px);
+      top: 45%;
+      width: 25ch;
+    }
+    #hero .side p {
+      margin: 0;
+    }
+    #hero .hint {
+      position: absolute;
+      right: clamp(18px, 3vw, 48px);
+      top: 45%;
+      width: 17ch;
+      text-align: right;
+      margin: 0;
+    }
+    .r {
+      align-items: flex-end;
+    }
+    .r > * {
+      width: min(580px, 42vw);
+      max-width: none;
+    }
+    .r p {
+      padding-right: 4vw;
+    }
+    .wide h2 {
+      max-width: none;
+    }
+    #tools {
+      list-style: none;
+      padding: 0;
+      margin-top: 22px;
+      columns: 2;
+      column-gap: 24px;
+      max-width: 440px;
+      font-weight: 620;
+    }
+    #tools li {
+      padding: 4px 8px;
+      margin-left: -8px;
+      break-inside: avoid;
+      cursor: default;
+    }
+    #tools li.on {
+      background: #14141a;
+      color: #fff;
+    }
+    ol {
+      list-style: none;
+      padding: 0;
+      margin-top: 26px;
+    }
+    ol li {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 0 14px;
+      padding: 11px 0;
+    }
+    ol li.on i {
+      transform: none;
+    }
+    ol i {
+      transform: scale(0.55);
+      transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+      width: 18px;
+      height: 18px;
+      margin-top: 4px;
+      background: var(--c);
+    }
+    ol b {
+      font-weight: 780;
+    }
+    ol span {
+      grid-column: 2;
+    }
+    #off {
+      justify-content: flex-end;
+    }
+    #hob {
+      min-height: 86px;
+    }
+    #tag {
+      position: fixed;
+      z-index: 5;
+      left: 0;
+      top: 0;
+      padding: 8px 13px;
+      background: #14141a;
+      color: #fff;
+      font-size: 15px;
+      line-height: 1.3;
+      pointer-events: none;
+      opacity: 0;
+      white-space: nowrap;
+    }
+    #tag b {
+      display: block;
+      font-size: 18px;
+    }
+    #snd {
+      position: fixed;
+      z-index: 5;
+      right: clamp(18px, 3vw, 48px);
+      bottom: 18px;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 0;
+      background: #14141a;
+      color: #fff;
+      font:
+        650 15px Archivo,
+        system-ui,
+        sans-serif;
+      cursor: pointer;
+    }
+    :focus-visible {
+      outline: 3px solid currentColor;
+      outline-offset: 4px;
+    }
+    #contact h2 {
+      font-size: clamp(40px, 6.6vw, 116px);
+      max-width: 9ch;
+    }
+    @media (max-width: 760px) {
+      body {
+        font-size: 16px;
+      }
+      nav a:nth-child(2),
+      nav a:nth-child(3) {
+        display: none;
+      }
+      nav {
+        gap: 18px;
+      }
+      #behind div {
+        font-size: 15.5vw;
+        top: 70px;
+        white-space: normal;
+        line-height: 0.9;
+      }
+      h1 {
+        font-size: 15.5vw;
+        white-space: normal;
+        line-height: 0.9;
+        text-align: left;
+      }
+      #behind div {
+        text-align: left;
+        padding: 0 18px;
+      }
+      #hero .side {
+        position: static;
+        width: auto;
+        margin-top: 12px;
+      }
+      #hero .hint {
+        display: none;
+      }
+      #hero .in {
+        padding-bottom: 16px;
+      }
+      .r {
+        align-items: flex-start;
+      }
+      .r > * {
+        width: auto;
+      }
+      .r p {
+        padding-right: 0;
+      }
+      #behind div[data-s="7"] {
+        font-size: 12vw;
+      }
+      p {
+        margin-top: 12px;
+      }
+      #tools {
+        margin-top: 12px;
+        font-size: 15px;
+      }
+      #tools li {
+        padding: 2px 8px;
+      }
+      ol {
+        margin-top: 12px;
+        font-size: 15px;
+      }
+      ol li {
+        padding: 6px 0;
+      }
+      #contact .in {
+        padding-bottom: 80px;
+      }
+      #hob {
+        padding-right: 0;
+        margin-bottom: 58px;
+      }
+      .try {
+        margin-top: 10px;
+      }
+      details ul {
+        font-size: 15px;
+      }
+      .cred {
+        font-size: 14px;
+        margin-top: 10px;
+      }
+      #hero ~ * {
+        --x: 0;
+      }
+      #snd {
+        right: 14px;
+        bottom: 14px;
+      }
+    }
+    .home #snd {
+      display: none;
+    }
+  </style>
+  <div id="behind" aria-hidden="true">
+    <div data-s="0">Complex systems.</div>
+    <div data-s="7">Photography</div>
+    <div data-s="8">Video games</div>
+    <div data-s="9">Cars</div>
+  </div>
+  <canvas id="c" aria-hidden="true"></canvas>
+  <div id="tag"></div>
+  <header>
+    <a href="#hero">Jake Castillo</a>
+    <nav aria-label="Main">
+      <a href="#work">Work</a><a href="#skills">Skills</a
+      ><a href="#history">History</a><a href="#contact">Contact</a>
+    </nav>
+  </header>
+  <main>
+    <section id="hero" style="height: 135vh">
+      <div class="in">
+        <h1><span class="sr">Complex systems. </span>Clear solutions.</h1>
+        <div class="side">
+          <p>
+            I turn complex requirements into working solutions, connecting cloud
+            platforms, applications, and applied AI from architecture through
+            implementation.
+          </p>
+          <div class="row">
+            <a href="#work">Explore my work</a
+            ><a href="mailto:jakecast@hawaii.edu">Email me</a>
+          </div>
+        </div>
+        <p class="hint">Drag to turn it.<br />One piece is loose.</p>
+      </div>
+    </section>
+    <section id="skills" style="height: 480vh">
+      <div class="in">
+        <h2 id="gname">Tools I work with.</h2>
+        <ul id="tools"></ul>
+      </div>
+    </section>
+    <section id="work" style="height: 210vh">
+      <div class="in">
+        <h2>Build on what exists.</h2>
+        <p>
+          A new solution rarely starts from a blank page. I’m interested in what
+          needs to change, what must keep working, and where the two meet.
+        </p>
+        <details>
+          <summary>Architecture and integration</summary>
+          <ul>
+            <li>
+              Collaborating on integration solutions under technical, business,
+              and regulatory constraints.
+            </li>
+            <li>
+              Connecting existing applications with third-party services and
+              translating requirements into technical documentation.
+            </li>
+            <li>
+              Designing cloud infrastructure to support application
+              requirements.
+            </li>
+          </ul>
+        </details>
+        <p class="try">Click a build to knock it over.</p>
+      </div>
+    </section>
+    <section style="height: 200vh">
+      <div class="in r">
+        <h2>AI as part of the application.</h2>
+        <p>
+          I’m interested in where LLMs and agents can help people do useful
+          work, and how to evaluate the result, connect it to existing
+          workflows, and operate it securely.
+        </p>
+        <details>
+          <summary>Across the application layer</summary>
+          <ul>
+            <li>
+              Building dashboards and portals that make information accessible
+              to users.
+            </li>
+            <li>
+              Developing APIs for artifacts and media, including storage and
+              streaming.
+            </li>
+            <li>
+              Implementing data flows and event replay to support application
+              behavior.
+            </li>
+          </ul>
+        </details>
+      </div>
+    </section>
+    <section style="height: 380vh">
+      <div class="in">
+        <div class="sub on">
+          <h2>Security, by design.</h2>
+          <p>
+            I want the secure path to be practical for the people building on
+            it. That means bringing feedback into everyday development, when
+            there’s still time to act on it.
+          </p>
+        </div>
+        <div class="sub">
+          <h2>Make issues visible early.</h2>
+          <p>
+            My delivery work spans the path from a repository change to a
+            running application, with responsibilities that continue into
+            production support.
+          </p>
+          <details>
+            <summary>Delivery and operations</summary>
+            <ul>
+              <li>
+                Authoring shared security checks that adapt to repository
+                changes and different languages.
+              </li>
+              <li>
+                Shipping application pipelines with code analysis, database
+                migrations, and end-to-end verification.
+              </li>
+              <li>
+                Building load-testing and cost-management tools, and using
+                performance data to improve maintenance routines.
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section id="history" style="height: 280vh">
+      <div class="in r">
+        <h2>My work history.</h2>
+        <ol id="roles">
+          <li style="--c: #ffc233">
+            <i></i><b>CIMP Intern, DataHouse</b><span>January to May 2020</span>
+          </li>
+          <li style="--c: #f4532e">
+            <i></i><b>Summer Intern, DataHouse</b
+            ><span>July to August 2020</span>
+          </li>
+          <li style="--c: #f2ece0">
+            <i></i><b>Software Engineer, DataHouse</b
+            ><span>January 2021 to October 2025</span>
+          </li>
+          <li style="--c: #2440e0">
+            <i></i
+            ><b>DevSecOps Software Engineer, Pacific Impact Zone Solutions</b
+            ><span>October 2025 to present</span>
+          </li>
+        </ol>
+        <p class="cred">
+          <b>B.S. Computer Engineering</b>, University of Hawaiʻi at Mānoa,
+          2020<br /><b>AWS Solutions Architect – Associate</b>, 2023<br /><b
+            >AWS Cloud Practitioner</b
+          >, 2023
+        </p>
+      </div>
+    </section>
+    <section style="height: 380vh">
+      <div class="in" id="off">
+        <h2 class="sr">Away from the keyboard, lately</h2>
+        <p id="hob"></p>
+      </div>
+    </section>
+    <section id="contact" style="height: 200vh">
+      <div class="in">
+        <h2>Build something worth handing over.</h2>
+        <p>
+          Tell me what you’re trying to build, what’s getting in the way, and
+          where another engineering perspective could help.
+        </p>
+        <div class="row">
+          <a href="mailto:jakecast@hawaii.edu">jakecast@hawaii.edu</a
+          ><a href="https://github.com/jakecastillo">GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <button id="snd" type="button" aria-pressed="false">Turn sound on</button>
+  <script type="module">
+    __JS__;
+  </script>
+</html>
