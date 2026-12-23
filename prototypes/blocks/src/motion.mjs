@@ -1,0 +1,189 @@
+// Shared by the page and the overlap check: where every block is at any moment T. No drawing code in here.
+export const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
+  io = (t) => (
+    (t = cl(t)),
+    t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+  ),
+  out = (t) => 1 - Math.pow(1 - cl(t), 3),
+  sm = (t) => ((t = cl(t)), t * t * (3 - 2 * t));
+export const qm = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+export const aa = (x, y, z, r) => {
+  const s = Math.sin(r / 2);
+  return [x * s, y * s, z * s, Math.cos(r / 2)];
+};
+export const rot = (q, v) => {
+  const [x, y, z, w] = q,
+    a = y * v[2] - z * v[1] + w * v[0],
+    b = z * v[0] - x * v[2] + w * v[1],
+    c = x * v[1] - y * v[0] + w * v[2];
+  return [
+    v[0] + 2 * (y * c - z * b),
+    v[1] + 2 * (z * a - x * c),
+    v[2] + 2 * (x * b - y * a),
+  ];
+};
+export const slerp = (a, b, t) => {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
+    s = 1;
+  if (d < 0) {
+    d = -d;
+    s = -1;
+  }
+  if (d > 0.9995) {
+    const r = a.map((v, i) => v + (s * b[i] - v) * t),
+      l = Math.hypot(...r);
+    return r.map((v) => v / l);
+  }
+  const h = Math.acos(d),
+    k = Math.sin(h);
+  return a.map(
+    (v, i) => (v * Math.sin((1 - t) * h) + s * b[i] * Math.sin(t * h)) / k,
+  );
+};
+const ry = (p, a) => {
+  const c = Math.cos(a),
+    s = Math.sin(a);
+  return [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]];
+};
+// A leg: the swarm swells about its centre, turns as one body while every block tumbles, then closes from the ground up.
+// The first part of every leg is recorded physics: the old build is knocked over and falls. The rest lifts the blocks out of the rubble.
+export const FALL = 0.42;
+export function fallAt(L, i, t) {
+  const n = L.n,
+    f = cl(t) * (n - 1),
+    a = Math.min(n - 2, Math.floor(f)),
+    k = f - a,
+    o = (a * 64 + i) * 7,
+    w = o + 448,
+    B = L.fall,
+    v = (j) => B[o + j] + (B[w + j] - B[o + j]) * k;
+  return [
+    [v(0) / 1000, v(1) / 1000, v(2) / 1000],
+    slerp(
+      [B[o + 3] / 32000, B[o + 4] / 32000, B[o + 5] / 32000, B[o + 6] / 32000],
+      [B[w + 3] / 32000, B[w + 4] / 32000, B[w + 5] / 32000, B[w + 6] / 32000],
+      k,
+    ),
+  ];
+}
+export function legAt(L, i, t) {
+  return t < FALL
+    ? fallAt(L, i, t / FALL)
+    : swarmAt(L, i, (t - FALL) / (1 - FALL));
+}
+function swarmAt(L, i, t) {
+  const m = io((t - 0.1) / 0.74),
+    up = out(t / 0.42),
+    dn = io((t * (1 + L.D) - L.D * L.w[i] - 0.52) / 0.48),
+    k = 1 + (L.s - 1) * up * (1 - dn),
+    P = L.a[i],
+    Q = L.b2[i];
+  const p = ry(
+    [
+      (P[0] + (Q[0] - P[0]) * m) * k,
+      (P[1] + (Q[1] - P[1]) * m) * k,
+      (P[2] + (Q[2] - P[2]) * m) * k,
+    ],
+    L.th * m,
+  );
+  const q = qm(
+    qm(aa(0, 1, 0, L.th * m), slerp(L.qa[i], L.qb2[i], m)),
+    aa(...L.ax[i], Math.PI * 2 * io((t - 0.2) / 0.56)),
+  );
+  return [p, q];
+}
+// A slide: one whole piece leaves the cube along its free direction, then swings out to its place.
+export function slideAt(S, home, t) {
+  const a = io(t / 0.5),
+    b = io((t - 0.38) / 0.62),
+    c = S.c,
+    q = aa(0, 1, 0, S.turn * b),
+    o = rot(q, [home[0] - c[0], home[1] - c[1], home[2] - c[2]]),
+    ang = S.a0 + S.da * b;
+  const r = S.up ? S.r1 * b : S.r0 + (S.out - S.r0) * a + (S.r1 - S.out) * b,
+    y = S.up
+      ? c[1] + (S.lift - c[1]) * a + (S.y1 - S.lift) * sm((t - 0.62) / 0.38)
+      : c[1] + (S.y1 - c[1]) * b;
+  const base = S.up
+    ? [c[0] * (1 - b) + Math.cos(ang) * r, c[2] * (1 - b) + Math.sin(ang) * r]
+    : [Math.cos(ang) * r, Math.sin(ang) * r];
+  const x = S.up
+      ? base[0]
+      : c[0] +
+        S.d[0] * (S.out * a) * (1 - b) +
+        (Math.cos(S.a1) * S.r1 - c[0]) * b,
+    z = S.up
+      ? base[1]
+      : c[2] +
+        S.d[2] * (S.out * a) * (1 - b) +
+        (Math.sin(S.a1) * S.r1 - c[2]) * b;
+  return [[x + o[0], y + o[1], z + o[2]], q];
+}
+export function poseAt(M, T, i) {
+  const n = M.slides.length;
+  if (T <= n) {
+    const j = M.slides.findIndex((s) => s.k === M.grid[i]);
+    if (j < 0 || T <= j) return [M.home[i], [0, 0, 0, 1]];
+    return slideAt(M.slides[j], M.home[i], cl(T - j));
+  }
+  const l = Math.min(M.legs.length, Math.ceil(T - n)) - 1;
+  if (l < M.legs.length && T - n - l <= 1)
+    return legAt(M.legs[l], i, T - n - l);
+  const L = M.legs[M.legs.length - 1],
+    [p, q] = legAt(L, i, 1),
+    e = io(T - n - M.legs.length);
+  return [
+    L.loose[i]
+      ? [
+          p[0] - M.key[0] * M.gap * e,
+          p[1] - M.key[1] * M.gap * e,
+          p[2] - M.key[2] * M.gap * e,
+        ]
+      : p,
+    q,
+  ];
+}
+
+// Builds that keep working after they are finished. Travellers fade in and out by size at each end, so nothing ever jumps or touches.
+const ends = (u) => sm(Math.min(u, 1 - u) / 0.09);
+export function working(name, m, phase) {
+  if (name === "cloud") {
+    const u =
+      ((((m.up ? 1 : -1) * phase * 0.22 + 0.25 + m.k * 0.5) % 1) + 1) % 1;
+    return { p: [m.x, 3.56 + u * 2.86, 0], s: ends(u), u };
+  }
+  const u = (phase * 0.075 + (m.k + 0.5) / 6) % 1;
+  return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
+}
+
+// A direct route: the same recorded fall as usual, then a lift from that rubble into any later build.
+export function directLeg(F, target, r) {
+  const rub = [...Array(64).keys()].map((i) => fallAt(F, i, 1)),
+    un = aa(0, 1, 0, -r.th),
+    hi = Math.max(...target.map((t) => t[0][1]));
+  let sd = r.seed;
+  const R = () => (sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296;
+  return {
+    n: F.n,
+    fall: F.fall,
+    s: r.s,
+    D: r.D,
+    th: r.th,
+    perm: r.perm,
+    a: rub.map((c) => c[0]),
+    qa: rub.map((c) => c[1]),
+    b2: r.perm.map((j) => rot(un, target[j][0])),
+    qb2: r.perm.map((j) => qm(un, target[j][1])),
+    w: r.perm.map((j) => target[j][0][1] / hi),
+    ax: rub.map(() => {
+      const v = [R() - 0.5, R() - 0.5, R() - 0.5],
+        l = Math.hypot(...v) || 1;
+      return v.map((x) => x / l);
+    }),
+  };
+}

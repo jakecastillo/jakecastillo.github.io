@@ -1,0 +1,118 @@
+{
+  "blocks": [
+    {
+      "name": "Cloud & infrastructure",
+      "items": [
+        "AWS",
+        "Terraform",
+        "Docker",
+        "Kubernetes",
+        "GitHub Actions",
+        "Helm",
+        "Serverless",
+        "Azure",
+        "Vercel",
+        "EKS",
+        "Lambda",
+        "S3",
+        "GitOps"
+      ]
+    },
+    {
+      "name": "AI & agent tooling",
+      "items": [
+        "Multi-agent Systems",
+        "LLM Integration",
+        "Anthropic / Claude",
+        "OpenAI",
+        "Vercel AI SDK",
+        "Pydantic",
+        "NVIDIA Nemotron"
+      ]
+    },
+    {
+      "name": "Languages",
+      "items": [
+        "TypeScript",
+        "JavaScript",
+        "Python",
+        "Go",
+        "C#",
+        "Rust",
+        "C / C++",
+        "SQL"
+      ]
+    },
+    {
+      "name": "Frameworks & libraries",
+      "items": [
+        "React",
+        "Next.js",
+        "NestJS",
+        ".NET",
+        "Express",
+        "FastAPI",
+        "Tailwind CSS",
+        "shadcn/ui",
+        "Vue",
+        "Angular",
+        "Three.js",
+        "Node.js",
+        "Fastify"
+      ]
+    },
+    {
+      "name": "Data & persistence",
+      "items": [
+        "PostgreSQL",
+        "Redis",
+        "Prisma",
+        "Supabase",
+        "Drizzle",
+        "MySQL",
+        "PostGIS"
+      ]
+    },
+    {
+      "name": "Testing & engineering practices",
+      "items": [
+        "IaC",
+        "CI/CD",
+        "Observability",
+        "Vitest",
+        "Playwright",
+        "k6",
+        "Agile / Scrum",
+        "Prometheus",
+        "Grafana"
+      ]
+    },
+    {
+      "name": "Security & governance",
+      "items": [
+        "DevSecOps",
+        "Cloud Security",
+        "Policy-as-Code",
+        "IaC Security",
+        "SAST / Secret Scanning",
+        "Supply-Chain Security",
+        "GRC / CMMC"
+      ]
+    }
+  ],
+  "grid": [
+    3, 3, 0, 0, 3, 3, 3, 3, 3, 1, 4, 4, 3, 1, 4, 2, 3, 3, 3, 0, 6, 1, 5, 2, 1,
+    1, 4, 4, 1, 4, 4, 2, 0, 3, 3, 0, 6, 6, 5, 2, 5, 1, 5, 2, 5, 5, 5, 2, 0, 0,
+    0, 0, 0, 6, 6, 0, 0, 6, 6, 2, 0, 5, 5, 2
+  ],
+  "score": 12,
+  "seq": [
+    [2, 0, 1],
+    [4, 0, 1],
+    [5, 2, 1],
+    [1, 0, 1],
+    [6, 2, 1],
+    [3, 2, 1]
+  ],
+  "last": 0
+}
