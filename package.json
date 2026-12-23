@@ -1,0 +1,25 @@
+{
+  "name": "blocks-prototype",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype of the blocks redesign. Not part of the site build.",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs --open",
+    "check": "node build.mjs && node checks/fast.mjs && node checks/touch.mjs && node checks/read.mjs desktop && node checks/read.mjs phone",
+    "plan": "node plan/plan.mjs && node plan/direct.mjs"
+  },
+  "dependencies": {
+    "animejs": "5.1.0",
+    "three": "0.182.0"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
+  }
+}
