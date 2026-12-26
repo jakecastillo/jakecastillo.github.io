@@ -1,7 +1,7 @@
 :root {
   --g: #fbf6ec;
   --t: #14141a;
-  --fs: clamp(1.0625rem, 0.62rem + 0.52vw, 1.3rem);
+  --fs: clamp(1.0625rem, 0.5rem + 0.78vw, 1.45rem);
 }
 * {
   box-sizing: border-box;

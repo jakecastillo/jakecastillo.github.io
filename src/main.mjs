@@ -384,9 +384,9 @@ function measure() {
         ? Math.min(W - side * 2, 680)
         : // Never narrower than in a smaller window.
           cl(
-            Math.max(W * 0.345, Math.min(W * 0.42, 460)),
+            Math.max(W * 0.365, Math.min(W * 0.42, 460)),
             330,
-            520 + roomy * 160,
+            560 + roomy * 160,
           );
   for (const s of secs) {
     const hero = s.i === 0,
