@@ -4,7 +4,9 @@ A working prototype of a new design for the portfolio. It is not part of the sit
 
 ![Blocks collapsing and rebuilding between sections](preview/clip.webp)
 
-The 64 toolkit items on the site are 64 blocks. They sit in seven interlocking pieces, one per toolkit group, that form a 4×4×4 cube. Each section knocks the current build down and rebuilds the same blocks into something else. Everything stands on a sheet of coloured paper under one lamp, so the only backdrop is the shadow each build casts.
+The 64 toolkit items on the site are 64 blocks. They sit in seven interlocking pieces, one per toolkit group, that form a 4×4×4 cube. Each topic knocks the current build down and rebuilds the same blocks into something else. Four robots do the work: they get out of the way of the rubble, carry blocks, look after the finished build in pairs, and climb the headings.
+
+The words are part of the scene. Every heading is solid lettering standing on a board, and the board carries the real HTML text, so it can still be selected, searched, zoomed and read aloud.
 
 ## Run it
 
@@ -14,21 +16,33 @@ npm install
 npm start        # builds dist/index.html and opens it
 ```
 
-The page loads its typeface from Google Fonts, so it needs a connection to look right.
+`dist/index.html` is one file with everything inside it, fonts included. It makes no requests.
 
 ## How it works
 
-| Path                                 | What it does                                                            |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| `index.html`                         | The words, the layout and the CSS                                       |
-| `src/main.mjs`                       | The scene: blocks, paper, lamp, robots, camera and scrolling            |
-| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners |
-| `src/data/`                          | Recorded motion. Generated, so do not edit by hand                      |
-| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds        |
-| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling          |
-| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart            |
+| Path                                 | What it does                                                               |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `index.html`                         | All the words, in order, as a plain page                                   |
+| `page.css`                           | The plain page, and the layout of the scene (`.live`)                      |
+| `src/main.mjs`                       | Layout, camera, scrolling, looks, and the movement from build to build     |
+| `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates    |
+| `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit            |
+| `src/crew.mjs`                       | The robots: finding their way, and their jobs                              |
+| `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                   |
+| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners    |
+| `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand |
+| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds           |
+| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling             |
+| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart               |
+| `plan/face.py`                       | Cuts the fonts and letter outlines from Archivo (SIL Open Font License)    |
 
-Physics runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates `src/data/` exactly, in a minute or two, and reports any moment where two blocks overlap.
+**Physics** runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates the motion exactly, in a minute or two, and reports any moment where two blocks overlap.
+
+**Sections** each own one screen of scrolling, but are three screens tall and overlap, so the active one always stands still. The words change half-way between two sections. Words that are not on screen wait at the place where their section begins, so the browser's own search lands on the right one.
+
+**Your place** is kept in the history entry, not left to the browser: the scene and the plain page have different lengths, and reloading, going back, rotating, printing and "Text only" should all keep you where you were.
+
+**The plain page** is what you get without JavaScript or WebGL, on screens where the words would not fit, in forced-colours mode, on paper, on computers that draw without a graphics chip, after an error, and when "Text only" is pressed. The scene is added on top of it, never instead of it.
 
 ## Check it
 
@@ -37,15 +51,21 @@ npx playwright install chromium   # once
 npm run check
 ```
 
-- `checks/fast.mjs` scrolls very fast and reports builds that were cut short. It times out if the page never settles.
-- `checks/touch.mjs` clicks, hovers, uses the menu, and repeats a jump with reduced motion on.
-- `checks/read.mjs` measures the contrast of the page's text against the pixels behind it while blocks fall, fly and rest. It prints `LOW` for anything under WCAG AA, and skips text that is fading or partly off screen.
+| Check              | What must hold                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, and the words are up at once                             |
+| `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                            |
+| `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics  |
+| `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together |
+| `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps     |
+| `checks/frame.mjs` | Every build fits its part of five different screens                                                                 |
+| `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly               |
+| `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                 |
+| `checks/look.mjs`  | Takes pictures: `node checks/look.mjs <folder> <desktop, phone, small or WxH> [sections] [wait in ms]`              |
 
-Findings are printed and do not fail the command; only a crash or a timeout does. The checks are not part of CI.
+A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. The checks are not part of CI.
 
 ## Not done yet
 
-- It needs JavaScript and WebGL. The real site must keep working without either.
-- Some content from the live site is missing: technical leadership, the working principles, the portrait, the LinkedIn link, and the note that the toolkit spans a career and is not an employer's stack.
-- The typeface must be self-hosted.
-- It has not been tried on a real phone.
+- It has not been tried on a real phone, nor in Safari with the scene running: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.
+- The 404 page and the share image belong to the real site build.

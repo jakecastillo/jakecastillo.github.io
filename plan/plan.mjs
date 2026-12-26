@@ -127,6 +127,20 @@ export const FIG = {
       m: { k },
     })),
   ].map((b) => (b.t === "desk" && b.p[1] > 1 ? { ...b, t: "monitor" } : b)),
+  // Leadership: many hands, one lift.
+  crane: [
+    ...box(-1.5, 0, -1.5, 4, 1, 4, "base").filter(
+      (b) => Math.abs(b.p[0]) > 1 || Math.abs(b.p[2]) > 1,
+    ),
+    ...box(-0.5, 0, -0.5, 2, 7, 2, "mast"),
+    ...box(-4.5, 7.02, 0, 12, 1, 1, "jib"),
+    ...box(0, 8.04, 0, 1, 2, 1, "peak"),
+    ...box(-4.5, 6, 0, 2, 1, 1, "weight"),
+    ...box(1.52, 5, 0, 1, 2, 1, "cab"),
+    ...box(6.5, 5.7, 0, 1, 1, 1, "hook"),
+    ...box(5.5, 2.6, 0, 3, 1, 1, "load"),
+    ...box(6, 3.62, 0, 2, 1, 1, "load"),
+  ],
   spiral: row(32, (n) => {
     const a = -0.6 + n * 0.475;
     return [2.6, 3.62].map((r) => ({
@@ -176,20 +190,19 @@ export const FIG = {
     ...box(-1.5, 0.12, -0.5, 4, 1, 2, "floor"),
     ...box(-3.5, 1.12, -1.5, 8, 1, 4, "paint"),
     ...box(-1.5, 2.12, -1.5, 3, 1, 4, "cabin"),
-    ...row(4, (n) => ({
-      p: [1.66, 2.78, n - 1.5],
-      q: aa(0, 0, 1, 0.35),
-      t: "glass",
-    })),
+    // The windscreen stands flush with the roof; the side windows are part of the cabin.
+    ...box(1.52, 2.12, -1.5, 1, 1, 4, "glass"),
     ...row(4, (n) => ({ p: [-3.55, 2.62, n - 1.5], q: I, t: "wing" })),
   ].map((b) =>
     b.t === "paint" && b.p[0] > 3.4 && Math.abs(b.p[2]) > 1
       ? { ...b, t: "lamp" }
       : b.t === "paint" && b.p[0] < -3
         ? { ...b, t: "tail" }
-        : b.t === "paint" || b.t === "cabin"
-          ? { ...b, q: b.p[2] > 1 ? FRONT : TOP }
-          : b,
+        : b.t === "cabin" && Math.abs(b.p[2]) > 1 && b.p[0] > -1
+          ? { ...b, t: "glass" }
+          : b.t === "paint" || b.t === "cabin"
+            ? { ...b, q: b.p[2] > 1 ? FRONT : TOP }
+            : b,
   ),
 };
 const [LK, LD] = P.seq[0],

@@ -1,0 +1,530 @@
+:root {
+  --g: #fbf6ec;
+  --t: #14141a;
+  --fs: clamp(1.0625rem, 0.62rem + 0.52vw, 1.3rem);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: var(--g);
+  scroll-behavior: auto;
+  /* Signs that have left may hang over the edge; phones would zoom out to show them. */
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  color: var(--t);
+  font:
+    450 1.0625rem/1.5 Archivo,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+::selection {
+  background: #2440e0;
+  color: #fff;
+}
+a,
+button {
+  color: inherit;
+}
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.09em;
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skip {
+  position: fixed;
+  z-index: 9;
+  left: 12px;
+  top: -80px;
+  padding: 12px 18px;
+  background: #14141a;
+  color: #fff;
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* Until the scene is up, the page already wears its first colour. */
+.boot {
+  --g: #2440e0;
+  --t: #fffaf0;
+}
+
+/* The bar at the top */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px clamp(16px, 4.5vw, 84px);
+  font-weight: 650;
+  background: var(--g);
+}
+header a,
+header button {
+  white-space: nowrap;
+  text-decoration: none;
+  padding: 11px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+header a:hover,
+header button:hover,
+header [aria-current],
+header [aria-expanded="true"],
+header [aria-pressed="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+}
+#panel,
+nav {
+  display: flex;
+  gap: clamp(14px, 1.9vw, 28px);
+}
+#menu {
+  display: none;
+}
+
+/* Words */
+h1,
+h2 {
+  font-weight: 760;
+  font-stretch: 112%;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 1em;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.copy p {
+  text-wrap: pretty;
+}
+.copy > * + * {
+  margin-top: 0.7em;
+}
+.copy h3 + p {
+  margin-top: 0.12em;
+}
+.copy h3 + ul {
+  margin-top: 0.3em;
+}
+.copy ul {
+  padding: 0 0 0 1.05em;
+}
+.copy li + li {
+  margin-top: 0.4em;
+}
+.copy li::marker {
+  font-size: 0.8em;
+}
+.label {
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.copy .label + * {
+  margin-top: 0.35em;
+}
+.lead {
+  font-size: 1.24em;
+  line-height: 1.34;
+  font-weight: 500;
+}
+.who b {
+  display: block;
+}
+.when {
+  font-weight: 600;
+}
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  font-weight: 700;
+}
+.go a,
+.go button {
+  padding: 9px 0;
+}
+/* Links inside a sentence: more room for a finger, without moving the lines. */
+.copy p:not(.go, .mail) a {
+  padding: 6px 0;
+}
+.go button {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.09em;
+  cursor: pointer;
+}
+.mail a {
+  display: inline-block;
+  padding: 6px 0;
+  font-size: 1.3em;
+  font-weight: 750;
+}
+.copy ul.tools {
+  list-style: none;
+  padding: 0;
+  columns: 2;
+  column-gap: 20px;
+  font-weight: 600;
+}
+.copy .tools li {
+  margin: 0;
+  padding: 0.2em 0;
+  break-inside: avoid;
+}
+.copy img {
+  float: right;
+  width: 104px;
+  height: 104px;
+  margin: 2px 0 8px 16px;
+  object-fit: cover;
+}
+.hint,
+#cue,
+#part,
+.still .hint.tap {
+  display: none;
+}
+.hint button {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.09em;
+  cursor: pointer;
+}
+
+/* Without the scene: a plain page */
+canvas,
+#tag {
+  display: none;
+}
+#safe {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  height: 100svh;
+}
+html:not(.live) main {
+  max-width: 44rem;
+  padding: 4vh clamp(16px, 4.5vw, 84px) 12vh;
+}
+html:not(.live) section {
+  padding-top: clamp(40px, 8vh, 84px);
+  scroll-margin-top: 40px;
+}
+/* Whatever the keyboard reaches must not hide under the bar at the top. */
+html:not(.live) main :is(a, button) {
+  scroll-margin-top: 7rem;
+}
+html:not(.live) h1,
+html:not(.live) h2 {
+  /* However large the visitor's own type is, the longest word has to fit. */
+  font-size: min(clamp(1.9rem, 5.2vw, 3.1rem), 9.5vw);
+  margin-bottom: 0.5em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+html:not(.live) h1 {
+  font-size: min(clamp(2.5rem, 7.6vw, 4.6rem), 11vw);
+}
+html:not(.live) h1 span {
+  display: block;
+}
+html:not(.live) :is(.mail a, .tools li) {
+  overflow-wrap: anywhere;
+}
+/* Names that sections had on the site before, so that old links still arrive. */
+.was {
+  position: absolute;
+}
+.live .was {
+  scroll-margin-top: -100lvh;
+}
+.live section:first-child .was {
+  scroll-margin-top: 0;
+}
+html:not(.live) #snd {
+  display: none;
+}
+
+/* With the scene: each section holds the screen for a while, and its words lie on a sign inside the scene. */
+html.live {
+  overflow-anchor: none;
+}
+.live header {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: none;
+  pointer-events: none;
+}
+.live header a,
+.live header button {
+  pointer-events: auto;
+}
+.live canvas {
+  display: block;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100lvh;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+.live canvas:active {
+  cursor: grabbing;
+}
+.live main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+/* Every section stays put for two screens and shares each with a neighbour, so whichever is active always stands still. */
+.live section {
+  height: 300lvh;
+  margin-bottom: -200lvh;
+  scroll-margin-top: -100lvh;
+}
+.live section:first-child {
+  margin-bottom: -300lvh;
+  scroll-margin-top: 0;
+}
+.live section:last-child {
+  height: 200lvh;
+  margin: 0;
+}
+.live section {
+  position: relative;
+}
+.live .in {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  /* A sign that folds away must not make the page longer. */
+  overflow: clip;
+}
+/* Words that are not on screen wait where their section begins, so that searching the page or jumping to a phrase scrolls there. */
+.live section:not(.on, .bye) .in {
+  position: absolute;
+  top: 100lvh;
+  left: 0;
+  right: 0;
+  padding-top: 30svh;
+}
+.live section:first-child:not(.on, .bye) .in {
+  top: 0;
+}
+.live section:not(.on, .bye) .copy {
+  top: auto;
+}
+.live h1,
+.live h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.live .copy {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1.15em 1.3em 1.25em;
+  font-size: var(--fs);
+  line-height: 1.42;
+  transform-origin: 0 0;
+  opacity: 0;
+}
+.live:not(.still) .hint,
+.live .hint:not(.tap) {
+  display: block;
+  font-weight: 700;
+}
+.live #cue {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  right: clamp(28px, 4.5vw, 84px);
+  top: calc(100svh - 56px);
+  font-weight: 650;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.live #cue.on {
+  opacity: 1;
+}
+.live #tag {
+  display: block;
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  top: 0;
+  padding: 8px 13px;
+  background: #14141a;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.3;
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+}
+#tag b {
+  display: block;
+  font-size: 18px;
+}
+#say.on {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: 24px;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  background: #14141a;
+  color: #fff;
+  font-weight: 650;
+}
+@media print {
+  header,
+  html:not(.live) header {
+    position: static;
+  }
+  .skip,
+  header button,
+  #copy,
+  #cue {
+    display: none !important;
+  }
+  h2,
+  h3,
+  .label {
+    break-after: avoid;
+  }
+  .tools {
+    break-inside: avoid;
+  }
+}
+/* The menu folds up wherever its links would not fit on one line. */
+@media (max-width: 1000px) {
+  .js #menu {
+    display: block;
+  }
+  /* With the links folded away, the bar names the part of the page you are in. */
+  .live #part {
+    display: block;
+    margin-left: auto;
+    font-weight: 500;
+  }
+  html:not(.js) header {
+    position: static;
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+  html:not(.js) nav {
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  .js #panel {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    max-height: calc(100vh - 100%);
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex-direction: column;
+    gap: 0;
+    min-width: 200px;
+    padding: 8px 20px 12px;
+    background: #14141a;
+    color: #fff;
+    text-align: left;
+  }
+  .js #panel.open {
+    display: flex;
+  }
+  .js #panel nav {
+    flex-direction: column;
+    gap: 0;
+  }
+  #panel button {
+    text-align: left;
+  }
+}
+@media (max-width: 760px) {
+  .live .go {
+    gap: 0 14px;
+    font-size: 0.93em;
+  }
+  .live :is(.go a, .go button, .hint button) {
+    padding: 12px 0;
+  }
+  .live .mail a {
+    padding: 8px 0;
+  }
+  :root {
+    --fs: 1rem;
+  }
+  .lead {
+    font-size: 1.14em;
+  }
+  header {
+    padding: 6px 16px;
+  }
+  .live .copy {
+    padding: 0.95em 1.05em 1.05em;
+    line-height: 1.4;
+  }
+  .copy img {
+    width: 88px;
+    height: 88px;
+  }
+}
+@media (max-width: 760px), (max-width: 1100px) and (max-aspect-ratio: 20/23) {
+  .live #cue {
+    right: 0;
+    left: 0;
+    top: calc(100svh - 40px);
+    text-align: center;
+  }
+}

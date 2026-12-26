@@ -1,149 +1,147 @@
-// node read.mjs <desktop|phone> '[[section,progress],...]'  Worst contrast between each piece of text and the pixels really behind it, at rest and while a build is flying.
-import { writeFileSync } from "node:fs";
-import { launch, url } from "./page.mjs";
-// One stop per build: [section, how far through it].
-const EVERY =
-  "[[1,0.4],[2,0.4],[3,0.4],[4,0.2],[4,0.8],[5,0.6],[6,0.15],[6,0.5],[6,0.85],[7,0.9],[0,0]]";
-const [, , kind = "desktop", stops = EVERY] = process.argv,
-  phone = kind === "phone",
-  b = await launch();
-const p = await b.newPage(
-  phone
-    ? { viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true }
-    : { viewport: { width: 1440, height: 900 } },
-);
-p.on("pageerror", (e) => console.log("pageerror", e.message));
-await p.goto(url);
-await p.waitForFunction(() => window.ready);
-await p.evaluate(() => document.fonts.ready);
-const measure = async (where) => {
-  await p.evaluate(() => {
-    window.hold = true;
-    return new Promise((r) =>
-      requestAnimationFrame(() => requestAnimationFrame(r)),
-    );
-  });
-  const items = await p.evaluate(() => {
-    const rg = document.createRange(),
-      out = [];
-    for (const e of document.querySelectorAll(
-      "header>a,nav a,#behind div,main h1,main h2:not(.sr),main p,main .row a,main summary,main li b,main li span,#tools li,details li",
-    )) {
-      let o = 1,
-        v = true;
-      for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
-        const c = getComputedStyle(n);
-        o *= +c.opacity;
-        if (c.visibility === "hidden" || c.display === "none") v = false;
-      }
-      if (!v || o < 0.9 || !e.checkVisibility()) continue;
-      const ws = [...e.querySelectorAll("[data-word]")].map((w) =>
-        w.getBoundingClientRect(),
-      );
-      rg.selectNodeContents(e);
-      const r = ws.length
-          ? new DOMRect(
-              Math.min(...ws.map((q) => q.left)),
-              Math.min(...ws.map((q) => q.top)),
-              Math.max(...ws.map((q) => q.right)) -
-                Math.min(...ws.map((q) => q.left)),
-              Math.max(...ws.map((q) => q.bottom)) -
-                Math.min(...ws.map((q) => q.top)),
-            )
-          : rg.getBoundingClientRect(),
-        c = getComputedStyle(e);
-      if (r.width < 3 || r.top < 0 || r.bottom > innerHeight) continue;
+// Can it be read? Compares every piece of text with the pixels really behind it, while a build falls and once it stands. Then checks headings against their ground.
+import { launch, together, url } from "./page.mjs";
+const touch = { isMobile: true, hasTouch: true },
+  b = await launch(),
+  bad = [],
+  worst = { m: 99 };
+let n = 0;
+const items = () => {
+  const range = document.createRange(),
+    out = [];
+  for (const e of document.querySelectorAll(
+    "header a, header button, .on .copy :is(p, li, h3, a, button, dt, dd)",
+  )) {
+    if (
+      !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+      !e.textContent.trim()
+    )
+      continue;
+    range.selectNodeContents(e);
+    const c = getComputedStyle(e);
+    for (const r of range.getClientRects()) {
+      if (r.width < 3) continue;
       out.push({
-        t: e.textContent.trim().slice(0, 28),
+        t: e.textContent.trim().slice(0, 30),
         x: r.x,
-        y: r.y,
+        y: r.y + r.height * 0.15,
         w: r.width,
-        h: r.height,
+        h: r.height * 0.7,
         c: c.color.match(/[\d.]+/g).map(Number),
-        big: parseFloat(c.fontSize) >= 24,
+        size: r.height,
+        off: r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight,
       });
-    }
-    return out;
-  });
-  await p
-    .addStyleTag({
-      content:
-        "#hide,main *,header *,#behind *{color:transparent!important;text-decoration-color:transparent!important;transition:none!important}ol i,#snd,#tag{visibility:hidden!important}",
-    })
-    .then((h) => (measure.h = h));
-  const png = (await p.screenshot()).toString("base64");
-  await measure.h.evaluate((n) => {
-    n.remove();
-    window.hold = false;
-  });
-  const res = await p.evaluate(
-    async ([png, items]) => {
-      const im = await createImageBitmap(
-          await (await fetch("data:image/png;base64," + png)).blob(),
-        ),
-        c = new OffscreenCanvas(im.width, im.height),
-        g = c.getContext("2d");
-      g.drawImage(im, 0, 0);
-      const l = (r, g, b) => {
-        const f = (v) =>
-          (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-      };
-      return items.map((i) => {
-        const d = g.getImageData(
-            Math.max(0, i.x),
-            Math.max(0, i.y),
-            Math.max(1, Math.min(i.w, im.width - i.x)),
-            Math.max(1, i.h),
-          ).data,
-          T = l(...i.c);
-        let m = 99;
-        for (let k = 0; k < d.length; k += 4) {
-          const B = l(d[k], d[k + 1], d[k + 2]),
-            r = (Math.max(T, B) + 0.05) / (Math.min(T, B) + 0.05);
-          if (r < m) m = r;
-        }
-        return { ...i, m };
-      });
-    },
-    [png, items],
-  );
-  n += res.length;
-  for (const r of res) {
-    if (r.m < worst.m) worst = { m: r.m, t: r.t, where };
-    if (r.m < (r.big ? 3 : 4.5)) {
-      console.log(kind, "LOW", where, JSON.stringify(r.t), r.m.toFixed(2));
-      saveFrame(png, where);
     }
   }
+  return out;
 };
-const saveFrame = (png, w) =>
-  writeFileSync(
-    `dist/low-${kind}-${w.replace(/\W+/g, "_")}.png`,
-    Buffer.from(png, "base64"),
-  );
-let worst = { m: 99 },
-  n = 0;
-const settle = () =>
-  p.waitForFunction(() => test.S.T === test.goal.T && !test.busy(), null, {
-    timeout: 12000,
+const compare = async ([png, items]) => {
+  const im = await createImageBitmap(
+      await (await fetch("data:image/png;base64," + png)).blob(),
+    ),
+    k = im.width / innerWidth,
+    g = new OffscreenCanvas(im.width, im.height).getContext("2d");
+  g.drawImage(im, 0, 0);
+  const lum = (r, g, b) => {
+    const f = (v) =>
+      (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  return items.map((i) => {
+    const d = g.getImageData(
+        Math.max(0, i.x * k),
+        Math.max(0, i.y * k),
+        Math.max(1, i.w * k),
+        Math.max(1, i.h * k),
+      ).data,
+      T = lum(...i.c),
+      v = [];
+    for (let q = 0; q < d.length; q += 4) {
+      const B = lum(d[q], d[q + 1], d[q + 2]);
+      v.push((Math.max(T, B) + 0.05) / (Math.min(T, B) + 0.05));
+    }
+    v.sort((a, b) => a - b);
+    // One pixel in two hundred may be dust.
+    return { ...i, m: v[Math.floor(v.length / 200)] };
   });
-for (const [i, q] of JSON.parse(stops)) {
-  await p.evaluate(([i, q]) => test.go(i, q), [i, q]);
-  await p.waitForTimeout(1050);
-  await measure(`${i}@${q} falling`);
-  await p.waitForTimeout(500);
-  await measure(`${i}@${q} flying`);
-  await settle();
-  await p.waitForTimeout(900);
-  await measure(`${i}@${q} built`);
-}
-console.log(
-  kind,
-  n,
-  "text checks, worst",
-  worst.m.toFixed(2),
-  JSON.stringify(worst.t),
-  worst.where,
+};
+const look = async (p, where) => {
+  // Words still fading in are not to be read yet, and their board may not be in the picture taken a moment later.
+  await p
+    .waitForFunction(
+      () =>
+        +getComputedStyle(document.querySelector(".on .copy")).opacity > 0.99,
+      null,
+      { timeout: 3000 },
+    )
+    .catch(() => bad.push(`${where}: the words do not come up`));
+  const list = await p.evaluate(items),
+    css = await p.addStyleTag({
+      content:
+        "header *,.copy *{color:transparent!important;text-decoration-color:transparent!important;transition:none!important}.copy img{visibility:hidden}",
+    }),
+    png = (await p.screenshot()).toString("base64");
+  await css.evaluate((e) => e.remove());
+  for (const r of await p.evaluate(compare, [png, list])) {
+    n++;
+    if (r.m < worst.m) Object.assign(worst, { m: r.m, t: r.t, where });
+    if (r.m < 4.5) bad.push(`${where}: "${r.t}" ${r.m.toFixed(2)}`);
+    if (r.off) bad.push(`${where}: "${r.t}" is cut off`);
+  }
+};
+const lanes = 3;
+await together(
+  [
+    ["desktop", { viewport: { width: 1440, height: 900 } }],
+    ["phone", { viewport: { width: 393, height: 760 }, ...touch }],
+  ].flatMap(([screen, options]) =>
+    Array.from({ length: lanes }, (_, k) => async () => {
+      const p = await b.newPage(options);
+      p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+      await p.goto(url);
+      await p.waitForFunction(() => window.ready);
+      const all = await p.evaluate(() => test.secs.length);
+      for (let i = k; i < all; i += lanes) {
+        await p.evaluate((i) => test.go(i), i);
+        await p.waitForTimeout(1150);
+        await look(p, `${screen} ${i} moving`);
+        await p.waitForFunction(
+          () =>
+            test.here() === test.goal.s &&
+            test.S.T === test.goal.T &&
+            !test.busy(),
+          null,
+          { timeout: 12000 },
+        );
+        await p.waitForTimeout(700);
+        await look(p, `${screen} ${i} built`);
+        const head = await p.evaluate(() => {
+          const L = (h) => {
+              const [r, g, b] = [1, 3, 5]
+                .map((k) => parseInt(h.slice(k, k + 2), 16) / 255)
+                .map((v) =>
+                  v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+                );
+              return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            },
+            { ink } = test.goal.s.lay,
+            { g, f } = test.goal.s.c;
+          return Math.min(
+            ...[g, f].map(
+              (h) =>
+                (Math.max(L(ink), L(h)) + 0.05) /
+                (Math.min(L(ink), L(h)) + 0.05),
+            ),
+          );
+        });
+        if (head < 3) bad.push(`${screen} ${i}: heading ${head.toFixed(2)}`);
+      }
+      await p.close();
+    }),
+  ),
 );
 await b.close();
+console.log(
+  `${n} text checks, worst ${worst.m.toFixed(2)} "${worst.t}" (${worst.where})`,
+);
+console.log(bad.length ? bad.sort().slice(0, 40).join("\n") : "read: all good");
+process.exitCode = bad.length ? 1 : 0;

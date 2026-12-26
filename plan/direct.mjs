@@ -137,8 +137,8 @@ function assign(A, B) {
 
 size(0.49);
 const pairs = [];
-for (const A of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14])
-  for (const B of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+for (const A of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+  for (const B of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
     if (A !== B && !(A >= 6 && B === A + 1) && A + B !== 6) pairs.push([A, B]);
 const out = {};
 let worst = 0,

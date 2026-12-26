@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs --open",
-    "check": "node build.mjs && node checks/fast.mjs && node checks/touch.mjs && node checks/read.mjs desktop && node checks/read.mjs phone",
+    "check": "node build.mjs && node checks/fast.mjs && node checks/touch.mjs && node checks/life.mjs && node checks/frame.mjs && node checks/crew.mjs && node checks/stay.mjs && node checks/read.mjs && node checks/speed.mjs",
     "plan": "node plan/plan.mjs && node plan/direct.mjs"
   },
   "dependencies": {

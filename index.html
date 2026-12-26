@@ -1,473 +1,176 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>Jake Castillo, Software Engineer</title>
-  <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..850&display=swap"
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#fbf6ec" />
+  <title>Jake Castillo | Software &amp; Systems</title>
+  <meta
+    name="description"
+    content="Software engineer in Honolulu connecting cloud platforms, applications, and applied AI—from architecture through implementation."
   />
+  <script>
+    document.documentElement.className = "js boot";
+  </script>
   <style>
-    :root {
-      --g: #2440e0;
-      --t: #fff;
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-    }
-    html {
-      background: var(--g);
-    }
-    body {
-      color: var(--t);
-      font:
-        450 18px/1.5 Archivo,
-        system-ui,
-        sans-serif;
-      overflow-x: hidden;
-    }
-    ::selection {
-      background: #14141a;
-      color: #fff;
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      touch-action: pan-y;
-      cursor: grab;
-    }
-    canvas:active {
-      cursor: grabbing;
-    }
-    main {
-      position: relative;
-      z-index: 2;
-      pointer-events: none;
-    }
-    a,
-    button,
-    li[data-b] {
-      pointer-events: auto;
-      color: inherit;
-    }
-    #behind {
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    #behind div {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 11vh;
-      text-align: center;
-      font-size: 8.3vw;
-      visibility: hidden;
-      white-space: nowrap;
-    }
-    h1,
-    h2,
-    #behind div {
-      font-weight: 830;
-      font-stretch: 125%;
-      letter-spacing: -0.04em;
-      line-height: 0.95;
-    }
-    h2 {
-      font-size: clamp(34px, 5vw, 86px);
-      text-wrap: balance;
-      max-width: 11ch;
-    }
-    h2 span:not(.sr) {
-      display: inline-block;
-    }
-    details {
-      margin-top: 18px;
-      max-width: 430px;
-      pointer-events: auto;
-    }
-    summary {
-      font-weight: 700;
-      cursor: pointer;
-      padding: 10px 0;
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-      text-underline-offset: 6px;
-      list-style: none;
-    }
-    summary::-webkit-details-marker {
-      display: none;
-    }
-    details ul {
-      padding: 10px 18px 12px 20px;
-      font-size: 16px;
-      line-height: 1.45;
-    }
-    details li + li {
-      margin-top: 8px;
-    }
-    .sub {
-      display: none;
-    }
-    .sub.on {
-      display: block;
-    }
-    .try {
-      margin-top: auto;
-      font-weight: 650;
-    }
-    .cred {
-      font-size: 16px;
-      line-height: 1.55;
-      margin-top: 20px;
-    }
-    header {
-      position: fixed;
-      z-index: 4;
-      top: 0;
-      left: 0;
-      right: 0;
-      display: flex;
-      justify-content: space-between;
-      gap: 20px;
-      padding: clamp(14px, 2vw, 28px) clamp(18px, 3vw, 48px);
-      font-weight: 650;
-      pointer-events: none;
-    }
-    nav {
-      display: flex;
-      gap: 26px;
-    }
-    header a {
-      text-decoration: none;
-      padding: 8px 0;
-    }
-    header a:hover,
-    .row a:hover {
-      text-decoration: underline;
-      text-decoration-thickness: 3px;
-      text-underline-offset: 6px;
-    }
-    section {
-      position: relative;
-    }
-    .in {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      padding: clamp(76px, 11vh, 120px) clamp(18px, 3vw, 48px)
-        clamp(20px, 3vw, 44px);
-      display: flex;
-      flex-direction: column;
-    }
-    p {
-      max-width: 38ch;
-      margin-top: 18px;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 28px;
-      margin-top: 16px;
-      font-weight: 700;
-    }
-    .row a {
-      padding: 10px 0;
-      text-underline-offset: 6px;
-      text-decoration-thickness: 2px;
-    }
-    #hero .in {
-      padding-bottom: 3.4vh;
-    }
-    h1 {
-      font-size: 8.3vw;
-      text-align: center;
-      margin-top: auto;
-      white-space: nowrap;
-    }
-    .sr {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    #hero .side {
-      position: absolute;
-      left: clamp(18px, 3vw, 48px);
-      top: 45%;
-      width: 25ch;
-    }
-    #hero .side p {
-      margin: 0;
-    }
-    #hero .hint {
-      position: absolute;
-      right: clamp(18px, 3vw, 48px);
-      top: 45%;
-      width: 17ch;
-      text-align: right;
-      margin: 0;
-    }
-    .r {
-      align-items: flex-end;
-    }
-    .r > * {
-      width: min(580px, 42vw);
-      max-width: none;
-    }
-    .r p {
-      padding-right: 4vw;
-    }
-    .wide h2 {
-      max-width: none;
-    }
-    #tools {
-      list-style: none;
-      padding: 0;
-      margin-top: 22px;
-      columns: 2;
-      column-gap: 24px;
-      max-width: 440px;
-      font-weight: 620;
-    }
-    #tools li {
-      padding: 4px 8px;
-      margin-left: -8px;
-      break-inside: avoid;
-      cursor: default;
-    }
-    #tools li.on {
-      background: #14141a;
-      color: #fff;
-    }
-    ol {
-      list-style: none;
-      padding: 0;
-      margin-top: 26px;
-    }
-    ol li {
-      display: grid;
-      grid-template-columns: 18px 1fr;
-      gap: 0 14px;
-      padding: 11px 0;
-    }
-    ol li.on i {
-      transform: none;
-    }
-    ol i {
-      transform: scale(0.55);
-      transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
-      width: 18px;
-      height: 18px;
-      margin-top: 4px;
-      background: var(--c);
-    }
-    ol b {
-      font-weight: 780;
-    }
-    ol span {
-      grid-column: 2;
-    }
-    #off {
-      justify-content: flex-end;
-    }
-    #hob {
-      min-height: 86px;
-    }
-    #tag {
-      position: fixed;
-      z-index: 5;
-      left: 0;
-      top: 0;
-      padding: 8px 13px;
-      background: #14141a;
-      color: #fff;
-      font-size: 15px;
-      line-height: 1.3;
-      pointer-events: none;
-      opacity: 0;
-      white-space: nowrap;
-    }
-    #tag b {
-      display: block;
-      font-size: 18px;
-    }
-    #snd {
-      position: fixed;
-      z-index: 5;
-      right: clamp(18px, 3vw, 48px);
-      bottom: 18px;
-      min-height: 44px;
-      padding: 0 16px;
-      border: 0;
-      background: #14141a;
-      color: #fff;
-      font:
-        650 15px Archivo,
-        system-ui,
-        sans-serif;
-      cursor: pointer;
-    }
-    :focus-visible {
-      outline: 3px solid currentColor;
-      outline-offset: 4px;
-    }
-    #contact h2 {
-      font-size: clamp(40px, 6.6vw, 116px);
-      max-width: 9ch;
-    }
-    @media (max-width: 760px) {
-      body {
-        font-size: 16px;
-      }
-      nav a:nth-child(2),
-      nav a:nth-child(3) {
-        display: none;
-      }
-      nav {
-        gap: 18px;
-      }
-      #behind div {
-        font-size: 15.5vw;
-        top: 70px;
-        white-space: normal;
-        line-height: 0.9;
-      }
-      h1 {
-        font-size: 15.5vw;
-        white-space: normal;
-        line-height: 0.9;
-        text-align: left;
-      }
-      #behind div {
-        text-align: left;
-        padding: 0 18px;
-      }
-      #hero .side {
-        position: static;
-        width: auto;
-        margin-top: 12px;
-      }
-      #hero .hint {
-        display: none;
-      }
-      #hero .in {
-        padding-bottom: 16px;
-      }
-      .r {
-        align-items: flex-start;
-      }
-      .r > * {
-        width: auto;
-      }
-      .r p {
-        padding-right: 0;
-      }
-      #behind div[data-s="7"] {
-        font-size: 12vw;
-      }
-      p {
-        margin-top: 12px;
-      }
-      #tools {
-        margin-top: 12px;
-        font-size: 15px;
-      }
-      #tools li {
-        padding: 2px 8px;
-      }
-      ol {
-        margin-top: 12px;
-        font-size: 15px;
-      }
-      ol li {
-        padding: 6px 0;
-      }
-      #contact .in {
-        padding-bottom: 80px;
-      }
-      #hob {
-        padding-right: 0;
-        margin-bottom: 58px;
-      }
-      .try {
-        margin-top: 10px;
-      }
-      details ul {
-        font-size: 15px;
-      }
-      .cred {
-        font-size: 14px;
-        margin-top: 10px;
-      }
-      #hero ~ * {
-        --x: 0;
-      }
-      #snd {
-        right: 14px;
-        bottom: 14px;
-      }
-    }
-    .home #snd {
-      display: none;
-    }
+    __FONT__
+    __CSS__
   </style>
-  <div id="behind" aria-hidden="true">
-    <div data-s="0">Complex systems.</div>
-    <div data-s="7">Photography</div>
-    <div data-s="8">Video games</div>
-    <div data-s="9">Cars</div>
-  </div>
-  <canvas id="c" aria-hidden="true"></canvas>
-  <div id="tag"></div>
+  <a class="skip" href="#about">Skip to the overview</a>
   <header>
-    <a href="#hero">Jake Castillo</a>
-    <nav aria-label="Main">
-      <a href="#work">Work</a><a href="#skills">Skills</a
-      ><a href="#history">History</a><a href="#contact">Contact</a>
-    </nav>
+    <a href="#top">Jake Castillo</a>
+    <span id="part" aria-hidden="true"></span>
+    <button id="menu" type="button" aria-expanded="false" aria-controls="panel">
+      Menu
+    </button>
+    <div id="panel">
+      <nav aria-label="Main">
+        <a href="#about">Overview</a><a href="#work">Work</a
+        ><a href="#history">Work history</a><a href="#skills">Skills</a
+        ><a href="#approach">About me</a><a href="#contact">Contact</a>
+      </nav>
+      <button id="plain" type="button" aria-pressed="false" hidden>
+        Text only
+      </button>
+      <button id="snd" type="button" aria-pressed="false" hidden>Sound</button>
+    </div>
   </header>
+  <div id="safe" aria-hidden="true"></div>
+  <canvas id="c" aria-hidden="true"></canvas>
   <main>
-    <section id="hero" style="height: 135vh">
+    <section id="top" data-b="cube" data-n="hero">
+      <span class="was" id="home"></span>
       <div class="in">
-        <h1><span class="sr">Complex systems. </span>Clear solutions.</h1>
-        <div class="side">
-          <p>
-            I turn complex requirements into working solutions, connecting cloud
+        <h1><span>Complex systems.</span> <span>Clear solutions.</span></h1>
+        <div class="copy">
+          <p class="who">
+            <b>Jake Castillo, Software Engineer</b> Honolulu, Hawaiʻi
+          </p>
+          <p class="lead">
+            I turn complex requirements into working solutions—connecting cloud
             platforms, applications, and applied AI from architecture through
             implementation.
           </p>
-          <div class="row">
-            <a href="#work">Explore my work</a
-            ><a href="mailto:jakecast@hawaii.edu">Email me</a>
-          </div>
+          <p>
+            <span id="years">Engineering since January 2020</span>.
+          </p>
+          <p class="go">
+            <a href="#work">Explore my work</a>
+            <a href="#background">My background</a>
+            <a href="mailto:jakecast@hawaii.edu">Email me</a>
+          </p>
         </div>
-        <p class="hint">Drag to turn it.<br />One piece is loose.</p>
       </div>
     </section>
-    <section id="skills" style="height: 480vh">
+
+    <section data-y="0.32" data-p="0.2" id="about" data-b="cube">
+      <span class="was" id="people"></span>
       <div class="in">
-        <h2 id="gname">Tools I work with.</h2>
-        <ul id="tools"></ul>
+        <h2><span>Beyond</span> <span>the screen.</span></h2>
+        <div class="copy">
+          <p class="label">Software in the real world</p>
+          <p class="lead">
+            Software has to make sense in the place it’s used. I look beyond the
+            interface to the people, devices, and day-to-day conditions that
+            shape whether a solution works.
+          </p>
+          <h3>Start with context</h3>
+          <p>Who uses it? What surrounds it? What needs to happen next?</p>
+          <p class="go"><a href="#beginning">Where I started</a></p>
+        </div>
       </div>
     </section>
-    <section id="work" style="height: 210vh">
+    <section id="background" data-b="cube" data-x="0.34">
+      <span class="was" id="people-record"></span>
       <div class="in">
-        <h2>Build on what exists.</h2>
-        <p>
-          A new solution rarely starts from a blank page. I’m interested in what
-          needs to change, what must keep working, and where the two meet.
-        </p>
-        <details>
-          <summary>Architecture and integration</summary>
+        <h2>
+          <span>A computer engineer,</span>
+          <span>working across software.</span>
+        </h2>
+        <div class="copy">
+          <p class="label">The engineer behind the system</p>
+          <p class="lead">
+            My background connects the physical side of computing with the
+            design of software. Here’s how that perspective took shape.
+          </p>
+          <p>
+            I started through DataHouse’s Community Innovation &amp; Mentorship
+            Program while studying computer engineering at UH Mānoa. My first
+            role brought front-end development and hardware deployment into the
+            same engineering problem.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="experience" data-y="-0.62" data-p="0.42" data-b="cube">
+      <div class="in">
+        <h2><span>From implementation</span> <span>to architecture.</span></h2>
+        <div class="copy">
+          <p>
+            I moved toward architecture because I wanted to own why a system is
+            shaped the way it is, alongside the code that makes it work. That
+            curiosity still connects the different kinds of engineering I take
+            on.
+          </p>
+          <p class="go"><a href="#work">Explore the work</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="work" data-b="cloud">
+      <span class="was" id="architecture-record"></span>
+      <div class="in">
+        <h2><span>What I take on.</span> <span>How I contribute.</span></h2>
+        <div class="copy">
+          <p class="label">Experience in practice</p>
+          <p class="lead">
+            The kinds of problems I’ve worked on, the part I played, and the
+            responsibilities I carried.
+            <a href="#history">See where these roles fit in my career</a>
+          </p>
+          <p class="go">
+            <a href="#architecture">Architecture</a>
+            <a href="#ai-work">AI &amp; apps</a>
+            <a href="#delivery">Delivery</a>
+            <a href="#lead-work">Leadership</a>
+          </p>
+          <p class="hint tap">
+            <button id="push" type="button">Knock the build over.</button> The
+            crew will fix it.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section data-b="cloud">
+      <div class="in">
+        <h2><span>Build on</span> <span>what exists.</span></h2>
+        <div class="copy">
+          <p class="label">Modernization &amp; integration</p>
+          <p class="lead">
+            A new solution rarely starts from a blank page. I’m interested in
+            what needs to change, what must keep working, and where the two
+            meet.
+          </p>
+          <h3>Design questions</h3>
+          <p>What can we reuse? Where does the complexity belong?</p>
+          <p class="go">
+            <a href="#architecture">Explore my engineering work</a>
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="architecture" data-b="cloud">
+      <span class="was" id="platforms"></span>
+      <span class="was" id="architecture-detail"></span>
+      <div class="in">
+        <h2><span>Architecture through</span> <span>implementation.</span></h2>
+        <div class="copy">
+          <p class="label">Solutions architecture</p>
+          <p class="lead">
+            I’ve worked on modernization—implementing
+            services and shaping data models, then taking on technical
+            architecture and coordinating integration with external vendors.
+          </p>
+          <h3>Architecture and integration responsibilities</h3>
           <ul>
             <li>
               Collaborating on integration solutions under technical and business constraints.
@@ -481,20 +184,42 @@
               requirements.
             </li>
           </ul>
-        </details>
-        <p class="try">Click a build to knock it over.</p>
+        </div>
       </div>
     </section>
-    <section style="height: 200vh">
-      <div class="in r">
-        <h2>AI as part of the application.</h2>
-        <p>
-          I’m interested in where LLMs and agents can help people do useful
-          work, and how to evaluate the result, connect it to existing
-          workflows, and operate it securely.
-        </p>
-        <details>
-          <summary>Across the application layer</summary>
+
+    <section id="ai" data-b="robot">
+      <span class="was" id="applied-ai"></span>
+      <span class="was" id="trust-record"></span>
+      <div class="in">
+        <h2><span>AI as part of</span> <span>the application.</span></h2>
+        <div class="copy">
+          <p class="label">What I’m exploring now</p>
+          <p class="lead">
+            LLM integration and multi-agent development are part of my current
+            technical focus. I’m interested in where they can help people do
+            useful work—and how to evaluate the result, connect it to existing
+            workflows, and operate it securely.
+          </p>
+          <p class="go">
+            <a href="#ai-work">My application development experience</a>
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="ai-work" data-b="robot">
+      <span class="was" id="ai-detail"></span>
+      <div class="in">
+        <h2><span>Intelligence needs</span> <span>engineering.</span></h2>
+        <div class="copy">
+          <p class="label">AI &amp; application development</p>
+          <p class="lead">
+            My AI-related application work includes evaluation tooling: building
+            the application around a capability so people can inspect its
+            results. That draws on my broader experience connecting interfaces,
+            services, and data.
+          </p>
+          <h3>Across the application layer</h3>
           <ul>
             <li>
               Building dashboards and portals that make information accessible
@@ -507,96 +232,318 @@
               Implementing data flows to support application behavior.
             </li>
           </ul>
-        </details>
+        </div>
       </div>
     </section>
-    <section style="height: 380vh">
+
+    <section id="security" data-b="lock">
+      <span class="was" id="trust"></span>
       <div class="in">
-        <div class="sub on">
-          <h2>Security, by design.</h2>
-          <p>
+        <h2><span>Security,</span> <span>by design.</span></h2>
+        <div class="copy">
+          <p class="label">Where I focus now</p>
+          <p class="lead">
             I want the secure path to be practical for the people building on
             it. That means bringing feedback into everyday development, when
             there’s still time to act on it.
           </p>
+          <h3>A delivery principle</h3>
+          <p><b>Make issues visible early. Make the next step clear.</b></p>
+          <p class="go"><a href="#ai">My current focus</a></p>
         </div>
-        <div class="sub">
-          <h2>Make issues visible early.</h2>
-          <p>
-            My delivery work spans the path from a repository change to a
-            running application, with responsibilities that continue into
+      </div>
+    </section>
+    <section id="delivery" data-b="gate">
+      <span class="was" id="delivery-detail"></span>
+      <div class="in">
+        <h2><span>Build once.</span> <span>Support the team.</span></h2>
+        <div class="copy">
+          <p class="label">Reusable tools &amp; delivery</p>
+          <p class="lead">
+            I build infrastructure and automation that can be used across
+            projects. My delivery work spans the path from a repository change
+            to a running application, with responsibilities that continue into
             production support.
           </p>
-          <details>
-            <summary>Delivery and operations</summary>
-            <ul>
-              <li>
-                Authoring shared security checks that adapt to repository
-                changes and different languages.
-              </li>
-              <li>
-                Shipping application pipelines with code analysis, database
-                migrations, and end-to-end verification.
-              </li>
-              <li>
-                Building load-testing and cost-management tools, and using
-                performance data to improve maintenance routines.
-              </li>
-            </ul>
-          </details>
+          <h3>Delivery and operational responsibilities</h3>
+          <ul>
+            <li>
+              Authoring shared security checks that adapt to repository changes
+              and different languages.
+            </li>
+            <li>
+              Shipping application pipelines with code analysis, database
+              migrations, and end-to-end verification.
+            </li>
+            <li>
+              Building load-testing and cost-management tools, and using
+              performance data to improve maintenance routines.
+            </li>
+          </ul>
         </div>
       </div>
     </section>
-    <section id="history" style="height: 280vh">
-      <div class="in r">
-        <h2>My work history.</h2>
-        <ol id="roles">
-          <li style="--c: #ffc233">
-            <i></i><b>CIMP Intern, DataHouse</b><span>January to May 2020</span>
-          </li>
-          <li style="--c: #f4532e">
-            <i></i><b>Summer Intern, DataHouse</b
-            ><span>July to August 2020</span>
-          </li>
-          <li style="--c: #f2ece0">
-            <i></i><b>Software Engineer, DataHouse</b
-            ><span>January 2021 to October 2025</span>
-          </li>
-          <li style="--c: #2440e0">
-            <i></i
-            ><b>DevSecOps Software Engineer, Pacific Impact Zone Solutions</b
-            ><span>October 2025 to present</span>
-          </li>
-        </ol>
-        <p class="cred">
-          <b>B.S. Computer Engineering</b>, University of Hawaiʻi at Mānoa,
-          2020<br /><b>AWS Solutions Architect – Associate</b>, 2023<br /><b
-            >AWS Cloud Practitioner</b
-          >, 2023
-        </p>
-      </div>
-    </section>
-    <section style="height: 380vh">
-      <div class="in" id="off">
-        <h2 class="sr">Away from the keyboard, lately</h2>
-        <p id="hob"></p>
-      </div>
-    </section>
-    <section id="contact" style="height: 200vh">
+
+    <section id="leadership" data-b="crane">
+      <span class="was" id="handoff"></span>
       <div class="in">
-        <h2>Build something worth handing over.</h2>
-        <p>
-          Tell me what you’re trying to build, what’s getting in the way, and
-          where another engineering perspective could help.
-        </p>
-        <div class="row">
-          <a href="mailto:jakecast@hawaii.edu">jakecast@hawaii.edu</a
-          ><a href="https://github.com/jakecastillo">GitHub</a>
+        <h2><span>Code.</span> <span>Lead. Ship.</span></h2>
+        <div class="copy">
+          <p class="label">Technical leadership</p>
+          <p class="lead">
+            Technical leadership means helping people move forward: making
+            decisions understandable, clearing up ambiguity, and staying
+            available when implementation gets complicated.
+          </p>
+          <p><b>Shared understanding. Clear ownership.</b></p>
+          <p class="go"><a href="#approach">The person behind the work</a></p>
+        </div>
+      </div>
+    </section>
+    <section id="lead-work" data-b="crane">
+      <span class="was" id="leadership-detail"></span>
+      <div class="in">
+        <h2>
+          <span>Stay close to the work.</span> <span>Help others deliver.</span>
+        </h2>
+        <div class="copy">
+          <p class="label">Technical leadership</p>
+          <p class="lead">
+            As a tech lead, I’ve helped teams turn requirements into coordinated
+            delivery. The role combines hands-on engineering with responsibility
+            for the work moving between developers, architects, and external
+            vendors.
+          </p>
+          <h3>Leadership and collaboration responsibilities</h3>
+          <ul>
+            <li>
+              Guiding developers and managing releases.
+            </li>
+            <li>
+              Owning technical documentation and reinforcing implementation
+              standards through code review.
+            </li>
+            <li>
+              Translating requirements into implementation guidance for the
+              development team.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="history" data-b="spiral" data-role="3">
+      <span class="was" id="exp"></span>
+      <div class="in">
+        <h2><span>My work history.</span></h2>
+        <div class="copy">
+          <p class="label">Work history</p>
+          <p class="lead">
+            Each role broadened the scope of what I took responsibility for—from
+            a first deployment to leading implementation and improving how teams
+            deliver.
+          </p>
+          <h3>DevSecOps Software Engineer</h3>
+          <p class="when">
+            Pacific Impact Zone Solutions, October 2025 to present<span
+              id="tenure"
+            ></span>
+          </p>
+          <p>
+            A dedicated DevSecOps role, bringing security and reliability into
+            the everyday delivery process.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section data-b="spiral" data-role="2">
+      <div class="in">
+        <h2><span>Software Engineer.</span></h2>
+        <div class="copy">
+          <p class="when">DataHouse, January 2021 to October 2025</p>
+          <p>
+            I joined as a software engineer and grew into technical architecture
+            and tech-lead responsibilities across several projects.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="beginning" data-b="spiral" data-role="0 1">
+      <div class="in">
+        <h2><span>From the beginning.</span></h2>
+        <div class="copy">
+          <h3>Summer Intern</h3>
+          <p class="when">DataHouse, July to August 2020</p>
+          <p>
+            I returned between school terms to support hardware tuning and regression testing across web and mobile
+            applications.
+          </p>
+          <h3>CIMP Intern</h3>
+          <p class="when">DataHouse, January to May 2020</p>
+          <p>
+            My first engineering role and first shipped system: leading
+            front-end development with mentors and interns, then helping put the
+            application’s hardware in place.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="credentials" data-b="spiral">
+      <div class="in">
+        <h2><span>Technical</span> <span>foundations.</span></h2>
+        <div class="copy">
+          <h3>B.S. Computer Engineering</h3>
+          <p class="when">
+            University of Hawaiʻi at Mānoa, graduated December 2020
+          </p>
+          <h3>AWS Solutions Architect – Associate</h3>
+          <p class="when">Amazon Web Services, earned September 2023</p>
+          <h3>AWS Cloud Practitioner</h3>
+          <p class="when">Amazon Web Services, earned August 2023</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills" data-b="cube" data-tone="tools">
+      <div class="in">
+        <h2><span>Tools I</span> <span>work with.</span></h2>
+        <div class="copy">
+          <p class="label">Technical toolkit</p>
+          <p class="lead">
+            Languages, frameworks, platforms, and practices from across my work.
+            The choice depends on the problem, the environment, and the people
+            who will maintain it.
+          </p>
+          <p class="hint">64 blocks, one for each tool.</p>
+        </div>
+      </div>
+    </section>
+    __TOOLS__
+    <section data-b="all" data-tone="tools">
+      <div class="in">
+        <h2><span>Technical</span> <span>toolkit.</span></h2>
+        <div class="copy">
+          <p>
+            Depth varies by project and role. This inventory spans my career; it
+            isn’t an employer-specific stack or a proficiency ranking.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="approach" data-b="almost">
+      <div class="in">
+        <h2><span>Build something</span> <span>worth handing over.</span></h2>
+        <div class="copy">
+          <img
+            src="__FACE__"
+            alt="Portrait of Jake Castillo"
+            width="116"
+            height="116"
+          />
+          <p class="who"><b>Jake Castillo</b> Engineer / Honolulu, Hawaiʻi</p>
+          <p>
+            I care about what happens after the first release: whether a
+            teammate can understand a decision, change the code with confidence,
+            and make the work their own.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section data-b="almost">
+      <div class="in">
+        <h2><span>The person</span> <span>behind the work.</span></h2>
+        <div class="copy">
+          <h3 id="p1">Find the constraints.</h3>
+          <p>
+            I separate the real constraints from assumptions before committing
+            to a design.
+            <a href="#architecture">Architecture &amp; integration</a>
+          </p>
+          <h3>Prove the unknown.</h3>
+          <p>
+            I test the riskiest integration or behavior early, while it’s still
+            cheap to change direction.
+            <a href="#delivery">Delivery &amp; verification</a>
+          </p>
+          <h3>Build to be changed.</h3>
+          <p>
+            I want the next person to understand why a choice was made, as well
+            as how the code works.
+            <a href="#lead-work">Technical leadership</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="away" data-b="camera">
+      <div class="in">
+        <h2><span>Photography.</span></h2>
+        <div class="copy">
+          <p class="label">Away from the keyboard, lately</p>
+          <p class="lead">
+            I’m a hobbyist with a Fujifilm X100VI in tow, looking for the little
+            moments that make everyday life beautiful.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section data-b="arcade">
+      <div class="in">
+        <h2><span>Video games.</span></h2>
+        <div class="copy">
+          <p>
+            I play
+            <a
+              href="https://www.konami.com/arcadegames/products/am_soundvoltex/"
+              >Sound Voltex</a
+            >, an arcade rhythm game where you tap buttons and turn knobs in
+            time with the music.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section data-b="car">
+      <div class="in">
+        <h2><span>Cars.</span></h2>
+        <div class="copy">
+          <p>
+            I’m a Japanese car enthusiast, currently running in the ’90s in my
+            GR86.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" data-b="whole">
+      <div class="in">
+        <h2><span>Let’s talk.</span></h2>
+        <div class="copy">
+          <p class="who">
+            <b>Jake Castillo, Software Engineer</b> Honolulu, Hawaiʻi
+          </p>
+          <p>
+            Tell me what you’re trying to build, what’s getting in the way, and
+            where another engineering perspective could help.
+          </p>
+          <p class="mail">
+            <a href="mailto:jakecast@hawaii.edu">jakecast@hawaii.edu</a>
+          </p>
+          <p class="go">
+            <button id="copy" type="button" hidden>Copy email</button>
+            <a href="https://github.com/jakecastillo">GitHub</a>
+            <a href="https://www.linkedin.com/in/jake-castillo-00567819b/"
+              >LinkedIn</a
+            >
+            <a href="#top">Back to the beginning</a>
+          </p>
         </div>
       </div>
     </section>
   </main>
-  <button id="snd" type="button" aria-pressed="false">Turn sound on</button>
+  <p id="cue" aria-hidden="true">Scroll to go deeper</p>
+  <p id="say" class="sr" role="status"></p>
+  <div id="tag" aria-hidden="true"></div>
   <script type="module">
     __JS__;
   </script>

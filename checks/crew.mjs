@@ -1,0 +1,194 @@
+// Watches the robots while they work: all four stay in view, nobody covers words, carried blocks touch nothing, and every section shows two of them working together.
+import { launch, together, url } from "./page.mjs";
+const touch = { isMobile: true, hasTouch: true },
+  screens = {
+    desktop: { viewport: { width: 1440, height: 900 } },
+    phone: { viewport: { width: 393, height: 760 }, ...touch },
+  },
+  lanes = [
+    [0, 4, 7, 9],
+    [10, 11, 13, 17],
+    [19, 21, 24, 26],
+    [28, 29, 30, 31],
+  ];
+const b = await launch(),
+  bad = [],
+  sum = { hatch: 0, jobs: 0, carried: 0 };
+const watch = () => {
+  const box = (p, q, h) => {
+      const [x, y, z, w] = q;
+      return {
+        p,
+        h,
+        a: [
+          [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+          [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
+          [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)],
+        ],
+      };
+    },
+    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ],
+    // How deep two boxes sit in one another (separating axes).
+    depth = (A, B) => {
+      const d = A.p.map((v, i) => v - B.p[i]);
+      if (Math.hypot(...d) > 1.75) return -1;
+      let least = 9;
+      const axes = [...A.a, ...B.a];
+      for (const a of A.a) for (const c of B.a) axes.push(cross(a, c));
+      for (const n of axes) {
+        const l = Math.hypot(...n);
+        if (l < 0.01) continue;
+        let s = -Math.abs(dot(d, n));
+        for (let i = 0; i < 3; i++)
+          s +=
+            Math.abs(dot(A.a[i], n)) * A.h[i] +
+            Math.abs(dot(B.a[i], n)) * B.h[i];
+        least = Math.min(least, s / l);
+      }
+      return least;
+    };
+  const o = (window.seen = {
+    n: 0,
+    out: {},
+    words: {},
+    load: 0,
+    body: 0,
+    deep: 0,
+    open: [0, 0, 0, 0],
+    hole: 0,
+    jobs: new Set(),
+  });
+  const step = () => {
+    if (window.seen !== o) return;
+    requestAnimationFrame(step);
+    if (++o.n % 5) return;
+    const { data, crew } = test,
+      block = (i) =>
+        box(
+          [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]],
+          [...data.slice(256 + i * 4, 260 + i * 4)],
+          Array(3).fill(data[i * 4 + 3] * 0.49),
+        ),
+      all = Array.from({ length: 64 }, (_, i) => block(i)),
+      copy = document.querySelector(".on .copy")?.getBoundingClientRect();
+    for (const l of crew.loads.values()) {
+      if (l.crew || l.by) o.jobs.add(l.id + "");
+      for (let i = 0; i < 64; i++) {
+        if (i === l.id) continue;
+        const d = depth(all[l.id], all[i]);
+        if (d > 0.04) {
+          o.load++;
+          o.note = `${l.crew ? "service" : "haul"} up ${!!l.up} by ${l.by ? l.by.n : "-"}, block ${l.id} at ${l.p.map((v) => v.toFixed(2))}, home ${l.home.map((v) => v.toFixed(2))}, other ${i} at ${all[i].p.map((v) => v.toFixed(2))}${[...crew.loads.values()].some((q) => q.id === i) ? " (also carried)" : ""}`;
+        }
+        o.deep = Math.max(o.deep, d);
+      }
+    }
+    for (const m of crew.all) {
+      // A hatch closes behind its robot.
+      o.open[m.n] = !m.hidden && m.hatch.scale.x > 0.05 ? o.open[m.n] + 1 : 0;
+      o.hole = Math.max(o.hole, o.open[m.n]);
+      if (m.hidden) continue;
+      const k = crew.big,
+        me = box(
+          [m.x, m.y + 0.5 * k, m.z],
+          [0, Math.sin(m.yaw / 2), 0, Math.cos(m.yaw / 2)],
+          [0.36 * k, 0.4 * k, 0.3 * k],
+        );
+      if (
+        all.some(
+          (c, i) =>
+            ![...crew.loads.values()].some((l) => l.id === i) &&
+            depth(me, c) > 0.08 &&
+            ((o.which = `${i} at ${c.p.map((v) => v.toFixed(2))}`), true),
+        )
+      ) {
+        o.body++;
+        o.stuck = `robot ${m.n} at ${m.x.toFixed(1)},${m.z.toFixed(1)} busy ${m.busy} job ${!!m.job} solid ${crew.solid[crew.cell(m.x, m.z)]}, block ${o.which}`;
+      }
+      const [x, y] = test.toPx([m.x, m.y + 0.5, m.z]);
+      // Walking back into view is fine; standing out there is not.
+      if (!m.job && (x < 0 || x > innerWidth || y < 40 || y > innerHeight)) {
+        o.out[m.n] = (o.out[m.n] || 0) + 1;
+        o.where = `at ${m.x.toFixed(1)},${m.z.toFixed(1)} screen ${x | 0},${y | 0} veil ${crew.veil[crew.cell(m.x, m.z)].toFixed(1)} going to ${m.dest?.map((v) => v.toFixed(1))} busy ${m.busy} job ${!!m.job}`;
+      }
+      if (
+        copy &&
+        x > copy.left &&
+        x < copy.right &&
+        y > copy.top &&
+        y < copy.bottom &&
+        !crew.behind(m.x, m.z)
+      )
+        o.words[m.n] = (o.words[m.n] || 0) + 1;
+    }
+  };
+  step();
+};
+await together(
+  Object.entries(screens).flatMap(([screen, options]) =>
+    lanes.map((list) => async () => {
+      const p = await b.newPage(options);
+      p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+      p.on(
+        "console",
+        (m) =>
+          m.type() === "error" &&
+          bad.push(`${screen}: ${m.text().slice(0, 200)}`),
+      );
+      await p.goto(url);
+      await p.waitForFunction(() => window.ready);
+      for (const i of list) {
+        await p.evaluate((i) => test.go(i), i);
+        await p.waitForTimeout(120);
+        await p.waitForFunction(
+          () =>
+            test.here() === test.goal.s &&
+            test.S.T === test.goal.T &&
+            !test.busy(),
+          null,
+          { timeout: 15000 },
+        );
+        await p.waitForTimeout(500);
+        await p.evaluate(watch);
+        await p.waitForTimeout(8500);
+        const s = await p.evaluate(() => {
+          const s = window.seen;
+          window.seen = null;
+          return { ...s, jobs: s.jobs.size, n: Math.floor(s.n / 5) };
+        });
+        const pc = (v) => Math.round((100 * v) / s.n),
+          says = [];
+        sum.jobs += s.jobs ? 1 : 0;
+        if (!s.jobs && (i < 17 || i > 24))
+          says.push("nobody worked on the build");
+        if (s.load)
+          says.push(
+            `carried block inside another in ${s.load} looks (up to ${s.deep.toFixed(2)}): ${s.note}`,
+          );
+        if (pc(s.body) > 5)
+          says.push(`robot inside a block ${pc(s.body)}%: ${s.stuck}`);
+        for (const [k, v] of Object.entries(s.out))
+          if (pc(v) > 8)
+            says.push(`robot ${k} out of view ${pc(v)}% ${s.where}`);
+        for (const [k, v] of Object.entries(s.words))
+          if (pc(v) > 0) says.push(`robot ${k} over the words ${pc(v)}%`);
+        if (s.hole > 15) says.push("a hatch stays open behind its robot");
+        if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);
+      }
+      const c = await p.evaluate(() => test.crew.stats);
+      for (const k of ["hatch", "carried"]) sum[k] += c[k];
+      await p.close();
+    }),
+  ),
+);
+await b.close();
+console.log(
+  `sections with a shared job ${sum.jobs}/32, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
+);
+console.log(bad.length ? bad.sort().join("\n") : "crew: all good");
+process.exitCode = bad.length ? 1 : 0;

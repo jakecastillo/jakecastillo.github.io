@@ -1,111 +1,494 @@
-// Clicks, hovers and drags through the page the way a visitor would, then repeats a jump with reduced motion on.
+// Uses the page the way visitors do: clicks, taps, drags, the keyboard, reduced motion, no JavaScript and no WebGL.
 import { launch, url } from "./page.mjs";
-const b = await launch(),
-  size = { viewport: { width: 1440, height: 900 } };
-const main = async () => {
-  const p = await b.newPage(size);
-  p.on("pageerror", (e) => console.log("pageerror", e.message));
+const touch = { isMobile: true, hasTouch: true },
+  desk = { viewport: { width: 1440, height: 900 } },
+  hand = { viewport: { width: 393, height: 760 }, ...touch },
+  b = await launch(),
+  bad = [];
+const need = (ok, what) => {
+  if (!ok) bad.push(what);
+};
+const open = async (options) => {
+  const p = await b.newPage(options);
+  p.on("pageerror", (e) => bad.push(e.message));
   await p.goto(url);
-  await p.waitForFunction(() => window.ready);
-  await p.waitForTimeout(2500);
-  const tag = () =>
-    p.evaluate(() => [
-      getComputedStyle(document.getElementById("tag")).opacity,
-      document.getElementById("tag").innerText.replace("\n", " / "),
-      document.querySelector("#tools li.on")?.innerText,
-    ]);
-  const [x, y] = await p.evaluate(() => test.loose());
-  await p.mouse.move(x, y);
-  await p.waitForTimeout(200);
-  console.log("hero hover label shown?", (await tag())[0]);
-  await p.mouse.click(x, y);
-  await p.waitForTimeout(900);
-  console.log("loose piece slid by", await p.evaluate(() => test.pop.v));
-  await p.mouse.move(700, 480);
-  await p.mouse.down();
-  await p.mouse.move(960, 520, { steps: 10 });
-  await p.mouse.up();
-  await p.evaluate(() => test.go(1, 0.36));
+  if (options.javaScriptEnabled !== false)
+    await p.waitForFunction(() => window.ready, null, { timeout: 8000 });
+  return p;
+};
+const go = async (p, i) => {
+  await p.evaluate((i) => test.go(i), i);
+  await p.waitForTimeout(150);
   await p.waitForFunction(
-    () => test.goal.sc === 1 && test.S.T === test.goal.T && !test.busy(),
+    () =>
+      test.here() === test.goal.s && test.S.T === test.goal.T && !test.busy(),
+    null,
+    { timeout: 15000 },
   );
-  await p.waitForTimeout(2200);
-  await p.mouse.move(...(await p.evaluate(() => test.spot(true))));
-  await p.waitForTimeout(300);
-  console.log("toolkit hover:", await tag());
-  const li = p.locator("#tools li").nth(1);
-  await li.hover();
-  await p.waitForTimeout(300);
-  await p.click("nav a:nth-child(4)");
-  await p.waitForTimeout(8500);
-  console.log("contact from nav, build step", await p.evaluate(() => test.S.T));
-  await p.click("header a");
-  await p.waitForTimeout(8500);
-  console.log("back to top, build step", await p.evaluate(() => test.S.T));
-  await p.click("h1", { trial: true, timeout: 500 }).catch(() => {});
-  await p.evaluate(() => document.getElementById("snd").click());
-  await p.evaluate(() => test.go(2, 0.3));
-  await p.waitForFunction(
-    () => test.goal.sc === 2 && test.S.T === test.goal.T && !test.busy(),
-  );
-  await p.waitForTimeout(900);
-  await p.click("#work summary");
-  await p.waitForTimeout(300);
-  console.log(
-    "work details open:",
-    await p.evaluate(() => document.querySelector("#work details").open),
-  );
-  {
-    const s = (await p.evaluate(() => test.crewSpots()))[1];
-    await p.mouse.click(...s);
-    await p.waitForTimeout(260);
-    console.log(
-      "robot hop: height",
-      (
-        await p.evaluate(() =>
-          Math.max(...test.crew.map((c) => c.g.position.y)),
-        )
-      ).toFixed(2),
-      "build still standing:",
-      await p.evaluate(() => !test.S.leg),
+};
+// A spot on the screen where a block is in front and no text or robot lies over it.
+const block = (p) =>
+  p.evaluate(() => {
+    const eye = [Math.sin(test.goalV.y), Math.cos(test.goalV.y)];
+    const all = [...Array(64).keys()].map((i) =>
+      [0, 1, 2].map((n) => test.data[i * 4 + n]),
     );
-    await p.waitForTimeout(700);
-  }
-  console.log(
-    "sound button:",
-    await p.evaluate(() => document.getElementById("snd").textContent),
-  );
+    all.sort(
+      (a, b) =>
+        b[0] * eye[0] +
+        b[2] * eye[1] +
+        b[1] * 0.2 -
+        a[0] * eye[0] -
+        a[2] * eye[1] -
+        a[1] * 0.2,
+    );
+    for (const q of all) {
+      const [x, y] = test.toPx(q);
+      if (
+        y > 80 &&
+        document.elementFromPoint(x, y)?.closest(".copy,header") == null &&
+        test.crew.all.every(
+          (m) =>
+            Math.hypot(
+              ...test.toPx([m.x, 0.5, m.z]).map((v, i) => v - [x, y][i]),
+            ) > 60,
+        )
+      )
+        return [x, y];
+    }
+  });
+const jobs = {
+  // The build is knocked over while a pair has a block out of it, and the page scrolls on at once.
+  async rush() {
+    for (const i of [8, 10]) {
+      const p = await open(desk);
+      await go(p, i);
+      await p.waitForFunction(
+        () => [...test.crew.loads.values()].some((l) => l.crew && l.up),
+        null,
+        { timeout: 25000, polling: 16 },
+      );
+      const fell = await p.evaluate(async (i) => {
+        const ok = test.kick();
+        await new Promise((done) => setTimeout(done, 60));
+        test.go(i + 1);
+        return ok;
+      }, i);
+      await p.waitForTimeout(700);
+      need(
+        fell && (await p.evaluate(() => test.mode().live)),
+        `knocking over section ${i} and scrolling on loses the scene`,
+      );
+      await go(p, i + 1);
+      await p.close();
+    }
+  },
+  // A robot that is clicked on while it carries a block still brings it home.
+  async greet() {
+    for (const i of [10, 28]) {
+      const p = await open(desk);
+      await go(p, i - 1);
+      await p.evaluate((i) => test.go(i), i);
+      const got = await p
+        .waitForFunction(
+          () => {
+            if (test.here() !== test.goal.s || !(test.S.f > 0.8)) return false;
+            const l = [...test.crew.loads.values()].find((l) => l.up && l.by);
+            if (l) test.crew.greet(l.by);
+            return !!l;
+          },
+          null,
+          { timeout: 9000, polling: 16 },
+        )
+        .catch(() => null);
+      if (got)
+        need(
+          await p
+            .waitForFunction(
+              () => !test.busy() && !test.crew.loads.size,
+              null,
+              { timeout: 12000 },
+            )
+            .then(
+              () => true,
+              () => false,
+            ),
+          `a greeted robot keeps its block in section ${i}`,
+        );
+      await p.close();
+    }
+  },
+  // The words change while one robot rides on another: both are free again, and nobody works with a rider on its head.
+  async ride() {
+    const p = await open(desk);
+    await go(p, 4);
+    await p.evaluate(() => {
+      const c = test.crew;
+      for (const m of c.all) c.stop(m);
+      const [a, b] = c.all;
+      c.next = 1e9;
+      a.job = c.ride(a, b);
+    });
+    const up = await p
+      .waitForFunction(() => test.crew.all[0].on, null, { timeout: 9000 })
+      .catch(() => null);
+    need(up, "no robot rides on another");
+    if (!up) return;
+    await p.evaluate(() => {
+      const c = test.crew;
+      c.next = 0;
+      window.bad = 0;
+      const look = () => {
+        for (const l of c.loads.values())
+          if (l.up && l.by && c.all.some((m) => m.rides === l.by)) window.bad++;
+        requestAnimationFrame(look);
+      };
+      look();
+      test.go(5);
+    });
+    need(
+      await p
+        .waitForFunction(
+          () =>
+            test.here().i === 5 &&
+            test.crew.all.every((m) => !m.rides && !(m.busy && !m.job)),
+          null,
+          { timeout: 6000 },
+        )
+        .then(
+          () => true,
+          () => false,
+        ),
+      "a ride goes on after the words have changed",
+    );
+    await p.waitForTimeout(6000);
+    need(
+      !(await p.evaluate(() => window.bad)),
+      "a robot carries a block with a rider on its head",
+    );
+  },
+  // One press, one fall, also if it comes before the build stands.
+  async push() {
+    const p = await open(desk);
+    for (const [wait, when] of [
+      [null, "on a finished build"],
+      [1500, "too early"],
+    ]) {
+      await go(p, 9);
+      if (wait) {
+        await p.evaluate(() => test.go(4));
+        await p.waitForTimeout(wait);
+      } else await go(p, 4);
+      await p.evaluate(() => {
+        const me = (window.falls = { n: 0 });
+        let was = null;
+        const f = () => {
+          if (window.falls !== me) return;
+          // A second fall can begin in the frame the first one ends.
+          const { leg } = test.S;
+          if (leg?.kick && leg !== was) {
+            me.n++;
+            was = leg;
+          }
+          requestAnimationFrame(f);
+        };
+        f();
+      });
+      await p.locator("#push").click();
+      await p.waitForTimeout(9000);
+      const n = await p.evaluate(() => window.falls.n);
+      need(n === 1, `"Knock the build over", pressed ${when}: ${n} falls`);
+    }
+  },
+  async mouse() {
+    const p = await open(desk);
+    await go(p, 4);
+    await p.waitForTimeout(400);
+    await p.mouse.click(...(await block(p)));
+    await p.waitForTimeout(500);
+    need(
+      await p.evaluate(() => test.busy()),
+      "clicking a build does not knock it over",
+    );
+    await p.waitForFunction(() => !test.busy(), null, { timeout: 12000 });
+    need(
+      await p.evaluate(() => test.S.T === test.goal.T),
+      "a knocked-over build is not rebuilt",
+    );
+    await p.mouse.move(700, 850);
+    await p.mouse.down();
+    await p.mouse.move(900, 850, { steps: 8 });
+    const turned = Math.abs(await p.evaluate(() => test.turned()));
+    await p.mouse.up();
+    need(
+      turned > 0.1,
+      `dragging does not turn the scene (${turned.toFixed(2)})`,
+    );
+    await p.waitForTimeout(1600);
+    need(
+      Math.abs((await p.evaluate(() => test.V.y - test.goalV.y)) % 6.2832) <
+        0.08,
+      "the scene does not turn back after a drag",
+    );
+    const m = await p.evaluate(() => {
+      const m = test.crew.all.find(
+        (m) => !m.hidden && !m.on && !test.crew.behind(m.x, m.z),
+      );
+      m.busy = false;
+      window.pal = m;
+      return test.toPx([m.x, 0.55, m.z]);
+    });
+    await p.mouse.click(...m);
+    await p.waitForTimeout(250);
+    need(
+      await p.evaluate(() => test.crew.all.some((m) => m.joy > 0.5)),
+      "robots do not react to a click",
+    );
+  },
+  async links() {
+    const p = await open(desk);
+    for (const [i, text, hash] of [
+      [4, "Architecture", "architecture"],
+      [4, "Leadership", "lead-work"],
+      [0, "Explore my work", "work"],
+    ]) {
+      await go(p, i);
+      await p.waitForTimeout(700);
+      await p
+        .locator(".on .copy a", { hasText: text })
+        .first()
+        .click({ timeout: 2500 })
+        .catch((e) =>
+          bad.push(
+            `link "${text}" cannot be clicked: ${e.message.split("\n")[0]}`,
+          ),
+        );
+      await p.waitForTimeout(900);
+      const at = await p.evaluate(() => test.goal.s.el.id);
+      need(at === hash, `link "${text}" leads to "${at}"`);
+    }
+    for (const [text, hash] of [
+      ["Contact", "contact"],
+      ["Skills", "skills"],
+      ["Overview", "about"],
+    ]) {
+      await p.locator("nav a", { hasText: text }).click();
+      await p.waitForTimeout(900);
+      const [at, mark] = await p.evaluate(() => [
+        test.goal.s.el.id,
+        document.querySelector("nav [aria-current]")?.textContent,
+      ]);
+      need(
+        at === hash && mark === text,
+        `nav "${text}" leads to "${at}", marked "${mark}"`,
+      );
+    }
+    const deep = await b.newPage(desk);
+    await deep.goto(url + "#security");
+    await deep.waitForFunction(() => window.ready);
+    await deep.waitForTimeout(500);
+    need(
+      (await deep.evaluate(() => test.goal.s.el.id)) === "security",
+      "a deep link does not open its section",
+    );
+  },
+  async keys() {
+    const p = await open(desk),
+      seen = [];
+    for (let k = 0; k < 46; k++) {
+      await p.keyboard.press("Tab");
+      await p.waitForTimeout(260);
+      const s = await p.evaluate(() => {
+        const e = document.activeElement;
+        if (!e || e === document.body) return null;
+        const r = e.getBoundingClientRect(),
+          c = getComputedStyle(e);
+        return {
+          t: e.textContent.trim().slice(0, 24),
+          ok:
+            r.top >= 0 &&
+            r.bottom <= innerHeight + 1 &&
+            r.left >= 0 &&
+            r.right <= innerWidth + 1,
+          on:
+            !e.closest("section") ||
+            e.closest("section").classList.contains("on"),
+          ring: c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0,
+        };
+      });
+      if (!s) break;
+      seen.push(s.t);
+      need(s.ok, `keyboard focus on "${s.t}" is off the screen`);
+      need(s.on, `keyboard focus on "${s.t}" shows another section`);
+      need(s.ring, `keyboard focus on "${s.t}" has no visible ring`);
+    }
+    console.log(`keyboard: ${seen.length} stops, last "${seen.at(-1)}"`);
+    need(
+      seen.includes("jakecast@hawaii.edu"),
+      "the keyboard never reaches the email address",
+    );
+  },
+  // The plain page backwards: nothing the keyboard reaches may hide under the bar.
+  async back() {
+    const p = await open({ viewport: { width: 1280, height: 720 } });
+    await p.click("#plain");
+    await p.locator("#lead-work").evaluate((e) => {
+      e.tabIndex = -1;
+      e.focus();
+    });
+    for (let k = 0; k < 24; k++) {
+      await p.keyboard.press("Shift+Tab");
+      const s = await p.evaluate(() => {
+        const e = document.activeElement;
+        return (
+          e.closest("main") && [
+            e.textContent.trim(),
+            e.getBoundingClientRect().top,
+            document.querySelector("header").getBoundingClientRect().bottom,
+          ]
+        );
+      });
+      if (!s) break;
+      need(s[1] >= s[2] - 1, `plain page: focus on "${s[0]}" is under the bar`);
+    }
+  },
+  async phone() {
+    const p = await open(hand);
+    await p.tap("#menu");
+    await p.waitForTimeout(350);
+    need(
+      await p.locator("nav a", { hasText: "Contact" }).isVisible(),
+      "the menu does not open",
+    );
+    await p.locator("nav a", { hasText: "Contact" }).tap();
+    await p.waitForTimeout(900);
+    need(
+      (await p.evaluate(() => test.goal.s.el.id)) === "contact",
+      "the menu does not lead to Contact",
+    );
+    need(
+      !(await p.locator("nav a", { hasText: "Contact" }).isVisible()),
+      "the menu stays open after a choice",
+    );
+    await go(p, 4);
+    await p.waitForTimeout(400);
+    await p.touchscreen.tap(...(await block(p)));
+    await p.waitForTimeout(500);
+    need(
+      await p.evaluate(() => test.busy()),
+      "tapping a build on a phone does nothing",
+    );
+    const small = await p.evaluate(() =>
+      [...document.querySelectorAll(".on .copy a, header a, header button")]
+        .filter(
+          (e) =>
+            e.checkVisibility({ visibilityProperty: true }) &&
+            e.getBoundingClientRect().height < 24,
+        )
+        .map((e) => e.textContent.trim()),
+    );
+    if (small.length)
+      console.log(
+        "phone: links under 24 px high (allowed inside sentences):",
+        small.join(", "),
+      );
+  },
+  async plain() {
+    const p = await open(desk);
+    await go(p, 9);
+    await p.click("#plain");
+    await p.waitForTimeout(500);
+    const s = await p.evaluate(() => ({
+      live: document.documentElement.classList.contains("live"),
+      pressed: document.getElementById("plain").getAttribute("aria-pressed"),
+      wide: document.documentElement.scrollWidth <= innerWidth,
+      near: document.getElementById("security").getBoundingClientRect().top,
+    }));
+    need(
+      !s.live && s.pressed === "true",
+      "Text only does not switch the scene off",
+    );
+    need(s.wide, "the plain page scrolls sideways");
+    need(
+      Math.abs(s.near) < 400,
+      `Text only loses your place (${Math.round(s.near)} px away)`,
+    );
+    await p.screenshot({
+      path: process.env.SHOTS
+        ? `${process.env.SHOTS}/plain.png`
+        : "dist/plain.png",
+    });
+    await p.click("#plain");
+    await p.waitForTimeout(600);
+    need(
+      await p.evaluate(
+        () =>
+          document.documentElement.classList.contains("live") &&
+          test.goal.s.el.id === "security",
+      ),
+      "the scene does not come back where you left it",
+    );
+  },
+  async calm() {
+    const p = await open({ ...desk, reducedMotion: "reduce" });
+    for (const i of [0, 7, 21, 30]) {
+      await p.evaluate((i) => test.go(i), i);
+      await p.waitForTimeout(500);
+      const a = await p.screenshot();
+      await p.waitForTimeout(600);
+      need(
+        !Buffer.compare(a, await p.screenshot()),
+        `reduced motion: section ${i} still moves`,
+      );
+      need(
+        await p.evaluate(() => test.S.T === test.goal.T),
+        `reduced motion: section ${i} is not built at once`,
+      );
+    }
+  },
+  async bare() {
+    for (const [name, options] of [
+      ["desktop", desk],
+      ["phone", hand],
+    ]) {
+      const p = await b.newPage({ ...options, javaScriptEnabled: false });
+      await p.goto(url);
+      need(
+        (await p.locator("section h1, section h2").count()) >= 30,
+        `no JavaScript, ${name}: headings missing`,
+      );
+      need(
+        await p.locator("#contact .mail a").isVisible(),
+        `no JavaScript, ${name}: email missing`,
+      );
+    }
+    const p = await b.newPage(desk);
+    await p.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (k, ...a) {
+        return /webgl/.test(k) ? null : get.call(this, k, ...a);
+      };
+    });
+    await p.goto(url);
+    await p.waitForTimeout(1500);
+    need(
+      await p.evaluate(
+        () =>
+          !document.documentElement.classList.contains("live") &&
+          document.querySelector("#contact .mail a").checkVisibility(),
+      ),
+      "without WebGL the plain page is not shown",
+    );
+  },
 };
-const calm = async () => {
-  const r = await b.newPage({ ...size, reducedMotion: "reduce" });
-  await r.goto(url);
-  await r.waitForFunction(() => window.ready);
-  await r.waitForTimeout(400);
-  const a = await r.screenshot();
-  await r.waitForTimeout(600);
-  const same = !Buffer.compare(a, await r.screenshot());
-  await r.evaluate(() => test.go(3, 0.5));
-  await r.waitForTimeout(300);
-  console.log(
-    "reduced motion: still?",
-    same,
-    "jumps straight to build",
-    await r.evaluate(() => test.S.T),
-  );
-  const landed = await r.screenshot();
-  await r.waitForTimeout(400);
-  await r.mouse.click(...(await r.evaluate(() => test.crewSpots()))[1]);
-  await r.waitForTimeout(250);
-  console.log(
-    "reduced motion after a jump and a click on a robot: still?",
-    !Buffer.compare(landed, await r.screenshot()),
-  );
-  await r.evaluate(() => test.go(1, 0.4));
-  await r.waitForTimeout(300);
-  console.log(
-    "reduced motion: robots left standing in the toolkit",
-    await r.evaluate(() => test.crewSpots().length),
-  );
-};
-await Promise.all([main(), calm()]);
+await Promise.all(
+  // "node checks/touch.mjs keys phone" runs only those.
+  Object.entries(jobs)
+    .filter(([k]) => process.argv.length < 3 || process.argv.includes(k))
+    .map(([k, f]) =>
+      f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
+    ),
+);
 await b.close();
+console.log(bad.length ? [...new Set(bad)].join("\n") : "touch: all good");
+process.exitCode = bad.length ? 1 : 0;

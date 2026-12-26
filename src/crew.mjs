@@ -1,0 +1,2020 @@
+// The crew: four small robots that build, take apart, carry and fool around.
+// Block movement is known in advance, so while blocks are falling or flying the robots plan a path through space and time that dodges all of them. In between they work through small jobs, each written as a generator that runs one step per frame.
+import * as T from "three";
+import { animate } from "animejs";
+import { slerp } from "./motion.mjs";
+
+const STEP = 0.5,
+  R = 15,
+  N = (2 * R) / STEP + 1,
+  CELLS = N * N,
+  cellOf = (x, z) =>
+    Math.max(0, Math.min(N - 1, Math.round((x + R) / STEP))) +
+    N * Math.max(0, Math.min(N - 1, Math.round((z + R) / STEP))),
+  X = (c) => (c % N) * STEP - R,
+  Z = (c) => Math.floor(c / N) * STEP - R,
+  NEAR = [
+    [0, 0, 0],
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, 1.41],
+    [1, -1, 1.41],
+    [-1, 1, 1.41],
+    [-1, -1, 1.41],
+  ],
+  wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+  ease = (t) => t * t * (3 - 2 * t);
+
+function robots(scene) {
+  const mat = (c, o = {}) =>
+      new T.MeshStandardMaterial({
+        color: c,
+        roughness: 0.55,
+        clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
+        clipShadows: true,
+        ...o,
+      }),
+    bone = mat("#f7f2e8"),
+    ink = mat("#1b1b25"),
+    eye = mat("#9ff3ff", { emissive: "#6fe3ff", emissiveIntensity: 0.9 }),
+    yel = mat("#ffc233"),
+    red = mat("#f4532e"),
+    navy = mat("#24307e"),
+    cube = new T.BoxGeometry(1, 1, 1),
+    disc = new T.CylinderGeometry(1, 1, 1, 20);
+  return ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"].map((colour, n) => {
+    const g = new T.Group(),
+      hd = new T.Group(),
+      add = (p, geo, m, x, y, z, a, b, c) => {
+        const q = new T.Mesh(geo, m);
+        q.position.set(x, y, z);
+        q.scale.set(a, b, c);
+        q.castShadow = q.receiveShadow = true;
+        p.add(q);
+        return q;
+      },
+      coat = mat(colour);
+    const legs = [-0.15, 0.15].map((x) => {
+      const l = new T.Group();
+      l.position.set(x, 0.18, 0);
+      g.add(l);
+      add(l, cube, ink, 0, -0.09, 0, 0.13, 0.18, 0.17);
+      return l;
+    });
+    hd.position.y = 0.18;
+    g.add(hd);
+    add(hd, cube, coat, 0, 0.25, 0, 0.66, 0.5, 0.54);
+    add(hd, cube, ink, 0, 0.27, -0.29, 0.36, 0.26, 0.06);
+    add(hd, cube, bone, 0, 0.33, -0.325, 0.22, 0.035, 0.03);
+    add(hd, cube, bone, 0, 0.23, -0.325, 0.22, 0.035, 0.03);
+    add(hd, cube, ink, 0, 0.29, 0.275, 0.5, 0.25, 0.03);
+    const eyes = [-0.12, 0.12].map((x) =>
+      add(hd, cube, eye, x, 0.29, 0.295, 0.08, 0.12, 0.02),
+    );
+    const arms = [-1, 1].map((s) => {
+      const a = new T.Group();
+      a.position.set(s * 0.39, 0.32, 0);
+      hd.add(a);
+      add(a, cube, ink, 0, -0.13, 0, 0.09, 0.3, 0.12);
+      add(a, cube, bone, 0, -0.29, 0.02, 0.12, 0.1, 0.15);
+      return a;
+    });
+    const aerial = new T.Group();
+    hd.add(aerial);
+    add(aerial, cube, ink, 0, 0.57, 0, 0.035, 0.15, 0.035);
+    add(aerial, cube, bone, 0, 0.68, 0, 0.12, 0.12, 0.12);
+    const hatch = new T.Mesh(
+      disc,
+      new T.MeshBasicMaterial({ color: "#0c0c1c" }),
+    );
+    hatch.position.y = -0.004;
+    hatch.scale.set(0.01, 0.02, 0.01);
+    hatch.visible = false;
+    scene.add(g, hatch);
+    const kit = {},
+      wear = (names, f) => {
+        const k = new T.Group();
+        k.visible = false;
+        hd.add(k);
+        for (const i of names) kit[i] = k;
+        f((...a) => add(k, ...a), k);
+      };
+    let prop = null;
+    wear(["cloud", "crane"], (a) => {
+      a(disc, yel, 0, 0.53, 0, 0.42, 0.05, 0.42);
+      a(disc, yel, 0, 0.62, 0, 0.31, 0.17, 0.31);
+      a(cube, bone, 0, 0.71, 0, 0.12, 0.05, 0.5);
+    });
+    wear(["robot"], (a, k) => {
+      a(disc, coat, 0, 0.55, 0, 0.3, 0.1, 0.3);
+      prop = new T.Group();
+      prop.position.y = 0.8;
+      k.add(prop);
+      add(prop, cube, yel, 0.17, 0, 0, 0.34, 0.03, 0.1);
+      add(prop, cube, red, -0.17, 0, 0, 0.34, 0.03, 0.1);
+    });
+    wear(["lock", "gate"], (a) => {
+      a(cube, navy, 0, 0.56, -0.02, 0.62, 0.13, 0.5);
+      a(cube, ink, 0, 0.51, 0.3, 0.5, 0.04, 0.2);
+      a(cube, yel, 0, 0.57, 0.24, 0.12, 0.09, 0.02);
+    });
+    wear(["spiral"], (a) => {
+      a(cube, red, 0, -0.03, 0.29, 0.1, 0.09, 0.05);
+      a(cube, red, -0.11, -0.03, 0.29, 0.13, 0.13, 0.04);
+      a(cube, red, 0.11, -0.03, 0.29, 0.13, 0.13, 0.04);
+    });
+    wear(["camera"], (a) => {
+      a(cube, ink, 0, 0.02, 0.36, 0.34, 0.2, 0.14);
+      a(disc, bone, 0, 0.02, 0.46, 0.08, 0.08, 0.08).rotation.x = Math.PI / 2;
+      a(cube, yel, 0.11, 0.14, 0.36, 0.08, 0.05, 0.08);
+    });
+    wear(["arcade"], (a) => {
+      a(cube, navy, 0, 0.55, 0, 0.8, 0.07, 0.12);
+      for (const x of [-0.37, 0.37]) {
+        a(cube, navy, x, 0.42, 0, 0.07, 0.3, 0.12);
+        a(disc, red, x, 0.25, 0, 0.15, 0.1, 0.15).rotation.z = Math.PI / 2;
+      }
+    });
+    wear(["car"], (a) => {
+      a(cube, coat, 0, 0.5, -0.02, 0.76, 0.2, 0.64);
+      a(cube, bone, 0, 0.605, -0.02, 0.2, 0.03, 0.64);
+      a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
+    });
+    return {
+      n,
+      colour: coat.color,
+      g,
+      hd,
+      eyes,
+      arms,
+      legs,
+      aerial,
+      hatch,
+      kit,
+      prop,
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      want: 0,
+      job: null,
+      path: null,
+      on: null,
+      load: null,
+      reach: 0,
+      swing: 0,
+      stride: 0,
+      squash: 1,
+      nod: 0,
+      joy: 0,
+      spin: 0,
+      busy: false,
+      far: 0,
+    };
+  });
+}
+
+// ctx: {scene, still, ring, puff, knock, jolt, glow, time()}
+const facing = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+export class Crew {
+  constructor(ctx) {
+    Object.assign(this, ctx);
+    this.all = robots(ctx.scene);
+    this.veil = new Float32Array(CELLS);
+    // The same for somebody with a block overhead, who needs more room.
+    this.tall = new Float32Array(CELLS);
+    this.solid = new Uint8Array(CELLS);
+    this.move = null;
+    this.next = 1e9;
+    this.loads = new Map();
+    this.big = 1;
+    this.sign = null;
+    this.stats = { hatch: 0, planned: 0, trapped: 0, carried: 0, tossed: 0 };
+    this.v = new T.Vector3();
+    // They come in from behind the cube.
+    this.all.forEach((m, i) => {
+      m.x = [-3.4, -1.2, 1.2, 3.4][i];
+      m.z = -9.5 - (i % 2);
+      m.yaw = 0;
+    });
+  }
+
+  // ---- What they know about the place
+  // The view the camera is settling on decides which patches of floor are off screen, in front of words or behind blocks.
+  survey(project, W, H, words, blocks, keep) {
+    this.project = project;
+    this.words = words;
+    this.screen = [W, H];
+    const veil = this.veil;
+    for (let c = 0; c < CELLS; c++) {
+      const x = X(c),
+        z = Z(c),
+        [a, b] = project(this.v.set(x, 0, z)),
+        [, t] = project(this.v.set(x, 1.05, z)),
+        s = b - t,
+        e = s * 0.45;
+      let cost = 0;
+      if (a < e || a > W - e || b > H - keep[1] || t < keep[0]) cost = 5;
+      // In front of the words is forbidden; behind them nobody would see the robot.
+      for (const w of words)
+        if (
+          a > w[0] - e - 6 &&
+          a < w[2] + e + 6 &&
+          b > w[1] - 4 &&
+          t < w[3] + 4
+        )
+          cost = Math.max(cost, this.behind(x, z) ? 2.5 : 7);
+      veil[c] = cost;
+      // A carried block must not even brush the words, in front of them or behind.
+      const [, h] = project(this.v.set(x, 1.7 + 0.98 * this.big, z)),
+        g = s * 0.62 + 30;
+      this.tall[c] = words.some(
+        (w) => a > w[0] - g && a < w[2] + g && b > w[1] && h < w[3] + 20,
+      )
+        ? 8
+        : cost;
+    }
+    // Places that blocks hide from the camera.
+    this.shade = new Uint8Array(CELLS);
+    const o = project.eye;
+    this.facing = Math.atan2(o.x, o.z);
+    for (let c = 0; c < CELLS; c++) {
+      if (veil[c] > 4) continue;
+      const d = this.v.set(X(c) - o.x, 0.5 - o.y, Z(c) - o.z),
+        far = d.length();
+      d.divideScalar(far);
+      for (const [p] of blocks) {
+        const a = p[0] - o.x,
+          b = p[1] - o.y,
+          k = p[2] - o.z,
+          t = a * d.x + b * d.y + k * d.z;
+        if (t < far - 0.3 && a * a + b * b + k * k - t * t < 0.8) {
+          this.shade[c] = 1;
+          veil[c] = Math.max(veil[c], 1.2);
+          break;
+        }
+      }
+    }
+    this.solid = this.floor(blocks, 0.64 + 0.42 * this.big);
+    // The corners of tilted blocks stick out further.
+    this.floor(
+      blocks.filter(([, [x, , z]]) => {
+        const up = Math.abs(1 - 2 * (x * x + z * z));
+        return up > 0.02 && up < 0.98;
+      }),
+      0.84 + 0.42 * this.big,
+      undefined,
+      this.solid,
+    );
+  }
+  // Is this spot on the far side of the sign?
+  behind(x, z) {
+    const s = this.sign;
+    if (!s) return false;
+    return (x - s.x) * s.nx + (z - s.z) * s.nz < -0.1;
+  }
+  // Which cells a robot cannot stand on, given where the blocks are.
+  floor(
+    blocks,
+    reach,
+    top = 0.92 * this.big + 0.74,
+    into = new Uint8Array(CELLS),
+  ) {
+    const n = Math.ceil(reach / STEP);
+    for (const [p] of blocks) {
+      if (p[1] > top) continue;
+      const cx = Math.round((p[0] + R) / STEP),
+        cz = Math.round((p[2] + R) / STEP);
+      for (let i = -n; i <= n; i++)
+        for (let j = -n; j <= n; j++) {
+          const a = cx + i,
+            b = cz + j;
+          if (a < 0 || b < 0 || a >= N || b >= N) continue;
+          if (Math.hypot(a * STEP - R - p[0], b * STEP - R - p[2]) < reach)
+            into[a + N * b] = 1;
+        }
+    }
+    const s = this.sign;
+    if (s && s.low)
+      for (let k = -s.half; k <= s.half; k += STEP * 0.8)
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            const x = s.x + s.nz * k + i * STEP,
+              z = s.z - s.nx * k + j * STEP;
+            if (
+              Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) < 0.62 &&
+              Math.abs(x) < R &&
+              Math.abs(z) < R
+            )
+              into[cellOf(x, z)] = 1;
+          }
+    return into;
+  }
+
+  // ---- Moving through moving blocks
+  // at(u) gives all 64 poses. The path has one cell per slice of time; standing still is free, being hit is very expensive.
+  dodge(from, slices, taken, wish, full = false) {
+    const K = slices.length,
+      veil = full ? this.tall : this.veil;
+    let cost = new Float32Array(CELLS).fill(1e9);
+    cost[from] = 0;
+    const back = [];
+    for (let k = 0; k < K; k++) {
+      const now = new Float32Array(CELLS).fill(1e9),
+        via = new Uint16Array(CELLS),
+        hit = slices[k];
+      for (let c = 0; c < CELLS; c++) {
+        const v = cost[c];
+        if (v > 9e8) continue;
+        const a = c % N,
+          b = (c - a) / N;
+        for (const [i, j, d] of NEAR) {
+          const x = a + i,
+            z = b + j;
+          if (x < 0 || z < 0 || x >= N || z >= N) continue;
+          const t = x + N * z;
+          let q = v + d * 0.5 + veil[t] * (veil[t] > 6 ? 1.2 : 0.25);
+          if (hit[t]) q += 60;
+          for (const o of taken) {
+            const w = o[k + 1] ?? o.at(-1),
+              room = full && o.full ? 4 : 2;
+            if (
+              Math.abs((w % N) - x) < room &&
+              Math.abs(Math.floor(w / N) - z) < room
+            )
+              q += 16;
+          }
+          if (q < now[t]) {
+            now[t] = q;
+            via[t] = c;
+          }
+        }
+      }
+      cost = now;
+      back.push(via);
+    }
+    let end = from,
+      best = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      if (cost[c] > 9e8) continue;
+      const q = cost[c] + veil[c] * (veil[c] > 6 ? 9 : 3) + wish(c);
+      if (q < best) {
+        best = q;
+        end = c;
+      }
+    }
+    const path = [end];
+    for (let k = K - 1; k >= 0; k--) path.unshift(back[k][path[0]]);
+    path.hits = path.filter((c, k) => k && slices[k - 1][c]).length;
+    return path;
+  }
+  // A new stretch of block movement: at(u) for u from 0 to 1, lasting about "secs".
+  plan(at, secs, { after, wishes = [], anchor = null } = {}) {
+    this.stats.planned++;
+    const K = Math.max(4, Math.round(secs / 0.12)),
+      slices = [],
+      tall = [],
+      laden = this.all.some((m) => m.load?.up);
+    for (let k = 0; k < K; k++) {
+      if (laden) {
+        const f = new Uint8Array(CELLS);
+        for (const h of [0.5, 1])
+          this.floor(at((k + h) / K), 1.42, 1.62 + 0.98 * this.big, f);
+        tall.push(f);
+      }
+      const s = new Uint8Array(CELLS);
+      this.floor(at((k + 0.5) / K), 0.58 + 0.42 * this.big, undefined, s);
+      this.floor(at((k + 1) / K), 0.58 + 0.42 * this.big, undefined, s);
+      slices.push(s);
+    }
+    const taken = [];
+    this.move = { u: 0, K, after };
+    for (const m of this.all) {
+      this.stop(m);
+      if (m.hidden) {
+        // Up through a hatch where nothing comes down for as long as this lasts. Otherwise it waits below.
+        const c = this.calm(m, slices, taken);
+        if (c >= 0) taken.push(Array(K + 1).fill(c));
+        m.job = this.emerge(m, c < 0 ? null : [X(c), Z(c)]);
+        continue;
+      }
+      const full = m.load?.up && m.load.by === m;
+      if (full) m.reach = 1;
+      const aim = wishes[m.n],
+        path = this.dodge(
+          cellOf(m.x, m.z),
+          full ? tall : slices,
+          taken,
+          (c) => (aim ? Math.hypot(X(c) - aim[0], Z(c) - aim[1]) * 1.6 : 0),
+          full,
+        );
+      path.full = full;
+      taken.push(path);
+      const shut = full ? tall : slices;
+      m.path = path.map((c) => [X(c), Z(c)]);
+      for (let turn = 0; turn < 2; turn++)
+        m.path = m.path.map((p, i, all) => {
+          const a = all[i - 1],
+            b = all[i + 1];
+          if (!a || !b) return p;
+          const q = [
+            (a[0] + 2 * p[0] + b[0]) / 4,
+            (a[1] + 2 * p[1] + b[1]) / 4,
+          ];
+          return shut[i - 1][cellOf(...q)] || shut[i]?.[cellOf(...q)] ? p : q;
+        });
+      m.path[0] = [m.x, m.z];
+      // No way out, or a long one right across the words: down the hatch, and up again once it is quiet.
+      const across = path.filter((c) => this.veil[c] > 6).length;
+      if (path.hits > (full ? 0 : 1) || (across > 2 && !full)) {
+        this.stats.trapped++;
+        m.path = null;
+        m.job = full ? this.dive(m, m.load) : this.hide(m, null);
+      }
+    }
+    this.anchor = anchor;
+  }
+  // A place that stays free all the time, in view and near the front.
+  calm(m, slices, taken) {
+    let best = -1,
+      cost = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      if (this.veil[c] > 0.5) continue;
+      const x = X(c),
+        z = Z(c),
+        q = Math.hypot(x - m.x, z - m.z);
+      if (
+        q >= cost ||
+        slices.some((s) => s[c]) ||
+        taken.some((t) => t.some((o) => Math.hypot(X(o) - x, Z(o) - z) < 1.3))
+      )
+        continue;
+      cost = q;
+      best = c;
+    }
+    return best;
+  }
+  arrive() {
+    const f = this.move?.after;
+    this.move = null;
+    this.all.forEach((m) => (m.path = null));
+    f?.();
+  }
+
+  // ---- Getting about when nothing is moving
+  route(from, to, wide = false, who = null) {
+    if (from === to) return [from];
+    // Keep a little distance from everybody who is standing about.
+    const crowd = new Uint8Array(CELLS);
+    if (who)
+      for (const o of this.all) {
+        if (o === who || o.on || o.hidden || o.gait > 0.4) continue;
+        const a = cellOf(o.x, o.z);
+        for (let i = -2; i <= 2; i++)
+          for (let j = -2; j <= 2; j++) {
+            const c = a + i + N * j;
+            if (Math.hypot(i, j) < 2.3 && c >= 0 && c < CELLS) crowd[c] = 1;
+          }
+      }
+    const solid = wide ? this.fat : this.solid,
+      veil = wide ? this.tall : this.veil,
+      cost = new Float64Array(CELLS).fill(1e9),
+      via = new Int32Array(CELLS).fill(-1),
+      heap = [[0, from]];
+    cost[from] = 0;
+    const push = (e) => {
+        let i = heap.push(e) - 1;
+        while (i) {
+          const p = (i - 1) >> 1;
+          if (heap[p][0] <= heap[i][0]) break;
+          [heap[p], heap[i]] = [heap[i], heap[p]];
+          i = p;
+        }
+      },
+      pull = () => {
+        const top = heap[0],
+          last = heap.pop();
+        if (heap.length) {
+          heap[0] = last;
+          let i = 0;
+          for (;;) {
+            let s = i;
+            for (const c of [2 * i + 1, 2 * i + 2])
+              if (c < heap.length && heap[c][0] < heap[s][0]) s = c;
+            if (s === i) break;
+            [heap[s], heap[i]] = [heap[i], heap[s]];
+            i = s;
+          }
+        }
+        return top;
+      };
+    while (heap.length) {
+      const [q, c] = pull();
+      if (c === to) break;
+      if (q > cost[c]) continue;
+      const a = c % N,
+        b = (c - a) / N;
+      for (const [i, j, d] of NEAR) {
+        const x = a + i,
+          z = b + j;
+        if (!d || x < 0 || z < 0 || x >= N || z >= N) continue;
+        const t = x + N * z;
+        // Someone already standing too close may still walk out.
+        const w =
+          q +
+          crowd[t] * 14 +
+          d * (1 + veil[t] * 0.7 + (veil[t] > 6 ? 30 : 0)) +
+          (solid[t] ? 40 : 0);
+        if (w < cost[t]) {
+          cost[t] = w;
+          via[t] = c;
+          push([w, t]);
+        }
+      }
+    }
+    const path = [to];
+    while (path[0] !== from && via[path[0]] >= 0) path.unshift(via[path[0]]);
+    path.cost = cost[to];
+    path.blocked = path.slice(1).filter((c) => solid[c] && !solid[from]).length;
+    return path;
+  }
+  // Each robot has its own side of the stage, always towards the visitor.
+  home(m) {
+    const a = this.facing + [-1.05, 0.34, 1.05, -0.36][m.n],
+      d = [5.4, 5, 5.4, 6][m.n];
+    return this.spot(m, Math.sin(a) * d, Math.cos(a) * d) || [m.x, m.z];
+  }
+  open(c, wide) {
+    return !(wide ? this.fat : this.solid)[c];
+  }
+  // A good place to stand: in full view, off the words, clear of the others and near "x, z".
+  spot(m, x, z, far = 0.35) {
+    let best = -1,
+      cost = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      if (this.solid[c] || this.veil[c] > 0.5) continue;
+      const a = X(c),
+        b = Z(c);
+      let q = Math.hypot(a - x, b - z) * far * 3;
+      if (q >= cost) continue;
+      const [sx, sy] = this.project(this.v.set(a, 0.5, b));
+      for (const o of this.all) {
+        if (o === m || o.on) continue;
+        const [ox, oz] = o.dest || [o.x, o.z],
+          d = Math.min(
+            Math.hypot(a - ox, b - oz),
+            // Somebody may have been pushed away from where it wanted to be.
+            o.job || o.path ? 9 : Math.hypot(a - o.x, b - o.z),
+          );
+        if (d < 1.15) q += 50;
+        const [px, py] = this.project(this.v.set(ox, 0.5, oz)),
+          size = this.size(a, b);
+        if (Math.abs(px - sx) < size * 0.8 && Math.abs(py - sy) < size * 0.9)
+          q += 9;
+      }
+      if (q < cost) {
+        cost = q;
+        best = c;
+      }
+    }
+    return best < 0 ? null : [X(best), Z(best)];
+  }
+  size(x, z) {
+    const a = this.project(this.v.set(x, 0, z))[1];
+    return a - this.project(this.v.set(x, 1, z))[1];
+  }
+
+  // ---- Small actions, one step per frame
+  *wait(s) {
+    for (let t = 0; t < s; t += yield);
+  }
+  // With "easy", the exact spot does not matter: whoever cannot get there just stops.
+  *walk(m, x, z, { pace = 3.1, wide = false, near = 0, easy = false } = {}) {
+    m.dest = [x, z];
+    // Whatever it is carrying has to fit through the hatch too.
+    const dive = () =>
+      this.hide(
+        m,
+        [x, z],
+        [...this.loads.values()].find((l) => l.up && l.by === m),
+      );
+    const cells = this.route(cellOf(m.x, m.z), cellOf(x, z), wide, m);
+    if (cells.blocked || cells.length > 62) {
+      if (easy) m.dest = null;
+      else yield* dive();
+      return;
+    }
+    let p = cells.map((c) => [X(c), Z(c)]);
+    p[0] = [m.x, m.z];
+    if (!near) p[p.length - 1] = [x, z];
+    for (let k = 0; k < 3; k++)
+      p = p.map((q, i) =>
+        p[i - 1] && p[i + 1]
+          ? [
+              (p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4,
+              (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4,
+            ]
+          : q,
+      );
+    let i = 0,
+      v = 0,
+      patience = 0.8,
+      stuck = 0,
+      best = 1e9,
+      left = p.reduce(
+        (s, q, k) =>
+          k ? s + Math.hypot(q[0] - p[k - 1][0], q[1] - p[k - 1][1]) : 0,
+        0,
+      );
+    while (i < p.length - 1) {
+      const dt = yield;
+      // Two who want the same spot can hold each other up. Whoever gets no nearer for a second is close enough, or takes the way under the floor.
+      const rest = Math.hypot(x - m.x, z - m.z) + (p.length - i) * 0.5;
+      if (rest < best - 0.08) {
+        best = rest;
+        stuck = 0;
+      } else if ((stuck += dt) > 1.1) {
+        if (easy) m.dest = null;
+        else if (Math.hypot(x - m.x, z - m.z) > 0.9) yield* dive();
+        return;
+      }
+      // Being pushed aside on the way can make it longer than planned.
+      if (near && left < near) break;
+      // A block is flying across the way: not with another one on the hands.
+      if (this.under(m, p[i + 1])) {
+        v *= Math.exp(-dt * 14);
+        continue;
+      }
+      // Somebody is in the way: let them pass, but not for ever.
+      if (patience > 0 && this.ahead(m, p[i + 1])) {
+        patience -= dt;
+        v *= Math.exp(-dt * 14);
+        continue;
+      }
+      v +=
+        (Math.min(pace, 1.1 + Math.max(0, left) * 3.2) - v) *
+        Math.min(1, dt * 9);
+      let go = v * dt;
+      left -= go;
+      while (go > 0 && i < p.length - 1) {
+        const [a, b] = p[i + 1],
+          d = Math.hypot(a - m.x, b - m.z);
+        if (d > 0.01) m.want = Math.atan2(a - m.x, b - m.z);
+        if (d <= go) {
+          m.x = a;
+          m.z = b;
+          go -= d;
+          i++;
+        } else {
+          m.x += ((a - m.x) / d) * go;
+          m.z += ((b - m.z) / d) * go;
+          go = 0;
+        }
+      }
+    }
+  }
+  // Would this step bring the block on the hands closer to one that is on its way through the air?
+  under(m, to) {
+    const all = [...this.loads.values()];
+    if (!all.some((l) => l.up && l.by === m)) return false;
+    const [x, y, z] = this.over(m);
+    return all.some(
+      (l) =>
+        l.air &&
+        l.by !== m &&
+        this.way(l).some((p) => {
+          const d = Math.hypot(p[0] - to[0], p[1] - y, p[2] - to[1]);
+          return d < 1.5 && d < Math.hypot(p[0] - x, p[1] - y, p[2] - z);
+        }),
+    );
+  }
+  ahead(m, to) {
+    const a = to[0] - m.x,
+      b = to[1] - m.z,
+      l = Math.hypot(a, b) || 1;
+    return this.all.some((o) => {
+      if (o === m || o.on || o.hidden || o.fly) return false;
+      const x = o.x - m.x,
+        z = o.z - m.z,
+        d = Math.hypot(x, z);
+      // Of two on the move, the lower number goes first.
+      if (o.gait > 0.4 && o.n > m.n) return false;
+      const room = m.reach > 0.5 && o.reach > 0.5 ? 1.75 : 1.05 * this.big;
+      return d < room && d > 0.01 && (a * x + b * z) / l / d > 0.45;
+    });
+  }
+  // Nobody stands inside anybody: whoever gets too close is nudged aside.
+  jostle(dt) {
+    const loose = this.all.filter(
+      (m) => !m.on && !m.fly && !m.hidden && m.y < 0.05,
+    );
+    for (const m of loose)
+      for (const o of loose) {
+        if (o.n <= m.n) continue;
+        const laden = m.reach > 0.5 && o.reach > 0.5,
+          near = laden ? 1.5 : 0.86 * this.big;
+        let x = o.x - m.x,
+          z = o.z - m.z,
+          d = Math.hypot(x, z);
+        if (d >= near) continue;
+        if (d < 0.02) [x, z, d] = [Math.cos(m.n), Math.sin(m.n), 1];
+        const push = (near - Math.min(d, near)) * Math.min(1, dt * 9);
+        for (const [q, s] of [
+          [m, -1],
+          [o, 1],
+        ]) {
+          // Those with a block in their hands or a planned way through the rubble keep going.
+          if ((q.reach > 0.3 && !laden) || (this.move && q.path)) continue;
+          const a = q.x + (x / d) * push * s,
+            b = q.z + (z / d) * push * s;
+          if (
+            Math.max(Math.abs(a), Math.abs(b)) < R &&
+            this.open(cellOf(a, b)) &&
+            // Never out of the picture or in front of the words.
+            this.veil[cellOf(a, b)] <=
+              Math.max(2.5, this.veil[cellOf(q.x, q.z)]) &&
+            // The grid is coarse, so next to a block the real distance counts.
+            (this.move ||
+              !this.blocks?.some(
+                ([p]) =>
+                  p[1] < 1.7 &&
+                  Math.hypot(p[0] - a, p[2] - b) < 0.6 + 0.42 * this.big,
+              ))
+          )
+            [q.x, q.z] = [a, b];
+        }
+        // Wedged into each other: whoever is free finds itself another place.
+        if (d < 0.6 * this.big && !this.move && this.ready) {
+          const q = [m, o].find((r) => !r.job && !r.busy);
+          if (q && (q.tight = (q.tight || 0) + dt) > 0.3) {
+            q.tight = 0;
+            const s = this.spot(q, q.x, q.z);
+            if (s) q.job = this.walk(q, ...s, { easy: true });
+          }
+        }
+      }
+  }
+  *face(m, x, z) {
+    m.want = Math.atan2(x - m.x, z - m.z);
+    while (Math.abs(wrap(m.want - m.yaw)) > 0.12) yield;
+  }
+  // A leap along an arc. "to" is asked every step, because signs and shoulders move.
+  *leap(m, to, high = 1, secs = 0.5, rise = false) {
+    m.on = null;
+    for (let t = 0; t < 0.13; t += yield) m.squash = 1 - (t / 0.13) * 0.3;
+    const a = [m.x, m.y, m.z];
+    m.fly = true;
+    for (let t = 0; t < 1;) {
+      const b = to();
+      // Going up behind a sign it climbs first and only then comes forward.
+      const k = rise ? t ** 5 : t,
+        up = rise ? 1 - (1 - t) ** 2 : t;
+      m.x = a[0] + (b[0] - a[0]) * k;
+      m.z = a[2] + (b[2] - a[2]) * k;
+      m.y = a[1] + (b[1] - a[1]) * up + 4 * high * t * (1 - t);
+      m.squash = 1 + 0.22 * Math.sin(Math.PI * t);
+      m.reach = Math.max(m.reach, 1);
+      t += (yield) / secs;
+    }
+    const b = to();
+    [m.x, m.y, m.z] = b;
+    m.fly = false;
+    m.reach = 0;
+    this.knock(0.35, 2.2);
+    for (let t = 0; t < 0.16; t += yield)
+      m.squash = 1 - 0.28 * Math.sin((Math.PI * t) / 0.16);
+    m.squash = 1;
+  }
+  *hop(m, high = 0.42) {
+    yield* this.leap(m, () => [m.x, m.on ? m.y : 0, m.z], high, 0.34);
+  }
+  // The odd shortcut under the floor.
+  // No clear way with a block overhead: both go down the hatch and come up where it is needed.
+  *dive(m, load) {
+    m.busy = true;
+    yield* this.hide(m, null, load);
+    if (this.loads.get(load.traj) === load && load.by === m)
+      yield* this.lay(m, load);
+    m.busy = false;
+  }
+  *hide(m, to, load = null) {
+    const deep = load ? 2.7 : 1.5,
+      wide = load ? 0.95 : 0.6;
+    this.stats.hatch++;
+    m.hidden = true;
+    m.hatch.position.set(m.x, -0.004, m.z);
+    animate(m.hatch, {
+      scaleX: wide,
+      scaleZ: wide,
+      duration: 160,
+      ease: "outBack",
+    });
+    for (let t = 0; t < 0.22; t += yield) m.y = -deep * ease(t / 0.22);
+    m.y = -deep;
+    yield* this.emerge(m, to, load);
+  }
+  // From wherever it is under the floor, up again: at a given place, or anywhere good once all is quiet.
+  *emerge(m, to, load = null) {
+    const deep = load ? 2.7 : 1.5,
+      wide = load ? 0.95 : 0.6;
+    while (m.y > -deep) m.y -= (yield) * 7;
+    m.y = -deep;
+    animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 140 });
+    while (!to) {
+      yield;
+      if (!this.move && this.ready)
+        to = (load &&
+          this.loads.get(load.traj) === load &&
+          (load.front || load.stand)) ||
+          this.spot(m, m.x, m.z) || [m.x, m.z];
+    }
+    yield* this.wait(0.2);
+    // Not right under somebody's feet.
+    for (
+      let t = 0;
+      t < 1.2 &&
+      !this.move &&
+      this.all.some(
+        (o) =>
+          o !== m &&
+          !o.on &&
+          !o.hidden &&
+          Math.hypot(o.x - to[0], o.z - to[1]) < 0.8 * this.big,
+      );
+    )
+      t += yield;
+    m.x = to[0];
+    m.z = to[1];
+    m.hatch.position.set(m.x, -0.004, m.z);
+    animate(m.hatch, {
+      scaleX: [0.01, wide],
+      scaleZ: [0.01, wide],
+      duration: 160,
+      ease: "outBack",
+    });
+    yield* this.wait(0.08);
+    for (let t = 0; t < 0.42; t += yield)
+      m.y =
+        -deep + deep * ease(t / 0.42) + Math.sin((Math.PI * t) / 0.42) * 0.6;
+    m.y = 0;
+    m.hidden = false;
+    animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
+  }
+
+  // ---- Jobs
+  // Bring a block from the rubble and set it in its place.
+  *haul(m, load) {
+    m.busy = true;
+    if (!load.up) yield* this.pick(m, load);
+    yield* this.lay(m, load);
+  }
+  // Up onto the hands.
+  *pick(m, load) {
+    m.busy = true;
+    const [a, b] = load.beside;
+    if (Math.hypot(m.x - a, m.z - b) > 0.2)
+      yield* this.walk(m, a, b, { pace: 5 });
+    yield* this.face(m, load.p[0], load.p[2]);
+    load.by = m;
+    const from = load.p.slice(),
+      turn = load.q;
+    m.squash = 0.8;
+    for (let t = 0; t < 0.26; t += yield) {
+      const k = Math.min(1, t / 0.26),
+        top = this.over(m);
+      m.reach = k;
+      m.squash = 0.8 + 0.2 * k;
+      load.p = [
+        from[0] + (top[0] - from[0]) * k,
+        from[1] + (top[1] - from[1]) * Math.sin((k * Math.PI) / 2),
+        from[2] + (top[2] - from[2]) * k,
+      ];
+      load.q = slerp(turn, facing(m.yaw), k);
+    }
+    m.squash = 1;
+    load.up = true;
+    this.knock(0.5, 1.6);
+    m.reach = 1;
+  }
+  // The floor as it is while the rubble lies still.
+  rubble(blocks) {
+    this.solid = this.floor(blocks, 0.64 + 0.42 * this.big);
+    this.fat = this.floor(blocks, 1.42, 1.62 + 0.98 * this.big);
+  }
+  // Put a carried block where it belongs.
+  // Several blocks may be in the air at once, as long as their ways do not cross.
+  way(l) {
+    const out = [l.p, l.gate, l.home],
+      high = l.front ? 0 : l.high || 1;
+    for (let t = 0.1; t < 1; t += 0.1)
+      out.push(
+        l.p.map(
+          (v, i) =>
+            v + (l.gate[i] - v) * t + (i === 1 ? 4 * high * t * (1 - t) : 0),
+        ),
+      );
+    return out;
+  }
+  *turnToLay(load) {
+    load.queue = true;
+    for (let t = 0; t < 3; t += yield) {
+      const mine = this.way(load),
+        meets = (all, room = 1.75) =>
+          all.some((a) =>
+            mine.some((b) => Math.hypot(...a.map((v, i) => v - b[i])) < room),
+          );
+      if (
+        ![...this.loads.values()].some((l) => {
+          if (l === load) return false;
+          if (l.air) return meets(this.way(l));
+          // Somebody is standing or walking there with another block. Of two who wait for each other, the first in line goes.
+          return (
+            l.up &&
+            // Perhaps the other one is only waiting to get past here.
+            meets([l.p], t > 1.8 ? 1.15 : t > 0.6 ? 1.35 : 1.75) &&
+            !(l.queue && t > 0.5 && l.id > load.id)
+          );
+        })
+      )
+        break;
+    }
+    load.queue = false;
+    load.air = true;
+  }
+  // On a long way round the build there is often a spot much earlier from which the block can be thrown.
+  shortcut(m, load) {
+    const cells = this.route(
+        cellOf(m.x, m.z),
+        cellOf(...(load.front || load.stand)),
+        true,
+        m,
+      ),
+      { gate } = load,
+      top = 0.62 + 0.98 * this.big;
+    for (let k = 0; k < cells.length - 5; k += 2) {
+      const c = cells[k],
+        x = k ? X(c) : m.x,
+        z = k ? Z(c) : m.z;
+      if (this.tall[c] > 0.5 || Math.hypot(gate[0] - x, gate[2] - z) > 9)
+        continue;
+      for (const high of [1.1, 2, 3.2]) {
+        let clear = true;
+        for (let t = 0.06; t < 1 && clear; t += 0.05) {
+          const p = [
+              x + (gate[0] - x) * t,
+              top + (gate[1] - top) * t + 4 * high * t * (1 - t),
+              z + (gate[2] - z) * t,
+            ],
+            [a, b] = this.project(this.v.set(...p));
+          clear =
+            !this.words.some(
+              (w) =>
+                a > w[0] - 40 && a < w[2] + 40 && b > w[1] - 40 && b < w[3],
+            ) &&
+            this.blocks.every(
+              ([q], i) =>
+                i === load.id ||
+                Math.hypot(...q.map((v, n) => v - p[n])) > 1.54,
+            );
+        }
+        if (!clear) continue;
+        load.front = null;
+        load.stand = [x, z];
+        load.high = high;
+        return;
+      }
+    }
+  }
+  *lay(m, load) {
+    const { gate } = load;
+    if (!load.crew) this.shortcut(m, load);
+    if (load.front) {
+      // Low places: walk over and set it down.
+      yield* this.walk(m, ...load.front, { pace: 5.6, wide: true });
+      yield* this.face(m, load.home[0], load.home[2]);
+      yield* this.turnToLay(load);
+      load.up = false;
+      const top = load.p.slice(),
+        q0 = load.q;
+      for (let t = 0; t < 0.26; t += yield) {
+        const k = ease(t / 0.26);
+        load.p = top.map((v, i) => v + (gate[i] - v) * k);
+        load.p[1] = top[1] + (gate[1] - top[1]) * k * k;
+        load.q = slerp(q0, load.turn, k);
+        m.reach = 1 - k * 0.5;
+      }
+    } else {
+      // High places: take aim, crouch and throw.
+      if (load.stand)
+        yield* this.walk(m, ...load.stand, { pace: 5.6, wide: true });
+      yield* this.face(m, load.home[0], load.home[2]);
+      yield* this.turnToLay(load);
+      m.nod = -0.35;
+      for (let t = 0; t < 0.22; t += yield)
+        m.squash = 1 - 0.32 * Math.sin((Math.PI * t) / 0.25);
+      load.up = false;
+      m.nod = 0;
+      const top = load.p.slice(),
+        q0 = load.q,
+        secs = 0.42 + Math.hypot(gate[0] - top[0], gate[2] - top[2]) * 0.03;
+      this.knock(0.6, 2.2);
+      for (let t = 0; t < 1; t += (yield) / secs) {
+        load.p = top.map((v, i) => v + (gate[i] - v) * t);
+        load.p[1] += 4 * load.high * t * (1 - t);
+        load.q = slerp(q0, load.turn, ease(t));
+        m.reach = Math.max(0, 1 - t * 2);
+        m.squash = 1 + 0.18 * Math.max(0, 1 - t * 4);
+      }
+      m.squash = 1;
+    }
+    for (let t = 0; t < 0.12; t += yield)
+      load.p = gate.map((v, i) => v + (load.home[i] - v) * (t / 0.12));
+    this.drop(load);
+    m.reach = 0;
+    this.stats.carried++;
+    this.knock(1, 0.9);
+    if (load.front) this.ring(load.home[0], load.home[2], 0.6, 7);
+    if (load.front)
+      this.puff(
+        load.home[0] + load.dir[0] * 0.6,
+        load.home[2] + load.dir[2] * 0.6,
+        4,
+        0.7,
+      );
+    this.glow(load.id);
+    m.joy = 0.9;
+    m.busy = false;
+    yield* this.hop(m);
+  }
+  // Two of them look after the finished build: one pulls a block out and tosses it over, the other checks it and puts it back.
+  *service(m, mate) {
+    const load = this.loose(m);
+    if (!load) return;
+    const { front, dir } = load,
+      wide = (c) => this.fat[c] || this.tall[c] > 0.5;
+    let pair = null,
+      cost = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      const x = X(c),
+        z = Z(c),
+        d = Math.hypot(x - front[0], z - front[1]);
+      if (d < 0.8 || d > 3 || wide(c)) continue;
+      for (let k = 0; k < 8; k++) {
+        const a = x + Math.sin(k * 0.7854) * 1.9,
+          b = z + Math.cos(k * 0.7854) * 1.9;
+        if (Math.abs(a) > R || Math.abs(b) > R || wide(cellOf(a, b))) continue;
+        // The helper must not wait where the other one has to stand first.
+        if (Math.hypot(a - front[0], b - front[1]) < 1.3 * this.big) continue;
+        // The block flies between them, so that stretch has to be clear too.
+        if (
+          [0.25, 0.5, 0.75].some(
+            (t) => this.arch[cellOf(x + (a - x) * t, z + (b - z) * t)],
+          )
+        )
+          continue;
+        if (
+          this.all.some(
+            (o) =>
+              o !== m &&
+              o !== mate &&
+              !o.on &&
+              Math.min(
+                Math.hypot(o.x - a, o.z - b),
+                Math.hypot(o.x - x, o.z - z),
+              ) < 1.3,
+          )
+        )
+          continue;
+        const q =
+          d +
+          Math.hypot(a - mate.x, b - mate.z) * 0.4 -
+          (dir[0] * (x - front[0]) + dir[2] * (z - front[1])) * 0.5;
+        if (q < cost) {
+          cost = q;
+          pair = [
+            [x, z],
+            [a, b],
+          ];
+        }
+      }
+    }
+    if (!pair) return;
+    this.served = true;
+    const [here, there] = pair;
+    m.busy = mate.busy = true;
+    m.dest = here;
+    mate.dest = there;
+    load.crew = [m, mate];
+    this.out = load;
+    mate.job = this.receive(mate, m, load, there);
+    yield* this.walk(m, ...front, { pace: 3.8 });
+    yield* this.face(m, load.home[0], load.home[2]);
+    m.reach = 0.5;
+    yield* this.wait(0.16);
+    this.loads.set(load.traj, load);
+    this.knock(0.5, 1.4);
+    m.squash = 0.86;
+    for (let t = 0; t < 1; t += (yield) / 0.34)
+      load.p = load.home.map((v, i) => v + (load.gate[i] - v) * ease(t));
+    load.by = m;
+    for (let t = 0; t < 1; t += (yield) / 0.3) {
+      const k = ease(t),
+        top = this.over(m);
+      m.reach = 0.5 + k * 0.5;
+      m.squash = 0.86 + 0.14 * k;
+      load.p = load.gate.map((v, i) => v + (top[i] - v) * k);
+      load.q = slerp(load.turn, facing(m.yaw), k);
+    }
+    m.reach = 1;
+    m.squash = 1;
+    load.up = true;
+    yield* this.walk(m, ...here, { pace: 3.1, wide: true });
+    while (!load.met) yield;
+    yield* this.face(m, mate.x, mate.z);
+    for (let t = 0; t < 0.2; t += yield)
+      m.squash = 1 - 0.25 * Math.sin((Math.PI * t) / 0.2);
+    // Over it goes.
+    load.up = false;
+    mate.reach = 1;
+    const from = load.p.slice(),
+      q0 = load.q;
+    this.knock(0.5, 2.2);
+    for (let t = 0; t < 1; t += (yield) / 0.52) {
+      const to = this.over(mate);
+      load.p = from.map((v, i) => v + (to[i] - v) * t);
+      load.p[1] += 4 * 0.95 * t * (1 - t);
+      load.q = slerp(q0, facing(mate.yaw), t);
+      m.reach = Math.max(0, 1 - t * 2);
+      m.squash = 1 + 0.16 * Math.max(0, 1 - t * 4);
+    }
+    m.squash = 1;
+    m.reach = 0;
+    load.by = mate;
+    load.up = load.caught = true;
+    while (this.loads.has(load.traj)) {
+      m.want = Math.atan2(mate.x - m.x, mate.z - m.z);
+      yield;
+    }
+    m.joy = 0.9;
+    m.busy = false;
+    yield* this.hop(m, 0.5);
+  }
+  *receive(m, o, load, at) {
+    yield* this.walk(m, ...at, { pace: 3.8 });
+    yield* this.face(m, o.x, o.z);
+    load.met = true;
+    while (!load.caught) {
+      m.want = Math.atan2(o.x - m.x, o.z - m.z);
+      yield;
+    }
+    this.knock(0.6, 1.1);
+    for (let t = 0; t < 0.22; t += yield)
+      m.squash = 1 - 0.3 * Math.sin((Math.PI * t) / 0.22);
+    m.squash = 1;
+    // A good look from below, and a little shake to hear whether anything rattles.
+    m.nod = -0.4;
+    for (let k = 0; k < 2; k++) {
+      yield* this.wait(0.16);
+      for (let t = 0; t < 0.16; t += yield)
+        m.squash = 1 - 0.12 * Math.sin((Math.PI * t) / 0.16);
+      m.squash = 1;
+      this.knock(0.25, 2.8);
+    }
+    m.nod = 0;
+    yield* this.lay(m, load);
+    m.busy = false;
+  }
+  // Where a carried block sits: right on the raised hands.
+  over(m) {
+    return [
+      m.x,
+      m.y +
+        0.62 +
+        0.98 * this.big +
+        Math.abs(Math.sin(m.stride)) * 0.05 * (m.gait || 0),
+      m.z,
+    ];
+  }
+  // A block in the build that can be pulled straight out towards the visitor.
+  loose(m) {
+    const out = [],
+      eye = [Math.sin(this.facing), Math.cos(this.facing)],
+      // The level sides of a block, or nothing if it is tilted.
+      sides = ([x, y, z, w]) => {
+        const axes = [
+            [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+            [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
+            [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)],
+          ],
+          level = axes.filter((v) => Math.abs(v[1]) < 0.02);
+        return level.length === 2 ? level : null;
+      },
+      own = this.blocks.map(([, q]) => sides(q)),
+      // Do these two stand square to each other?
+      even = (i, k) =>
+        own[i] &&
+        own[k] &&
+        [0, 1].includes(
+          Math.round(
+            Math.abs(
+              own[i][0][0] * own[k][0][0] + own[i][0][2] * own[k][0][2],
+            ) * 50,
+          ) / 50,
+        ),
+      clear = (p, id) =>
+        !this.blocks.some(([b], i) => {
+          if (i === id) return false;
+          const d = b.map((v, x) => v - p[x]);
+          if (!even(i, id)) return Math.hypot(...d) < 1.36;
+          const flat = own[id].map((s) => Math.abs(s[0] * d[0] + s[2] * d[2]));
+          return Math.max(...flat, Math.abs(d[1])) < 0.985;
+        });
+    this.blocks.forEach(([home, turn], id) => {
+      if (home[1] > 1.6 || !own[id] || this.fixed?.[id]) return;
+      for (const dir of own[id].flatMap((s) => [s, s.map((v) => -v)])) {
+        const seen = dir[0] * eye[0] + dir[2] * eye[1];
+        if (seen < 0.25) continue;
+        const front = [home[0] + dir[0] * 2.15, home[2] + dir[2] * 2.15];
+        if (Math.abs(front[0]) > R || Math.abs(front[1]) > R) continue;
+        const c = cellOf(...front);
+        if (this.fat[c] || this.tall[c] > 0.5) continue;
+        let free = true;
+        for (let n = 0.25; n < 2.7 && free; n += 0.25)
+          free = clear(
+            home.map((v, i) => v + dir[i] * n),
+            id,
+          );
+        // And the way from there onto the raised hands.
+        const high = 0.62 + 0.98 * this.big;
+        for (let k = 0.2; k <= 1 && free; k += 0.2)
+          free = !this.blocks.some(
+            ([b], i) =>
+              i !== id &&
+              Math.hypot(
+                b[0] - home[0] - dir[0] * (1.3 + 0.85 * k),
+                b[1] - home[1] - (high - home[1]) * k,
+                b[2] - home[2] - dir[2] * (1.3 + 0.85 * k),
+              ) < (k < 0.3 ? 1 : 1.3),
+          );
+        if (free)
+          out.push({
+            traj: id,
+            id,
+            p: home.slice(),
+            q: turn,
+            home,
+            turn,
+            dir,
+            front,
+            gate: home.map((v, i) => v + dir[i] * 1.3),
+            cost:
+              Math.hypot(front[0] - m.x, front[1] - m.z) * 0.3 -
+              seen * 2 +
+              Math.random() * 1.6,
+          });
+      }
+    });
+    return out.sort((a, b) => a.cost - b.cost)[0];
+  }
+  // Whatever is out goes straight back, by the same way it came. Returns how long that takes.
+  recall() {
+    for (const l of this.loads.values()) this.toss(l);
+    return this.loads.size ? 240 : 0;
+  }
+  // A block leaves the hands for its place in the plan. If that is moving (live), it is met on the way.
+  toss(l) {
+    if (l.gone) return;
+    l.gone = true;
+    const from = l.p.slice(),
+      q0 = l.q,
+      near = l.live || Math.hypot(...from.map((v, i) => v - l.home[i])) < 1.15;
+    l.up = l.go = l.air = false;
+    if (l.by) l.by.reach = 0;
+    l.by = l.crew = null;
+    // Nobody goes on carrying what is already on its way.
+    for (const m of this.all) if (m.load === l) m.load = null;
+    animate(l, {
+      k: [0, 1],
+      duration: 230,
+      ease: "inOutQuad",
+      onUpdate: () => {
+        const now = l.live?.();
+        if (now) {
+          l.p = from.map((v, i) => v + (now[0][i] - v) * l.k);
+          l.q = slerp(q0, now[1], l.k);
+          return;
+        }
+        const a = near ? 1 : Math.min(1, l.k / 0.65),
+          b = near ? l.k : Math.max(0, (l.k - 0.65) / 0.35),
+          mid = near ? from : from.map((v, i) => v + (l.gate[i] - v) * a);
+        l.p = mid.map((v, i) => v + (l.home[i] - v) * b);
+        l.q = slerp(q0, l.turn, a);
+      },
+      onComplete: () => this.drop(l),
+    });
+  }
+  drop(load) {
+    if (this.loads.get(load.traj) === load) this.loads.delete(load.traj);
+    for (const m of this.all) if (m.load === load) m.load = null;
+    if (load.by) load.by.reach = 0;
+  }
+  // The way of a letter from its line to "at" on the floor: off the back of the board, down behind it, and out from under or beside it. Nothing if that leads over the words or into the build.
+  behindBoard(sign, l, at, size) {
+    const s = this.sign,
+      from = sign.world(l.x, l.y, l.z).toArray(),
+      back = sign.world(l.x, l.y, l.z - 24 - sign.lay.fit.size * 0.7).toArray(),
+      span = [s.nz, -s.nx];
+    // Straight down if there is room under the board, or else past one of its ends.
+    for (const side of [0, 1, -1]) {
+      const reach = side * (s.half + size * 0.8),
+        along = (back[0] - s.x) * span[0] + (back[2] - s.z) * span[1],
+        shift = side ? reach - along : 0,
+        foot = [back[0] + span[0] * shift, back[2] + span[1] * shift],
+        trip = (k) => {
+          if (k < 0.14) {
+            const a = k / 0.14;
+            return from.map(
+              (v, i) =>
+                v +
+                (back[i] - v) * a +
+                (i === 1 ? size * 0.5 * a * (1 - a) : 0),
+            );
+          }
+          if (k < 0.62) {
+            const a = (k - 0.14) / 0.48;
+            return [
+              back[0] + (foot[0] - back[0]) * a,
+              back[1] * (1 - a * a),
+              back[2] + (foot[1] - back[2]) * a,
+            ];
+          }
+          const a = (k - 0.62) / 0.38;
+          return [
+            foot[0] + (at[0] - foot[0]) * a,
+            0,
+            foot[1] + (at[1] - foot[1]) * a,
+          ];
+        };
+      let good = true;
+      for (let k = 0.16; k <= 1 && good; k += 0.03) {
+        const p = trip(k),
+          mid = [p[0], p[1] + size * 0.1, p[2]],
+          deep = sign.g.worldToLocal(this.v.set(...mid)).z,
+          [x, y] = this.project(this.v.set(...mid)),
+          [w] = this.words;
+        good =
+          (deep < -10 ||
+            x < w[0] - 14 ||
+            x > w[2] + 14 ||
+            y < w[1] ||
+            y > w[3] + 10) &&
+          this.blocks.every(
+            ([q]) => Math.hypot(...q.map((v, i) => v - mid[i])) > 0.85,
+          );
+      }
+      if (good) return trip;
+    }
+    return null;
+  }
+  // The full stop missed its shelf. Pick it up and throw it back.
+  *fetch(m, sign) {
+    const l = sign.letters.at(-1),
+      size = sign.lay.fit.size * sign.g.scale.x,
+      s = this.sign;
+    if (!l || !s) return;
+    m.busy = true;
+    const put = (x, y, z) => {
+      sign.type.updateMatrixWorld();
+      l.m.position.copy(sign.type.worldToLocal(this.v.set(x, y, z)));
+    };
+    const land = this.spot(m, m.x * 0.6 + s.x * 0.4, m.z * 0.6 + s.z * 0.4);
+    if (!land) {
+      m.busy = false;
+      return;
+    }
+    const at = [land[0] + s.nz * 0.55, land[1] - s.nx * 0.55],
+      trip = this.behindBoard(sign, l, at, size);
+    // Wherever it would have to cross the words, it stays on its shelf.
+    if (!trip) {
+      m.busy = false;
+      return;
+    }
+    l.held = true;
+    m.letter = l;
+    m.dest = land;
+    // It drops, bounces once and comes to rest where someone can reach it.
+    for (let t = 0; t < 1; t += (yield) / 1) {
+      const k = Math.min(1, t),
+        p = trip(k);
+      if (k > 0.62) p[1] += Math.sin(((k - 0.62) / 0.38) * Math.PI) * 0.35;
+      put(...p);
+      l.m.rotation.z = -k * 6.28;
+    }
+    put(at[0], 0, at[1]);
+    l.m.rotation.z = 0;
+    this.knock(0.6, 1.8);
+    m.look = [at[0], 0.2, at[1]];
+    yield* this.walk(m, ...land, { pace: 3.8 });
+    yield* this.face(m, at[0], at[1]);
+    m.look = null;
+    const over = () => [
+      m.x - (l.w * sign.g.scale.x) / 2,
+      m.y + 1.08 * this.big,
+      m.z,
+    ];
+    for (let t = 0; t < 0.24; t += yield) {
+      const k = ease(t / 0.24),
+        o = over();
+      m.reach = k;
+      m.squash = 0.8 + 0.2 * k;
+      put(at[0] + (o[0] - at[0]) * k, o[1] * k, at[1] + (o[2] - at[1]) * k);
+    }
+    m.squash = 1;
+    m.want = Math.atan2(s.x - m.x, s.z - m.z);
+    for (let t = 0; t < 0.45; t += yield) {
+      put(...over());
+      m.squash = 1 - 0.3 * Math.sin((Math.PI * t) / 0.45);
+    }
+    const a = over();
+    this.knock(0.5, 2.4);
+    // Back the way it came: low under or past the board, and up behind it.
+    for (let t = 0; t < 1; t += (yield) / 0.8) {
+      const p = trip(1 - t),
+        w = Math.max(0, 1 - t / 0.38);
+      put(
+        p[0] + (a[0] - at[0]) * w,
+        p[1] + a[1] * w,
+        p[2] + (a[2] - at[1]) * w,
+      );
+      l.m.rotation.z = -6.28 * t;
+      m.reach = Math.max(0, 1 - t * 3);
+    }
+    l.held = false;
+    m.letter = null;
+    l.m.rotation.z = 0;
+    m.reach = 0;
+    this.stats.tossed++;
+    this.knock(1, 1.2);
+    sign.bump(l.row, 0.8);
+    m.joy = 1;
+    m.busy = false;
+    yield* this.hop(m, 0.6);
+  }
+  // Up onto a shelf of the sign, then along to nudge the letters.
+  *climb(m, sign, place) {
+    m.busy = true;
+    const s = this.sign,
+      // Where the sign will stand once the camera has settled, not where it happens to be now.
+      along = place.x * s.scale,
+      foot = [s.x + s.nz * along, 0, s.z - s.nx * along];
+    // Behind the sign and up from there, so nobody ever jumps across the text.
+    let stand = null;
+    const back =
+      (s.up + place.y * s.scale * Math.cos(s.lean)) * Math.tan(s.lean);
+    for (const more of [1, 1.5, 2.2]) {
+      const d = back + more,
+        p = [foot[0] - s.nx * d, foot[2] - s.nz * d];
+      if (
+        !stand &&
+        Math.max(Math.abs(p[0]), Math.abs(p[1])) < R &&
+        this.open(cellOf(...p))
+      )
+        stand = p;
+    }
+    if (!stand) {
+      m.busy = false;
+      return;
+    }
+    yield* this.walk(m, ...stand, { pace: 3.8 });
+    yield* this.face(m, foot[0], foot[2]);
+    let x = place.x;
+    const at = () => {
+      const p = sign.world(x, place.y, 0);
+      return [p.x, p.y, p.z];
+    };
+    // The plank comes out just in time.
+    animate(place, {
+      out: [0, 1],
+      duration: 170,
+      delay: 620,
+      ease: "outBack",
+      onUpdate: () => sign.live && sign.ledge(place, place.out, m.colour),
+    });
+    yield* this.leap(m, at, 1.5, 0.7, true);
+    m.on = at;
+    m.home = sign;
+    m.want = Math.atan2(s.nx, s.nz);
+    m.joy = 0.8;
+    m.busy = false;
+    for (let k = 0; ; k++) {
+      yield* this.wait(1.1 + k * 0.8);
+      m.want = Math.atan2(s.nx, s.nz) - 1.35;
+      yield* this.wait(0.3);
+      const edge = place.x,
+        // A plank is only as wide as whoever stands on it.
+        room = place.top
+          ? Math.max(0, Math.min(place.to - edge, place.need * 0.7))
+          : 0;
+      for (let t = 0; t < 1 && room > 4; t += (yield) / 0.4) {
+        x = edge + room * ease(Math.min(1, t));
+        m.stride += 0.2;
+      }
+      yield* this.wait(0.5);
+      for (let t = 0; t < 1; t += (yield) / 0.22) x = edge + room * (1 - t);
+      x = edge;
+      sign.bump(place.row, 0.55);
+      this.knock(0.5, 1.4);
+      m.nod = -0.3;
+      yield* this.wait(0.5);
+      m.nod = 0;
+      m.want = Math.atan2(s.nx, s.nz);
+      yield* this.wait(3.4);
+      if (k > 1) break;
+    }
+    // Down again behind the sign, and the ledge slides back in.
+    m.busy = true;
+    m.home = null;
+    yield* this.leap(m, () => [stand[0], 0, stand[1]], 0.5, 0.6);
+    animate(place, {
+      out: 0,
+      duration: 220,
+      ease: "inQuad",
+      onUpdate: () => sign.live && sign.ledge(place, place.out, m.colour),
+    });
+    m.busy = false;
+    const to = this.home(m);
+    m.dest = to;
+    yield* this.walk(m, ...to, { easy: true });
+  }
+  // Two of them stop for a word, then celebrate.
+  *chat(m, o) {
+    m.busy = true;
+    const side = this.spot(m, o.x + (m.x > o.x ? 1.25 : -1.25), o.z, 1);
+    if (side) yield* this.walk(m, ...side, { easy: true });
+    if (!this.meets(m, o)) {
+      m.busy = false;
+      return;
+    }
+    o.job = this.listen(o, m);
+    yield* this.face(m, o.x, o.z);
+    for (let k = 0; k < 3; k++) {
+      m.nod = 0.22;
+      m.wave = k === 1 ? 0.7 : 0;
+      yield* this.wait(0.22);
+      m.nod = -0.12;
+      yield* this.wait(0.5);
+    }
+    m.nod = 0;
+    yield* this.wait(0.35);
+    m.joy = 0.7;
+    this.knock(0.4, 2.6);
+    yield* this.hop(m, 0.5);
+    m.busy = false;
+  }
+  // Is the other one still there and free, and near enough?
+  meets(m, o) {
+    return (
+      !this.move &&
+      !o.on &&
+      !o.busy &&
+      !o.fly &&
+      !o.hidden &&
+      Math.hypot(o.x - m.x, o.z - m.z) < 2.6
+    );
+  }
+  *listen(o, m) {
+    o.busy = true;
+    yield* this.face(o, m.x, m.z);
+    for (let k = 0; k < 3; k++) {
+      yield* this.wait(0.4);
+      o.nod = 0.2;
+      yield* this.wait(0.2);
+      o.nod = 0;
+    }
+    yield* this.wait(0.55);
+    o.joy = 0.7;
+    yield* this.hop(o, 0.5);
+    o.busy = false;
+  }
+  // One rides on another's head for a while.
+  *ride(m, o) {
+    m.busy = true;
+    const side = this.spot(m, o.x + (m.x > o.x ? 1.2 : -1.2), o.z, 1);
+    if (side) yield* this.walk(m, ...side, { easy: true });
+    if (!this.meets(m, o)) {
+      m.busy = false;
+      return;
+    }
+    const top = () => [o.x, o.y + 0.7 * this.big * o.squash, o.z];
+    // Whatever the other one had begun by now, it only carries.
+    o.job = null;
+    o.nod = 0;
+    o.busy = true;
+    m.rides = o;
+    o.aerial.visible = false;
+    yield* this.face(m, o.x, o.z);
+    yield* this.leap(m, top, 0.9, 0.42);
+    m.on = top;
+    const end = this.spot(o, -o.x * 0.7, Math.max(o.z, 1), 0.3);
+    if (end) {
+      const w = this.walk(o, ...end, { pace: 2.4, easy: true });
+      let dt = 0.016;
+      while (!w.next(dt).done) {
+        m.want = o.yaw;
+        dt = yield;
+      }
+    }
+    yield* this.wait(0.5);
+    yield* this.alight(m, o);
+    o.aerial.visible = true;
+    o.busy = false;
+    o.joy = m.joy = 0.6;
+  }
+  // Down again, next to whoever carried it.
+  *alight(m, o) {
+    const off = this.spot(m, o.x + 1.3, o.z, 1) || [o.x + 1.1, o.z];
+    yield* this.leap(m, () => [off[0], 0, off[1]], 0.8, 0.42);
+    m.rides = null;
+    m.busy = false;
+  }
+  // Walk up to the build, look it over and give it a tap.
+  *inspect(m, blocks) {
+    const low = blocks.filter(([p]) => p[1] < 1.2);
+    if (!low.length) return;
+    const [p] = low[Math.floor(Math.random() * low.length)],
+      s = this.spot(m, p[0] * 1.5, p[2] * 1.5 + 0.6, 0.8);
+    if (!s) return;
+    yield* this.walk(m, ...s, { easy: true });
+    if (Math.hypot(s[0] - m.x, s[1] - m.z) > 1.2) return;
+    yield* this.face(m, p[0], p[2]);
+    m.nod = -0.42;
+    yield* this.wait(1);
+    m.nod = 0;
+    m.wave = 0.35;
+    yield* this.wait(0.28);
+    this.knock(0.4, 1.9);
+    this.tap(p);
+    yield* this.wait(0.7);
+  }
+  *wander(m) {
+    const a = Math.random() * 6.28,
+      s = this.spot(m, m.x + Math.sin(a) * 3.4, m.z + Math.cos(a) * 3.4, 0.5);
+    if (s) yield* this.walk(m, ...s, { pace: 2.3, easy: true });
+    m.want = this.viewer + (Math.random() - 0.5) * 0.7;
+  }
+  // Clicked on.
+  *hello(m) {
+    m.joy = 1.4;
+    m.wave = 1.2;
+    animate(m, { spin: [0, 6.2832], duration: 720, ease: "inOut(2)" });
+    this.knock(0.8, 2.1);
+    if (!m.on) {
+      this.ring(m.x, m.z, 0.7, 5);
+      this.puff(m.x, m.z, 5, 0.7);
+    }
+    const keep = m.on;
+    yield* this.leap(m, keep || (() => [m.x, 0, m.z]), 1.2, 0.6);
+    m.on = keep;
+    this.knock(0.8, 2.8);
+  }
+  greet(m) {
+    if (this.still) {
+      this.knock(0.8, 2.1);
+      return;
+    }
+    if (m.busy || m.load || m.fly || m.hidden) {
+      m.joy = 1.4;
+      this.knock(0.8, 2.1);
+      return;
+    }
+    m.job = this.hello(m);
+  }
+
+  // ---- Orders from the page
+  // Called away in the middle of a leap: down first.
+  land(m) {
+    if (!m.fly) return;
+    m.fly = false;
+    m.reach = 0;
+    m.squash = 1;
+    m.down = { t: 0, y: m.y };
+  }
+  stop(m) {
+    m.job = null;
+    if (this.out?.crew?.includes(m)) this.out = null;
+    m.path = null;
+    m.busy = m.fly = false;
+    m.reach = m.nod = 0;
+    m.squash = 1;
+    m.dest = null;
+    m.look = null;
+    // A letter it was looking after goes back to its line.
+    const l = m.letter;
+    m.letter = null;
+    if (l?.held) {
+      l.held = false;
+      l.m.rotation.z = 0;
+      animate(l, { size: [0, 1], duration: 260, ease: "outBack" });
+    }
+    m.aerial.visible = true;
+    // Whoever is under the floor stays there until somebody calls emerge().
+    if (m.hidden && m.y > -0.05) {
+      m.hidden = false;
+      animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
+    }
+    if (!m.hidden && (m.on || m.y > 0.02)) m.down = { t: 0, y: m.y };
+    m.on = m.home = m.rides = null;
+  }
+  // The words change while the build stays: whatever was planned for the old view is off.
+  clear() {
+    this.recall();
+    for (const m of this.all) {
+      const o = m.rides;
+      if (m.on && !o) continue;
+      this.stop(m);
+      if (!o) continue;
+      // The ride is over for both, but nobody drops through the one below.
+      m.down = null;
+      m.busy = true;
+      m.job = this.alight(m, o);
+    }
+    this.served = false;
+  }
+  // The old sign is going: anyone on it jumps down.
+  offSign(sign) {
+    for (const l of sign.letters) l.held = false;
+    for (const m of this.all)
+      if (m.home === sign && (m.on || m.fly)) {
+        m.home = null;
+        this.stop(m);
+      }
+  }
+  // Everybody jumps and lands together, and that is what brings a build down.
+  stomp() {
+    this.ready = false;
+    for (const m of this.all) {
+      this.stop(m);
+      if (!m.hidden) m.job = this.slam(m);
+    }
+  }
+  // Can a robot jump here without covering any words?
+  clears(x, z) {
+    if (!this.project || this.behind(x, z)) return true;
+    const [a, b] = this.project(this.v.set(x, 0, z)),
+      [, t] = this.project(this.v.set(x, 2.4, z)),
+      e = (b - t) * 0.22 + 6;
+    return !this.words.some(
+      (w) => a > w[0] - e && a < w[2] + e && b > w[1] && t < w[3] + 4,
+    );
+  }
+  *slam(m) {
+    const a = m.y;
+    m.down = null;
+    m.want = Math.atan2(-m.x, -m.z);
+    // Where a jump would end up in front of the words, stamping has to do.
+    const high = this.clears(m.x, m.z) ? 1.15 : 0.12;
+    for (let t = 0; t < 1; t += (yield) / 0.3) {
+      const k = Math.min(1, t);
+      m.y = a * (1 - k) + high * 4 * k * (1 - k);
+      m.reach = k < 0.7 ? 1 : 0;
+      m.squash = 1 + 0.2 * Math.sin(Math.PI * k);
+    }
+    m.y = 0;
+    m.reach = 0;
+    m.squash = 0.62;
+    this.ring(m.x, m.z, 0.9, 9);
+    this.puff(m.x, m.z, 3, 0.7);
+    this.knock(0.9, 0.8);
+    for (let t = 0; t < 1; t += (yield) / 0.16) m.squash = 0.62 + 0.38 * t;
+    m.squash = 1;
+  }
+  // The build stands: finish carrying, then share out the rest of the work.
+  settle(blocks, sign, name) {
+    this.blocks = blocks;
+    this.ready = true;
+    this.fat = this.floor(blocks, 1.42, 1.62 + 0.98 * this.big);
+    // Tossed blocks go higher than carried ones.
+    this.arch = this.floor(blocks, 1.42, 2.65 + 0.98 * this.big);
+    this.served = false;
+    for (const load of this.loads.values()) load.go = !load.gone;
+    for (const m of this.all)
+      for (const k in m.kit) m.kit[k].visible = k === name;
+    this.post(sign);
+  }
+  // New words on the sign, or the build is up: everyone finds something to do.
+  post(sign) {
+    if (this.still) {
+      this.place();
+      return;
+    }
+    if (!this.ready) return;
+    for (const m of this.all)
+      if (m.hidden && !m.job) m.job = this.emerge(m, null);
+    // Nobody is called away in the middle of a leap: it would stay up there.
+    const free = () =>
+      this.all.filter((m) => !m.busy && !m.load && !m.fly && !m.hidden);
+    for (const load of this.loads.values())
+      if (load.go && load.m && !load.m.job)
+        load.m.job = this.haul(load.m, load);
+    // Anyone standing somewhere bad in the new view walks out of it first.
+    for (const m of free()) {
+      if (m.on) continue;
+      const c = cellOf(m.x, m.z),
+        back = m.x * Math.sin(this.facing) + m.z * Math.cos(this.facing) < -1;
+      if (this.veil[c] > 0.5 || this.solid[c] || back) {
+        const s = this.home(m);
+        m.dest = s;
+        m.job = this.walk(m, ...s, { pace: 4 });
+      }
+    }
+    this.turnOf = (this.turnOf ?? -1) + 1;
+    if (sign?.live && this.sign) {
+      const [place] = sign.perches(0.95 / sign.g.scale.x, this.small),
+        gang = free().sort(
+          (a, b) =>
+            Math.hypot(a.x - this.sign.x, a.z - this.sign.z) -
+            Math.hypot(b.x - this.sign.x, b.z - this.sign.z),
+        );
+      if (gang[0] && sign.letters.at(-1)?.ch === "." && this.turnOf % 6 === 2) {
+        const m = gang.shift();
+        m.job = this.fetch(m, sign);
+      }
+      if (gang[0] && place) {
+        const m = gang.shift();
+        m.job = this.climb(m, sign, place);
+      }
+    }
+    this.next = this.time() + 0.5;
+  }
+  place() {
+    const spots = [];
+    this.all.forEach((m) => (m.dest = [99, 99]));
+    for (const m of this.all) {
+      const s =
+        this.spot(m, [-4, 3, 5.5, -1.5][m.n], [2, 4.5, 2, 5][m.n]) || spots[0];
+      if (!s) continue;
+      spots.push(s);
+      m.dest = s;
+      [m.x, m.z] = s;
+      m.y = 0;
+      m.yaw = m.want = this.viewer + (m.n - 1.5) * 0.25;
+    }
+  }
+  // Every so often somebody who has nothing to do finds something.
+  idle() {
+    const t = this.time();
+    if (t < this.next || this.move || !this.ready) return;
+    this.next = t + 1.3 + Math.random() * 1.7;
+    // Whatever was interrupted: no block stays in anybody's hands, and nobody under the floor.
+    for (const l of this.loads.values())
+      if (l.go && l.m && !l.m.job && !l.m.hidden) l.m.job = this.haul(l.m, l);
+    for (const m of this.all)
+      if (m.hidden && !m.job && !m.busy) m.job = this.emerge(m, null);
+    const free = this.all.filter(
+      (m) => !m.job && !m.busy && !m.load && !m.on && !m.hidden,
+    );
+    if (!free.length) return;
+    const seen = (m) => this.veil[cellOf(m.x, m.z)] <= 0.5,
+      lost = free.find((m) => !seen(m));
+    if (lost) {
+      const s = this.home(lost);
+      lost.dest = s;
+      // If it is still there after a try on foot, no way leads out: under the floor, then.
+      lost.job =
+        lost.tried === this.sign
+          ? this.hide(lost, s)
+          : this.walk(lost, ...s, { pace: 4 });
+      lost.tried = this.sign;
+      return;
+    }
+    const m = free[Math.floor(Math.random() * free.length)],
+      pal = free.find((o) => o !== m),
+      dice = Math.random();
+    if (
+      pal &&
+      !this.loads.size &&
+      !this.hands &&
+      // One pair at a time, also while the first is still on its way to the block.
+      !this.out?.crew?.some((r) => r.busy) &&
+      (!this.served || dice < 0.2)
+    ) {
+      m.job = this.service(m, pal);
+    } else if (pal && dice < 0.3) m.job = this.chat(m, pal);
+    else if (pal && dice < 0.46) m.job = this.ride(m, pal);
+    else if (dice < 0.74) m.job = this.inspect(m, this.blocks);
+    else if (dice < 0.95) m.job = this.wander(m);
+    else {
+      const s = this.spot(m, -m.x, m.z, 0.3);
+      if (s) m.job = this.hide(m, s);
+    }
+  }
+
+  // ---- Every frame
+  update(dt, u, viewer, aim) {
+    this.viewer = viewer;
+    const time = this.time();
+    if (!this.still) this.idle();
+    for (const m of this.all) {
+      const px = m.x,
+        pz = m.z;
+      if (m.path && this.move) {
+        const f = Math.max(0, Math.min(1, u)) * (m.path.length - 1),
+          i = Math.min(m.path.length - 2, Math.floor(f)),
+          k = f - i,
+          [a, b] = m.path[i],
+          [c, d] = m.path[i + 1];
+        m.x = a + (c - a) * k;
+        m.z = b + (d - b) * k;
+        const v = Math.hypot(m.x - px, m.z - pz) / Math.max(dt, 0.001);
+        if (v > 0.4) m.want = Math.atan2(m.x - px, m.z - pz);
+        else if (!m.job) m.want = Math.atan2(-m.x, -m.z);
+      }
+      if (m.down) {
+        const d = m.down;
+        d.t = Math.min(1, d.t + dt / 0.36);
+        m.y = d.y * (1 - d.t * d.t);
+        if (d.t === 1) {
+          m.down = null;
+          m.y = 0;
+        }
+      }
+      if (m.job) {
+        try {
+          if (m.job.next(dt).done) m.job = null;
+        } catch (e) {
+          m.job = null;
+          m.busy = false;
+          console.error(e);
+        }
+      }
+      if (m.on) [m.x, m.y, m.z] = m.on();
+      const moved = Math.hypot(m.x - px, m.z - pz),
+        speed = dt ? moved / dt : 0,
+        afoot = !m.fly && !m.on && m.y < 0.05;
+      m.gait =
+        (m.gait || 0) +
+        ((afoot ? Math.min(1, speed / 1.6) : 0) - (m.gait || 0)) *
+          Math.min(1, dt * 12);
+      m.stride += Math.min(moved, 0.5) * 5.4;
+      if (
+        !m.job &&
+        !this.move &&
+        !m.on &&
+        afoot &&
+        speed < 0.2 &&
+        !this.still
+      ) {
+        if (aim) m.want = Math.atan2(aim.x - m.x, aim.z - m.z);
+        else if (Math.floor(time / 3.2 + m.n * 0.6) % 3)
+          m.want = viewer + (m.n - 1.5) * 0.28;
+        else m.want = Math.atan2(-m.x, -m.z);
+      }
+      m.yaw += wrap(m.want - m.yaw) * (this.still ? 1 : 1 - Math.exp(-dt * 10));
+      m.joy = Math.max(0, m.joy - dt);
+      m.wave = Math.max(0, (m.wave || 0) - dt);
+      this.draw(m, time, dt);
+    }
+    if (!this.still) this.jostle(dt);
+    for (const l of this.loads.values()) {
+      if (l.up && l.by) {
+        l.p = this.over(l.by);
+        l.q = facing(l.by.yaw);
+      }
+      // Both were called away: nobody is left to finish the job.
+      if (l.crew && !l.crew.some((m) => m.job)) this.recall();
+    }
+  }
+  draw(m, time, dt) {
+    const s = Math.sin(m.stride),
+      g = m.gait;
+    m.g.position.set(m.x, m.y + Math.abs(s) * 0.055 * g, m.z);
+    m.g.rotation.set(0, m.yaw + m.spin, 0);
+    const wide = 1 / Math.sqrt(Math.max(0.3, m.squash));
+    m.g.scale.set(wide, m.squash, wide).multiplyScalar(this.big);
+    m.hd.rotation.z = s * 0.075 * g;
+    m.lift =
+      (m.lift || 0) + ((m.nod || 0) - (m.lift || 0)) * Math.min(1, dt * 12);
+    m.hd.rotation.x = m.lift + 0.09 * g;
+    m.legs[0].rotation.x = s * 0.75 * g;
+    m.legs[1].rotation.x = -s * 0.75 * g;
+    m.arm = (m.arm || 0) + (m.reach - (m.arm || 0)) * Math.min(1, dt * 18);
+    const up = -2.9 * m.arm;
+    m.arms[0].rotation.x = up - s * 0.6 * g * (1 - m.arm);
+    m.arms[1].rotation.x = m.wave > 0 ? 0 : up + s * 0.6 * g * (1 - m.arm);
+    m.arms[1].rotation.z = m.wave > 0 ? 2.5 + Math.sin(time * 15) * 0.35 : 0;
+    if (m.prop && !this.still) m.prop.rotation.y = time * 14 + m.n;
+    const blink = !this.still && (time + m.n * 1.3) % 3.7 < 0.11;
+    for (const e of m.eyes)
+      e.scale.y = m.joy > 0 ? 0.045 : blink ? 0.015 : 0.12;
+    // Whatever its robot was called away from, no hatch stays open behind it.
+    if (!m.hidden && !m.job && m.hatch.scale.x > 0.01)
+      m.hatch.scale.x = m.hatch.scale.z = Math.max(
+        0.01,
+        m.hatch.scale.x - dt * 5,
+      );
+    m.hatch.visible = m.hatch.scale.x > 0.03;
+  }
+}
+export { cellOf, X as cellX, Z as cellZ };
