@@ -42,21 +42,13 @@ const tools = [...motion.slides.map((s) => s.k), motion.last]
     return `<section id="skills-${were[k]}" data-b="cube" data-tone="tools" data-g="${i}"${i === motion.slides.length ? ' data-alone=""' : ""}><div class="in"><h2>${head}</h2><div class="copy"><ul class="tools" role="list">${list}</ul></div></div></section>`;
   })
   .join("\n    ");
-const face = (path, stretch, range) =>
-  `@font-face{font-family:Archivo;src:url(${path}) format("woff2");font-weight:450 830;font-stretch:${stretch};font-display:swap;${range}}`;
+const face = async (path, weight) =>
+  `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:swap}`;
 const fills = {
   __CSS__: await text("page.css"),
   __FONT__:
-    face(
-      await inline("src/data/archivo.woff2", "font/woff2"),
-      "100% 125%",
-      "",
-    ) +
-    face(
-      await inline("src/data/archivo-ext.woff2", "font/woff2"),
-      "100% 125%",
-      "unicode-range:U+100-101,U+112-113,U+12A-12B,U+14C-14D,U+16A-16B",
-    ),
+    (await face("src/data/text.woff2", "440 750")) +
+    (await face("src/data/sign.woff2", "850")),
   __TOOLS__: tools,
   __FACE__: await inline("../../public/portrait/jake-320.webp", "image/webp"),
   __JS__: script,

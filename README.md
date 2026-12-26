@@ -34,7 +34,7 @@ npm start        # builds dist/index.html and opens it
 | `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds           |
 | `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling             |
 | `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart               |
-| `plan/face.py`                       | Cuts the fonts and letter outlines from Archivo (SIL Open Font License)    |
+| `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)  |
 
 **Physics** runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates the motion exactly, in a minute or two, and reports any moment where two blocks overlap.
 

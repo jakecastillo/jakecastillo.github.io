@@ -11,8 +11,10 @@ const font = new FontLoader().parse(FACE),
   LEAD = 1.06,
   DEEP = 0.12,
   THICK = 20,
+  // Solid letters need more room between them than flat ones.
+  TRACK = 0.018,
   box = new T.BoxGeometry(1, 1, 1);
-const advance = (ch) => FACE.glyphs[ch].ha / FACE.resolution;
+const advance = (ch) => FACE.glyphs[ch].ha / FACE.resolution + TRACK;
 const width = (text) => [...text].reduce((w, ch) => w + advance(ch), 0);
 const shape = (ch) =>
   (shapes[ch] ||= new TextGeometry(ch, {

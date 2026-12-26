@@ -20,7 +20,7 @@ html {
 body {
   color: var(--t);
   font:
-    450 1.0625rem/1.5 Archivo,
+    460 1.0625rem/1.5 "Blocks Sans",
     system-ui,
     sans-serif;
   overflow-x: clip;
@@ -111,8 +111,7 @@ nav {
 /* Words */
 h1,
 h2 {
-  font-weight: 760;
-  font-stretch: 112%;
+  font-weight: 850;
   line-height: 1.08;
   letter-spacing: -0.01em;
 }
