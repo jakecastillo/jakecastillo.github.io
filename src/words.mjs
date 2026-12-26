@@ -1,5 +1,5 @@
-// The signs: headings are solid letters stacked on the edge of a board, and the text below is the page's own HTML laid over the face of a board in the scene.
-// Everything on a sign is measured in CSS pixels, so the text is always the size the style sheet asks for.
+// The signs: headings are solid letters standing on a plank that names the topic. Below it the page's own HTML is painted on the bare ground or laid over small boards, one for each fact.
+// A sign always faces the camera at one unit for each CSS pixel, so its text is as sharp and as large as the style sheet asks for.
 import * as T from "three";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
@@ -115,66 +115,42 @@ export function fit(
 export const headHeight = (f) =>
   f.size * (f.lines.length * LEAD - 0.27) + f.rise;
 
-// Maps a flat w by h element onto four corners on the screen.
-function homography(w, h, [a, b, c, d]) {
-  const sx = a[0] - b[0] + c[0] - d[0],
-    sy = a[1] - b[1] + c[1] - d[1],
-    dx1 = b[0] - c[0],
-    dx2 = d[0] - c[0],
-    dy1 = b[1] - c[1],
-    dy2 = d[1] - c[1],
-    den = dx1 * dy2 - dx2 * dy1,
-    g = (sx * dy2 - dx2 * sy) / den,
-    k = (dx1 * sy - sx * dy1) / den;
-  return `matrix3d(${[
-    (b[0] - a[0] + g * b[0]) / w,
-    (b[1] - a[1] + g * b[1]) / w,
-    0,
-    g / w,
-    (d[0] - a[0] + k * d[0]) / h,
-    (d[1] - a[1] + k * d[1]) / h,
-    0,
-    k / h,
-    0,
-    0,
-    1,
-    0,
-    a[0],
-    a[1],
-    0,
-    1,
-  ]
-    .map((v) => +v.toFixed(7))
-    .join(",")})`;
-}
-
+// Words that are not on screen wait, too small to see, at the place in the page where their step begins. Searching the page or tabbing to a link then scrolls to that step. They keep their size, so nothing has to be laid out again.
+export const park = (b) => {
+  b.now = false;
+  b.el.classList.remove("now");
+  Object.assign(b.el.style, {
+    opacity: 0,
+    pointerEvents: "none",
+    transform: `translateY(${Math.round(b.wait)}px) scale(0.002)`,
+  });
+};
 const v3 = new T.Vector3();
 export class Sign {
   constructor(scene, still) {
     this.still = still;
     this.g = new T.Group();
     this.g.visible = false;
-    this.flap = new T.Group();
     this.type = new T.Group();
     this.frame = new T.Group();
-    this.g.add(this.flap, this.type, this.frame);
+    this.g.add(this.type, this.frame);
     this.front = new T.MeshStandardMaterial({
       roughness: 1,
       envMapIntensity: 0,
     });
     this.side = new T.MeshStandardMaterial({ roughness: 0.6 });
-    this.face = new T.MeshStandardMaterial({ roughness: 0.85 });
     this.wood = new T.MeshStandardMaterial({ roughness: 0.8 });
     this.trim = new T.MeshStandardMaterial({ roughness: 0.7 });
-    this.board = this.part(this.flap, this.face);
-    this.strip = this.part(this.flap, this.trim);
+    this.strip = this.part(this.g, this.trim);
+    // One small board for each fact, hinged at its top edge.
+    this.slabs = [];
     this.plank = new T.MeshStandardMaterial({ roughness: 0.6 });
     this.bars = [this.wood, this.wood, this.plank].map((m) =>
       this.part(this.frame, m),
     );
     this.letters = [];
-    this.turn = { v: 0 };
     this.show = 0;
+    this.hold = 0;
     this.lay = null;
     scene.add(this.g);
   }
@@ -184,27 +160,43 @@ export class Sign {
     to.add(m);
     return m;
   }
-  // lay: {w, h, fit, copy, ink, side, board, wood}
-  set(lay, wait = 0) {
+  slab(n) {
+    if (this.slabs[n]) return this.slabs[n];
+    const g = new T.Group(),
+      face = new T.MeshStandardMaterial({ roughness: 0.85 });
+    this.g.add(g);
+    return (this.slabs[n] = { g, face, m: this.part(g, face) });
+  }
+  // lay: {w, h, fit, bits, boards, flow, ink, side, wood, trim}. h is the room kept for the words, w its width; flow says for each step what stands where.
+  set(lay, wait = 0, k = 0) {
+    // Whatever this sign showed before is over, however far it was.
+    for (const b of this.lay?.bits ?? []) if (b.now) park(b);
     this.lay = lay;
     this.live = true;
     this.g.visible = true;
+    this.hold = this.still ? 0 : wait / 1000;
     this.side.color.set(lay.side);
     // Part of the light comes from the sign itself, so the words read the same at noon and at night.
-    for (const [m, c, glow] of [
-      [this.face, lay.board, lay.night ? 0.8 : 0.55],
-      [this.front, lay.ink, lay.night ? 0.9 : 0.5],
-    ]) {
+    const lit = (m, c, glow) => {
       m.color.set(c).multiplyScalar(0.42);
       m.emissive.set(c).multiplyScalar(glow);
-    }
+    };
+    lit(this.front, lay.ink, lay.night ? 0.9 : 0.5);
+    lit(this.trim, lay.trim, lay.night ? 0.8 : 0.55);
     this.wood.color.set(lay.wood);
-    this.trim.color.set(lay.trim);
-    this.strip.scale.set(lay.w, lay.fit.rise, THICK);
-    this.strip.position.set(0, (lay.h + lay.fit.rise) / 2, 0);
-    this.board.scale.set(lay.w, lay.h, THICK);
-    this.board.position.set(0, 0, 0);
-    this.flap.position.set(0, lay.h / 2, 0);
+    this.strip.scale.set(lay.w + 2 * lay.out + lay.bay, lay.fit.rise, THICK);
+    this.strip.position.set(
+      (lay.inner * lay.bay) / 2,
+      lay.h + lay.fit.rise / 2,
+      0,
+    );
+    for (const s of this.slabs) s.g.visible = false;
+    lay.boards.forEach((b, n) => {
+      lit(this.slab(n).face, b.paint, lay.night ? 0.8 : 0.55);
+      b.v = 0;
+    });
+    for (const b of lay.bits) b.v = 0;
+    this.step(k, true);
     this.type.clear();
     this.letters = [];
     this.rows = [];
@@ -238,17 +230,8 @@ export class Sign {
         x += advance(ch) * size;
       }
     });
-    this.ledge(null);
-    const on = this.still;
-    this.turn.v = on ? 0 : 1.5;
-    this.show = +on;
-    if (on) return;
-    animate(this.turn, {
-      v: 0,
-      duration: 420,
-      delay: wait,
-      ease: "outBack(1.4)",
-    });
+    this.show = +this.still;
+    if (this.still) return;
     this.letters.forEach((l) => {
       l.dy = lay.fall;
       l.size = 0;
@@ -261,46 +244,46 @@ export class Sign {
       delay: stagger(13, { start: wait, from: "random" }),
     });
   }
-  // Posts carry the board when it hangs above the floor.
+  // Which words stand in step k, and where. "now": without the way there.
+  step(k, now = false) {
+    const { bits, boards, flow } = this.lay;
+    this.k = k;
+    for (const b of [...bits, ...boards]) b.on = false;
+    for (const { of: b, x, y, h } of flow[k]) {
+      b.on = true;
+      b.x = x;
+      b.to = [y, h];
+      if (now || this.still || !b.v) [b.y, b.h] = b.to;
+      if (this.still) b.v = 1;
+    }
+  }
+  // Posts carry the plank, down to the floor.
   posts(up) {
     if (!this.lay) return;
+    const { w, h, legs, out, bay, inner } = this.lay;
     [0, 1].forEach((k) => {
       const b = this.bars[k];
-      b.visible = up > 1;
-      b.scale.set(10, up, 8);
-      b.position.set((k ? 1 : -1) * this.lay.w * this.lay.legs, -up / 2, -4);
+      b.visible = legs;
+      b.scale.set(8, up + h, 8);
+      const side = k ? 1 : -1;
+      b.position.set(
+        side * (w / 2 + out + (side === inner ? bay : 0) - 4),
+        (h - up) / 2,
+        -8,
+      );
     });
-  }
-  // A plank in the robot's own colour slides out next to a line just before it lands there.
-  ledge(place, out, colour) {
-    const b = this.bars[2];
-    if (!place) {
-      b.visible = false;
-      return;
-    }
-    const wide = place.need * 1.05,
-      deep = Math.max(7, place.need * 0.14);
-    if (colour) this.plank.color.copy(colour);
-    b.visible = out > 0.01 && !place.top;
-    b.scale.set(Math.max(0.01, wide * out), deep, THICK);
-    b.position.set(
-      place.x - wide / 2 + (wide * out) / 2,
-      place.y - deep / 2,
-      -2,
-    );
   }
   leave() {
     if (!this.live) return;
     this.live = false;
+    for (const b of [...this.lay.bits, ...this.lay.boards]) b.on = false;
     if (this.still) {
       this.g.visible = false;
       this.show = 0;
-      this.lay.copy.style.opacity = 0;
-      this.lay.copy.style.pointerEvents = "none";
+      for (const b of this.lay.bits) b.v = 0;
       return;
     }
     const token = (this.gone = {});
-    animate(this.turn, { v: -1.5, duration: 200, ease: "inQuad" });
     animate(this.letters, {
       dy: -60,
       tilt: () => Math.random() * 2 - 1,
@@ -327,14 +310,42 @@ export class Sign {
   update(dt) {
     if (!this.g.visible) {
       this.show = 0;
+      // After a long frame the letters can be gone before the last words have faded.
+      for (const b of this.lay?.bits ?? []) b.v = 0;
       return;
     }
-    this.flap.rotation.x = this.turn.v;
-    this.flap.visible = Math.abs(this.turn.v) < 1.49;
-    const spread = 1 - Math.min(1, Math.abs(this.turn.v) / 1.5);
-    this.frame.scale.y = Math.max(0.001, spread);
+    this.hold = Math.max(0, this.hold - dt);
+    const near = this.still ? 1 : 1 - Math.exp(-dt * 16),
+      go = (b, up, down) => {
+        const want = b.on && !this.hold && this.live;
+        b.v = this.still
+          ? +b.on
+          : Math.max(0, Math.min(1, b.v + (want ? dt / up : -dt / down)));
+        if (b.to && b.on)
+          for (const [k, n] of [
+            ["y", 0],
+            ["h", 1],
+          ])
+            b[k] += (b.to[n] - b[k]) * near;
+      };
+    this.lay.boards.forEach((b, n) => {
+      go(b, 0.3, 0.13);
+      const { g, m } = this.slab(n),
+        k = b.v - 1,
+        // It swings down on its hinge, a little too far, and back.
+        open = 1 + 2.2 * k * k * k + 1.2 * k * k;
+      g.visible = b.v > 0.01;
+      g.position.set(0, this.lay.h - b.y, 0);
+      g.rotation.x = (1 - open) * 1.5;
+      m.scale.set(this.lay.w, Math.max(1, b.h), THICK);
+      m.position.set(0, -b.h / 2, 0);
+    });
+    for (const b of this.lay.bits) {
+      // Words on a board wait until it hangs, but not longer.
+      if (b.board && b.on && b.board.v < 0.4) b.v = 0;
+      else go(b, 0.13, 0.06);
+    }
     for (const l of this.letters) {
-      if (l.held) continue;
       const half = l.w / 2;
       l.m.position.set(
         l.x + half - half * Math.cos(l.tilt),
@@ -345,84 +356,85 @@ export class Sign {
       l.m.scale.setScalar(Math.max(0.0001, l.size) * this.lay.fit.size);
       l.m.visible = l.size > 0.01;
     }
-    const want = this.live && Math.abs(this.turn.v) < 0.7 ? 1 : 0;
+    const want = this.live && !this.hold ? 1 : 0;
     this.show = this.still
       ? want
       : Math.max(0, Math.min(1, this.show + (want ? dt / 0.14 : -dt / 0.06)));
   }
-  // Lays the HTML over the board and returns the areas on screen that belong to words.
-  print(project) {
+  // Lays the HTML over the sign and returns the areas on screen that belong to words.
+  print() {
     const { lay } = this;
     if (!lay) return [];
-    const c = lay.copy.style;
-    c.opacity = this.show.toFixed(3);
-    c.pointerEvents = this.show > 0.6 ? "auto" : "none";
-    // Words nobody can see lie flat: a sign seen edge-on would stretch them across half the page.
-    if (!this.g.visible || !this.show) {
-      c.transform = "none";
-      if (!this.live) return [];
+    const left = lay.x - lay.w / 2,
+      top = lay.foot - lay.h;
+    for (const b of lay.bits) {
+      const c = b.el.style;
+      if (b.v) {
+        if (!b.now) b.el.classList.add("now");
+        b.now = true;
+        c.opacity = b.v.toFixed(3);
+        c.pointerEvents = b.v > 0.6 && this.live ? "auto" : "none";
+        c.transform = `translate(${Math.round(left + b.x)}px,${Math.round(top + b.y)}px)`;
+      } else if (b.now) park(b);
     }
-    this.flap.updateMatrixWorld(true);
-    const { w, h } = lay,
-      corner = (x, y, z, m) => project(v3.set(x, y, z).applyMatrix4(m)),
-      z = THICK / 2 + 0.6,
-      q = [
-        [-w / 2, h / 2],
-        [w / 2, h / 2],
-        [w / 2, -h / 2],
-        [-w / 2, -h / 2],
-      ].map(([x, y]) => corner(x, y, z, this.flap.matrixWorld));
-    if (this.show) c.transform = homography(w, h, q);
     if (!this.live) return [];
-    const wide = Math.max(...lay.fit.w),
-      top = this.rows[0].y + lay.fit.size * 0.74,
-      t = [
-        [-w / 2, top],
-        [-w / 2 + wide, top],
-        [-w / 2 + wide, h],
-        [-w / 2, h],
-      ].map(([x, y]) => corner(x, y, z, this.g.matrixWorld)),
-      bound = (p) => [
-        Math.min(...p.map((v) => v[0])),
-        Math.min(...p.map((v) => v[1])),
-        Math.max(...p.map((v) => v[0])),
-        Math.max(...p.map((v) => v[1])),
-      ];
-    return [bound(q), bound(t)];
+    const at = lay.flow[this.k],
+      out = [
+        [
+          left,
+          lay.foot - lay.total,
+          left + Math.max(...lay.fit.w),
+          top - lay.fit.rise,
+        ],
+        [
+          left - lay.out,
+          top - lay.fit.rise,
+          left + lay.w + lay.out,
+          lay.legs ? lay.foot : top,
+        ],
+      ],
+      under = at.filter((p) => p.y >= 0);
+    if (under.length)
+      out.push([
+        left,
+        top + Math.min(...under.map((p) => p.y)),
+        left + lay.w,
+        top + Math.max(...under.map((p) => p.y + p.h)),
+      ]);
+    return out;
   }
-  // Free places beside the lines, for a robot of this width in pixels. Whoever stands there must not reach into the letters above.
-  // On a phone the way up would lead across the line below, so there it has to end earlier.
-  perches(need, tight) {
-    const right = Math.max(-this.lay.w / 2 + Math.max(...this.lay.fit.w), 0),
-      tall = need * 1.35,
-      out = [];
-    this.rows.forEach((row, i) => {
-      const edge = i === this.rows.length - 1 ? this.lay.w / 2 : right,
-        above = this.rows.filter((q) => q.y > row.y && q.y < row.y + tall),
-        from = Math.max(row.end, ...above.map((q) => q.end)),
-        free = edge - from,
-        top = i === this.rows.length - 1;
-      if (tight && this.rows.some((q) => q.y < row.y && q.end > from)) return;
-      if (free > need * 1.2)
-        out.push({
-          x: from + need * 0.62,
-          to: edge - need * 0.4,
-          // The last line has the strip along the board to stand on.
-          y: top ? this.lay.h + this.lay.fit.rise : row.y,
-          need,
-          row: i,
-          top,
-          free: top ? free + need : free,
-        });
-    });
-    return out.sort((a, b) => b.free - a.free);
+  // Where a robot of this width in pixels can stand on the plank: "from" is where it gets on, clear of all words, and "x" is next to the letters. "side" is where the letters are, seen from there.
+  perch(need) {
+    const { w, fit, h, out, bay, inner } = this.lay,
+      { end, row } = { ...this.rows.at(-1), row: this.rows.length - 1 },
+      y = h + fit.rise,
+      // Longer lines above are in the way of its head.
+      right = Math.max(
+        ...this.rows.filter((q) => q.y < y + need * 1.35).map((q) => q.end),
+        end,
+      );
+    if (bay) {
+      if (bay < need * 0.9) return null;
+      const from = inner * (w / 2 + out + bay / 2 - 4);
+      return inner > 0
+        ? { from, x: Math.min(from, right + need * 0.62), y, row, side: -1 }
+        : { from, x: -w / 2 - need * 0.58, y, row, side: 1 };
+    }
+    // Along the plank from the edge of the screen.
+    const x = right + need * 0.62;
+    // Its head must not reach into the menu.
+    return x + need * 0.5 > w / 2 + out ||
+      this.lay.total - y + this.lay.top - 50 < need * 1.35
+      ? null
+      : { from: w / 2 + out + need, x, y, row, side: -1, edge: true };
   }
   // Somebody bumped into a line of letters: the ones nearest rock the most.
-  bump(row, power = 1) {
-    const line = this.letters.filter((l) => l.row === row).reverse();
+  bump(row, power = 1, side = -1) {
+    const line = this.letters.filter((l) => l.row === row);
+    if (side < 0) line.reverse();
     animate(line, {
       tilt: [
-        { to: (_, i) => (0.3 * power) / (1 + i * 0.7), duration: 110 },
+        { to: (_, i) => (0.3 * power * -side) / (1 + i * 0.7), duration: 110 },
         { to: 0, ease: spring({ bounce: 0.6, duration: 480 }) },
       ],
       delay: stagger(38),

@@ -41,7 +41,7 @@ const block = (p) =>
       const [x, y] = test.toPx(q);
       if (
         y > 80 &&
-        document.elementFromPoint(x, y)?.closest(".copy,header") == null &&
+        document.elementFromPoint(x, y)?.closest(".now,header") == null &&
         test.crew.all.every(
           (m) =>
             Math.hypot(
@@ -256,7 +256,7 @@ const jobs = {
       await go(p, i);
       await p.waitForTimeout(700);
       await p
-        .locator(".on .copy a", { hasText: text })
+        .locator(".on .now a", { hasText: text })
         .first()
         .click({ timeout: 2500 })
         .catch((e) =>
@@ -380,7 +380,7 @@ const jobs = {
       "tapping a build on a phone does nothing",
     );
     const small = await p.evaluate(() =>
-      [...document.querySelectorAll(".on .copy a, header a, header button")]
+      [...document.querySelectorAll(".on .now a, header a, header button")]
         .filter(
           (e) =>
             e.checkVisibility({ visibilityProperty: true }) &&

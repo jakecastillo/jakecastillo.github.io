@@ -1,11 +1,12 @@
 """Prepares Mona Sans (SIL Open Font License) for the page.
-   python3 -I plan/face.py <folder with MonaSans[wdth,wght].ttf, from github.com/google/fonts/tree/main/ofl/monasans>
+   uv run --with fonttools,brotli,skia-pathops python plan/face.py <folder with MonaSans[wdth,wght].ttf, from github.com/google/fonts/tree/main/ofl/monasans>
 Writes src/data/text.woff2 (the page font), src/data/sign.woff2 (headings on the plain page) and src/data/letters.json (outlines of the letters that stand in the scene).
 The licence reserves the name "Mona" for the original files, so these changed ones are called Blocks Sans."""
 import json, os, sys
 from fontTools.ttLib import TTFont
 from fontTools import subset
 from fontTools.varLib import instancer
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +53,10 @@ cut({"wght": (440, 750), "wdth": 98}, TEXT, "text.woff2")
 cut(HEAVY, CHARS + MARKS + "-?!0123456789", "sign.woff2")
 
 solid = instancer.instantiateVariableFont(TTFont(SOURCE), HEAVY)
-glyphs, names, letters = solid.getGlyphSet(), solid.getBestCmap(), {}
+names, letters = solid.getBestCmap(), {}
+# The strokes of a variable font cross each other. Solid letters need one clean outline.
+removeOverlaps(solid, [FORMS.get(ch, names[ord(ch)]) for ch in CHARS])
+glyphs = solid.getGlyphSet()
 for ch in CHARS:
     glyph = FORMS.get(ch, names[ord(ch)])
     pen = DecomposingRecordingPen(glyphs)

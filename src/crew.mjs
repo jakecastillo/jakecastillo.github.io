@@ -191,7 +191,7 @@ export class Crew {
     this.loads = new Map();
     this.big = 1;
     this.sign = null;
-    this.stats = { hatch: 0, planned: 0, trapped: 0, carried: 0, tossed: 0 };
+    this.stats = { hatch: 0, planned: 0, trapped: 0, carried: 0 };
     this.v = new T.Vector3();
     // They come in from behind the cube.
     this.all.forEach((m, i) => {
@@ -217,7 +217,7 @@ export class Crew {
         e = s * 0.45;
       let cost = 0;
       if (a < e || a > W - e || b > H - keep[1] || t < keep[0]) cost = 5;
-      // In front of the words is forbidden; behind them nobody would see the robot.
+      // Nobody walks in front of the words, nor behind them: they are painted on nothing but the ground.
       for (const w of words)
         if (
           a > w[0] - e - 6 &&
@@ -225,7 +225,7 @@ export class Crew {
           b > w[1] - 4 &&
           t < w[3] + 4
         )
-          cost = Math.max(cost, this.behind(x, z) ? 2.5 : 7);
+          cost = 7;
       veil[c] = cost;
       // A carried block must not even brush the words, in front of them or behind.
       const [, h] = project(this.v.set(x, 1.7 + 0.98 * this.big, z)),
@@ -1320,233 +1320,113 @@ export class Crew {
     for (const m of this.all) if (m.load === load) m.load = null;
     if (load.by) load.by.reach = 0;
   }
-  // The way of a letter from its line to "at" on the floor: off the back of the board, down behind it, and out from under or beside it. Nothing if that leads over the words or into the build.
-  behindBoard(sign, l, at, size) {
-    const s = this.sign,
-      from = sign.world(l.x, l.y, l.z).toArray(),
-      back = sign.world(l.x, l.y, l.z - 24 - sign.lay.fit.size * 0.7).toArray(),
-      span = [s.nz, -s.nx];
-    // Straight down if there is room under the board, or else past one of its ends.
-    for (const side of [0, 1, -1]) {
-      const reach = side * (s.half + size * 0.8),
-        along = (back[0] - s.x) * span[0] + (back[2] - s.z) * span[1],
-        shift = side ? reach - along : 0,
-        foot = [back[0] + span[0] * shift, back[2] + span[1] * shift],
-        trip = (k) => {
-          if (k < 0.14) {
-            const a = k / 0.14;
-            return from.map(
-              (v, i) =>
-                v +
-                (back[i] - v) * a +
-                (i === 1 ? size * 0.5 * a * (1 - a) : 0),
-            );
-          }
-          if (k < 0.62) {
-            const a = (k - 0.14) / 0.48;
-            return [
-              back[0] + (foot[0] - back[0]) * a,
-              back[1] * (1 - a * a),
-              back[2] + (foot[1] - back[2]) * a,
-            ];
-          }
-          const a = (k - 0.62) / 0.38;
-          return [
-            foot[0] + (at[0] - foot[0]) * a,
-            0,
-            foot[1] + (at[1] - foot[1]) * a,
-          ];
-        };
-      let good = true;
-      for (let k = 0.16; k <= 1 && good; k += 0.03) {
-        const p = trip(k),
-          mid = [p[0], p[1] + size * 0.1, p[2]],
-          deep = sign.g.worldToLocal(this.v.set(...mid)).z,
-          [x, y] = this.project(this.v.set(...mid)),
-          [w] = this.words;
-        good =
-          (deep < -10 ||
-            x < w[0] - 14 ||
-            x > w[2] + 14 ||
-            y < w[1] ||
-            y > w[3] + 10) &&
-          this.blocks.every(
-            ([q]) => Math.hypot(...q.map((v, i) => v - mid[i])) > 0.85,
-          );
-      }
-      if (good) return trip;
-    }
-    return null;
-  }
-  // The full stop missed its shelf. Pick it up and throw it back.
-  *fetch(m, sign) {
-    const l = sign.letters.at(-1),
-      size = sign.lay.fit.size * sign.g.scale.x,
-      s = this.sign;
-    if (!l || !s) return;
-    m.busy = true;
-    const put = (x, y, z) => {
-      sign.type.updateMatrixWorld();
-      l.m.position.copy(sign.type.worldToLocal(this.v.set(x, y, z)));
-    };
-    const land = this.spot(m, m.x * 0.6 + s.x * 0.4, m.z * 0.6 + s.z * 0.4);
-    if (!land) {
-      m.busy = false;
-      return;
-    }
-    const at = [land[0] + s.nz * 0.55, land[1] - s.nx * 0.55],
-      trip = this.behindBoard(sign, l, at, size);
-    // Wherever it would have to cross the words, it stays on its shelf.
-    if (!trip) {
-      m.busy = false;
-      return;
-    }
-    l.held = true;
-    m.letter = l;
-    m.dest = land;
-    // It drops, bounces once and comes to rest where someone can reach it.
-    for (let t = 0; t < 1; t += (yield) / 1) {
-      const k = Math.min(1, t),
-        p = trip(k);
-      if (k > 0.62) p[1] += Math.sin(((k - 0.62) / 0.38) * Math.PI) * 0.35;
-      put(...p);
-      l.m.rotation.z = -k * 6.28;
-    }
-    put(at[0], 0, at[1]);
-    l.m.rotation.z = 0;
-    this.knock(0.6, 1.8);
-    m.look = [at[0], 0.2, at[1]];
-    yield* this.walk(m, ...land, { pace: 3.8 });
-    yield* this.face(m, at[0], at[1]);
-    m.look = null;
-    const over = () => [
-      m.x - (l.w * sign.g.scale.x) / 2,
-      m.y + 1.08 * this.big,
-      m.z,
-    ];
-    for (let t = 0; t < 0.24; t += yield) {
-      const k = ease(t / 0.24),
-        o = over();
-      m.reach = k;
-      m.squash = 0.8 + 0.2 * k;
-      put(at[0] + (o[0] - at[0]) * k, o[1] * k, at[1] + (o[2] - at[1]) * k);
-    }
-    m.squash = 1;
-    m.want = Math.atan2(s.x - m.x, s.z - m.z);
-    for (let t = 0; t < 0.45; t += yield) {
-      put(...over());
-      m.squash = 1 - 0.3 * Math.sin((Math.PI * t) / 0.45);
-    }
-    const a = over();
-    this.knock(0.5, 2.4);
-    // Back the way it came: low under or past the board, and up behind it.
-    for (let t = 0; t < 1; t += (yield) / 0.8) {
-      const p = trip(1 - t),
-        w = Math.max(0, 1 - t / 0.38);
-      put(
-        p[0] + (a[0] - at[0]) * w,
-        p[1] + a[1] * w,
-        p[2] + (a[2] - at[1]) * w,
-      );
-      l.m.rotation.z = -6.28 * t;
-      m.reach = Math.max(0, 1 - t * 3);
-    }
-    l.held = false;
-    m.letter = null;
-    l.m.rotation.z = 0;
-    m.reach = 0;
-    this.stats.tossed++;
-    this.knock(1, 1.2);
-    sign.bump(l.row, 0.8);
-    m.joy = 1;
-    m.busy = false;
-    yield* this.hop(m, 0.6);
-  }
-  // Up onto a shelf of the sign, then along to nudge the letters.
-  *climb(m, sign, place) {
+  // Up onto the plank at its free end, then along it to nudge the letters. Never across the words.
+  *climb(m, sign, { from, x: goal, y, row, side, edge }) {
     m.busy = true;
     const s = this.sign,
       // Where the sign will stand once the camera has settled, not where it happens to be now.
-      along = place.x * s.scale,
-      foot = [s.x + s.nz * along, 0, s.z - s.nx * along];
-    // Behind the sign and up from there, so nobody ever jumps across the text.
+      spot = (px) => [s.x + s.nz * px * s.scale, s.z - s.nx * px * s.scale],
+      out = Math.sign(from);
     let stand = null;
-    const back =
-      (s.up + place.y * s.scale * Math.cos(s.lean)) * Math.tan(s.lean);
-    for (const more of [1, 1.5, 2.2]) {
-      const d = back + more,
-        p = [foot[0] - s.nx * d, foot[2] - s.nz * d];
-      if (
-        !stand &&
-        Math.max(Math.abs(p[0]), Math.abs(p[1])) < R &&
-        this.open(cellOf(...p))
-      )
-        stand = p;
-    }
+    if (edge) stand = this.aside(m);
+    else
+      for (const more of [0.95, 1.4, 1.9])
+        for (const front of [0, 0.7, -0.7]) {
+          const [a, b] = spot(from + (out * more) / s.scale),
+            p = [a + s.nx * front, b + s.nz * front];
+          if (
+            !stand &&
+            Math.max(Math.abs(p[0]), Math.abs(p[1])) < R &&
+            this.open(cellOf(...p)) &&
+            this.veil[cellOf(...p)] <= 5
+          )
+            stand = p;
+        }
     if (!stand) {
       m.busy = false;
       return;
     }
     yield* this.walk(m, ...stand, { pace: 3.8 });
-    yield* this.face(m, foot[0], foot[2]);
-    let x = place.x;
+    let x = from;
     const at = () => {
-      const p = sign.world(x, place.y, 0);
-      return [p.x, p.y, p.z];
-    };
-    // The plank comes out just in time.
-    animate(place, {
-      out: [0, 1],
-      duration: 170,
-      delay: 620,
-      ease: "outBack",
-      onUpdate: () => sign.live && sign.ledge(place, place.out, m.colour),
-    });
-    yield* this.leap(m, at, 1.5, 0.7, true);
+        const p = sign.world(x, y, 0);
+        return [p.x, p.y, p.z];
+      },
+      front = Math.atan2(s.nx, s.nz),
+      stroll = function* (to) {
+        const a = x,
+          secs = Math.abs(to - a) * s.scale * 0.34;
+        m.want = front + Math.sign(to - a) * 1.35;
+        for (let t = 0; t < 1 && secs > 0.05; t += (yield) / secs) {
+          x = a + (to - a) * ease(Math.min(1, t));
+          m.stride += 0.2;
+        }
+        x = to;
+      };
+    // Off the stage on one side and in again along the plank: on a phone there is no other way up.
+    if (!edge) {
+      yield* this.face(m, ...spot(from));
+      yield* this.leap(m, at, 0.9, 0.6, true);
+    }
     m.on = at;
     m.home = sign;
-    m.want = Math.atan2(s.nx, s.nz);
-    m.joy = 0.8;
+    m.want = front;
     m.busy = false;
-    for (let k = 0; ; k++) {
+    yield* stroll(goal);
+    m.want = front;
+    m.joy = 0.8;
+    for (let k = 0; k < 3; k++) {
       yield* this.wait(1.1 + k * 0.8);
-      m.want = Math.atan2(s.nx, s.nz) - 1.35;
-      yield* this.wait(0.3);
-      const edge = place.x,
-        // A plank is only as wide as whoever stands on it.
-        room = place.top
-          ? Math.max(0, Math.min(place.to - edge, place.need * 0.7))
-          : 0;
-      for (let t = 0; t < 1 && room > 4; t += (yield) / 0.4) {
-        x = edge + room * ease(Math.min(1, t));
-        m.stride += 0.2;
-      }
-      yield* this.wait(0.5);
-      for (let t = 0; t < 1; t += (yield) / 0.22) x = edge + room * (1 - t);
-      x = edge;
-      sign.bump(place.row, 0.55);
+      m.want = front + side * 1.35;
+      yield* this.wait(0.35);
+      const lean = side * 7;
+      for (let t = 0; t < 1; t += (yield) / 0.16) x = goal + lean * t;
+      sign.bump(row, 0.55, side);
       this.knock(0.5, 1.4);
       m.nod = -0.3;
-      yield* this.wait(0.5);
+      for (let t = 0; t < 1; t += (yield) / 0.3) x = goal + lean * (1 - t);
+      x = goal;
+      yield* this.wait(0.4);
       m.nod = 0;
-      m.want = Math.atan2(s.nx, s.nz);
+      m.want = front;
       yield* this.wait(3.4);
-      if (k > 1) break;
     }
-    // Down again behind the sign, and the ledge slides back in.
+    // Back the way it came.
+    yield* stroll(from);
     m.busy = true;
     m.home = null;
-    yield* this.leap(m, () => [stand[0], 0, stand[1]], 0.5, 0.6);
-    animate(place, {
-      out: 0,
-      duration: 220,
-      ease: "inQuad",
-      onUpdate: () => sign.live && sign.ledge(place, place.out, m.colour),
-    });
+    if (edge) {
+      m.on = null;
+      [m.x, m.y, m.z] = [stand[0], 0, stand[1]];
+    } else yield* this.leap(m, () => [stand[0], 0, stand[1]], 0.5, 0.6);
     m.busy = false;
     const to = this.home(m);
     m.dest = to;
     yield* this.walk(m, ...to, { easy: true });
+  }
+  // The nearest patch of floor just beyond the right edge of the screen.
+  aside(m) {
+    let best = null,
+      cost = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      if (this.solid[c]) continue;
+      const x = X(c),
+        z = Z(c),
+        [a, b] = this.project(this.v.set(x, 0, z)),
+        q = Math.hypot(x - m.x, z - m.z),
+        half = this.size(x, z) * 0.6;
+      if (
+        q < cost &&
+        a > this.screen[0] + half &&
+        a < this.screen[0] + half * 3 &&
+        b < this.screen[1] &&
+        this.words.every((w) => b > w[3])
+      ) {
+        cost = q;
+        best = [x, z];
+      }
+    }
+    return best;
   }
   // Two of them stop for a word, then celebrate.
   *chat(m, o) {
@@ -1710,14 +1590,6 @@ export class Crew {
     m.squash = 1;
     m.dest = null;
     m.look = null;
-    // A letter it was looking after goes back to its line.
-    const l = m.letter;
-    m.letter = null;
-    if (l?.held) {
-      l.held = false;
-      l.m.rotation.z = 0;
-      animate(l, { size: [0, 1], duration: 260, ease: "outBack" });
-    }
     m.aerial.visible = true;
     // Whoever is under the floor stays there until somebody calls emerge().
     if (m.hidden && m.y > -0.05) {
@@ -1744,7 +1616,6 @@ export class Crew {
   }
   // The old sign is going: anyone on it jumps down.
   offSign(sign) {
-    for (const l of sign.letters) l.held = false;
     for (const m of this.all)
       if (m.home === sign && (m.on || m.fly)) {
         m.home = null;
@@ -1829,18 +1700,13 @@ export class Crew {
         m.job = this.walk(m, ...s, { pace: 4 });
       }
     }
-    this.turnOf = (this.turnOf ?? -1) + 1;
     if (sign?.live && this.sign) {
-      const [place] = sign.perches(0.95 / sign.g.scale.x, this.small),
+      const place = sign.perch(0.95 / this.sign.scale),
         gang = free().sort(
           (a, b) =>
             Math.hypot(a.x - this.sign.x, a.z - this.sign.z) -
             Math.hypot(b.x - this.sign.x, b.z - this.sign.z),
         );
-      if (gang[0] && sign.letters.at(-1)?.ch === "." && this.turnOf % 6 === 2) {
-        const m = gang.shift();
-        m.job = this.fetch(m, sign);
-      }
       if (gang[0] && place) {
         const m = gang.shift();
         m.job = this.climb(m, sign, place);

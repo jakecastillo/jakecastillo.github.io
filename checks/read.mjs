@@ -9,11 +9,13 @@ const items = () => {
   const range = document.createRange(),
     out = [];
   for (const e of document.querySelectorAll(
-    "header a, header button, .on .copy :is(p, li, h3, a, button, dt, dd)",
+    "header a, header button, .on .now:not(h1, h2), .on .now :is(p, li, h3, a, button)",
   )) {
     if (
       !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
-      !e.textContent.trim()
+      !e.textContent.trim() ||
+      // Links and buttons inside have a colour of their own and are looked at one by one.
+      ![...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim())
     )
       continue;
     range.selectNodeContents(e);
@@ -72,7 +74,7 @@ const look = async (p, where) => {
   const list = await p.evaluate(items),
     css = await p.addStyleTag({
       content:
-        "header *,.copy *{color:transparent!important;text-decoration-color:transparent!important;transition:none!important}.copy img{visibility:hidden}",
+        "header *,.copy .bit,.copy .bit *{color:transparent!important;text-decoration-color:transparent!important;transition:none!important}.copy img{visibility:hidden}",
     }),
     png = (await p.screenshot()).toString("base64");
   await css.evaluate((e) => e.remove());
@@ -121,6 +123,11 @@ await together(
             ),
           );
         });
+        for (let n = 1; n < (await p.evaluate((i) => test.steps(i), i)); n++) {
+          await p.evaluate(([i, n]) => test.go(i, n), [i, n]);
+          await p.waitForTimeout(650);
+          await look(p, `${screen} ${i}, step ${n}`);
+        }
         if (head < 3) bad.push(`${screen} ${i}: heading ${head.toFixed(2)}`);
       }
       await p.close();

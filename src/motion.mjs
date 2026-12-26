@@ -157,7 +157,7 @@ export function working(name, m, phase) {
       ((((m.up ? 1 : -1) * phase * 0.22 + 0.25 + m.k * 0.5) % 1) + 1) % 1;
     return { p: [m.x, 3.56 + u * 2.86, 0], s: ends(u), u };
   }
-  const u = (phase * 0.075 + (m.k + 0.5) / 6) % 1;
+  const u = (((phase * 0.075 + (m.k + 0.5) / 6) % 1) + 1) % 1;
   return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
 }
 

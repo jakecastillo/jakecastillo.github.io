@@ -1,13 +1,13 @@
 import { menu, trouble } from "./page.mjs";
 import * as T from "three";
-import { animate, createTimeline, stagger, spring, utils } from "animejs";
+import { animate, createTimeline, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
 import { poseAt, legAt, directLeg, working, FALL, cl, sm } from "./motion.mjs";
 import M from "./data/motion.json";
 import ROUTES from "./data/direct.json";
-import { name, order, FIGS, GROUPS, stops, lin } from "./blocks.mjs";
+import { name, order, FIGS, GROUPS, stops, lin, paintOf } from "./blocks.mjs";
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
-import { Sign, fit, headHeight } from "./words.mjs";
+import { Sign, fit, headHeight, park } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 
 for (const L of [...M.legs, M.fall0])
@@ -55,8 +55,6 @@ const CREAM = "#f8f1e3",
       y: 0.5,
       p: 0.3,
       l: ["#fff4e4", 2.4, 0.62],
-      board: "#1b1b25",
-      text: "#fbf6ec",
     },
     all: {
       g: "#f2ece0",
@@ -65,8 +63,6 @@ const CREAM = "#f8f1e3",
       y: 0.5,
       p: 0.42,
       l: ["#fff4e4", 2.4, 0.62],
-      board: "#1b1b25",
-      text: "#fbf6ec",
     },
     cloud: {
       g: "#ffbf2b",
@@ -172,9 +168,61 @@ const lum = (h) => {
   const k = new T.Color(h);
   return k.r * 0.2126 + k.g * 0.7152 + k.b * 0.0722;
 };
-// ---- The page: each section is one message on one sign.
+// Cream or ink, whichever reads better there.
+const reads = (h) => (lum(h) > 0.18 ? INK : "#fffaf0");
+// Every piece of text that comes and goes on its own.
+const leaves = (e) =>
+  e.querySelector(".fact,.bit") ? [...e.children].flatMap(leaves) : [e];
+// ---- The page: each section is one message, told in steps. A step brings one thing: a new headline with its lead, or one more fact.
+const bitsOf = (section) => {
+  const boards = [],
+    step = (e) => +(e.closest("[data-at]")?.dataset.at ?? 0),
+    bits = [...section.querySelector(".copy").children]
+      .flatMap(leaves)
+      .map((el) => {
+        const own = el.closest(".fact"),
+          { paint } = own?.dataset ?? {};
+        let board = own && boards.find((b) => b.el === own);
+        if (own && !board)
+          boards.push(
+            (board = {
+              el: own,
+              paint: paint ? paintOf(...paint.split(" ")) : CREAM,
+            }),
+          );
+        el.classList.add("bit");
+        return {
+          el,
+          board,
+          at: step(el),
+          // Titles of a longer list stay, their details come and go.
+          only: el.dataset.only !== undefined,
+          label: el.matches(".label"),
+          // A line over the facts, which goes with them.
+          head: el.matches("h3"),
+          go: el.matches(".go"),
+          v: 0,
+          wait: 0,
+        };
+      });
+  // The heading itself stands in the scene as letters; for reading aloud and for searching it is there as text, too.
+  bits.push({
+    el: section.querySelector("h1,h2"),
+    at: 0,
+    title: true,
+    v: 0,
+    wait: 0,
+  });
+  bits.at(-1).el.classList.add("bit");
+  const lit = [];
+  for (const e of section.querySelectorAll("[data-lit]"))
+    lit[step(e)] = e.dataset.lit.split(" ");
+  // Where the page says a piece comes in. A very small screen may bring it later.
+  for (const b of bits) b.given = b.at;
+  return { bits, boards, lit, n: Math.max(...bits.map((b) => b.at)) + 1 };
+};
 const secs = [...document.querySelectorAll("main section")].map((el, i) => {
-  const { b, n, role, tone, g, x, y, p } = el.dataset,
+  const { b, n, tone, g, x, y, p } = el.dataset,
     head = el.querySelector("h1,h2"),
     look = n || (tone && b === "cube" ? tone : b);
   return {
@@ -184,6 +232,7 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
     c: LOOK[look],
     head,
     copy: el.querySelector(".copy"),
+    ...bitsOf(el),
     parts: [...head.querySelectorAll("span")].map((s) => s.textContent.trim()),
     T:
       g !== undefined
@@ -196,7 +245,6 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
               ? WHOLE
               : 7 + FIGS.indexOf(b),
     group: g === undefined ? -1 : order[+g],
-    roles: role === undefined ? null : role.split(" ").map((r) => "s" + r),
     turn: y === undefined ? undefined : +y,
     tip: p === undefined ? undefined : +p,
     apart: +(x || 0),
@@ -239,6 +287,80 @@ function keepUp(ms) {
     trouble.then();
   }
 }
+const PAD = 16,
+  mix = (a, b, k) =>
+    `#${new T.Color(a).lerp(new T.Color(b), k).getHexString()}`;
+// Where each piece stands in each step, from the top of the words down.
+function stackUp(s, way, h) {
+  const end = new Map(),
+    // The title of an entry in a list stays when its details go.
+    details = (b) =>
+      b.board && s.bits.find((q) => q.only && q.board === b.board),
+    fixed = (b) => way !== "lone" && details(b);
+  // Where not even the titles fit under each other, each entry comes and goes as a whole.
+  for (const b of s.bits)
+    b.at = (way === "lone" && details(b)?.given) || b.given;
+  for (const b of s.bits) {
+    const first = s.bits.find((q) => q.at > 0 && !q.go)?.at;
+    let to = Infinity;
+    if (b.only) to = b.at;
+    // What came first makes way for the facts,
+    if (way !== "all" && !b.at && !b.board && first) to = first - 1;
+    // or everything for whatever comes next.
+    if (
+      (way === "one" || way === "lone") &&
+      (b.at || b.board) &&
+      !b.only &&
+      !b.head &&
+      !b.go &&
+      !fixed(b)
+    )
+      to = Math.min(
+        to,
+        ...s.bits
+          .filter((q) => q.at > b.at && !q.go && q.board !== b.board)
+          .map((q) => q.at - 1),
+      );
+    b.to_ = to;
+    end.set(b, to);
+  }
+  const flow = [];
+  let deep = 0;
+  for (let k = 0; k < s.n; k++) {
+    const at = [];
+    let y = 0,
+      open = null,
+      was = null;
+    const shut = () => {
+      if (!open) return;
+      y += 11;
+      open.h = y - open.y;
+      open = null;
+    };
+    for (const b of s.bits) {
+      if (b.label) continue;
+      if (b.title) {
+        at.push({ of: b, x: 0, y: -1, h: 0 });
+        continue;
+      }
+      if (k < b.at || k > end.get(b)) continue;
+      if (open?.of !== b.board) shut();
+      if (b.board && !open) {
+        y += was ? (was.head ? 8 : was.board ? 9 : 16) : 14;
+        at.push((open = { of: b.board, x: 0, y, h: 0 }));
+        y += 11;
+      } else if (b.board) y += 2;
+      else y += was ? (b.head ? 18 : b.go ? 6 : 10) : 14;
+      at.push({ of: b, x: b.board ? PAD : 0, y, h: h.get(b) });
+      y += h.get(b);
+      was = b;
+    }
+    shut();
+    deep = Math.max(deep, y);
+    flow.push(at);
+  }
+  return { flow, deep };
+}
 // Measures every sign for this screen. Returns false when some message cannot fit, and the page then stays plain.
 function measure() {
   W = root.clientWidth;
@@ -268,90 +390,150 @@ function measure() {
           );
   for (const s of secs) {
     const hero = s.i === 0,
+      dark = lum(s.c.g) < 0.2,
       w = Math.round(
-        hero && !stack ? cl(W * 0.4, 330, 600 + roomy * 160) : col,
-      );
-    let ok = false;
-    for (const [rem, share] of [
-      [1, 0.27],
-      [0.94, 0.27],
-      [0.9, 0.24],
-      [0.88, 0.19],
-      // On a wide but very low window even this is no small type.
-      [0.8, 0.19],
-    ]) {
-      if (rem < 0.88 && W < 1500) break;
-      s.copy.style.width = w + "px";
+        hero && !stack ? cl(W * 0.42, 330, 640 + roomy * 160) : col,
+      ),
+      label = s.bits.find((b) => b.label),
+      last = s.head.textContent.trim().split(/\s+/).at(-1),
+      most = small
+        ? hero
+          ? 60
+          : 46
+        : hero
+          ? 104 + roomy * 26
+          : stack
+            ? 72
+            : s.T === WHOLE
+              ? 104 + roomy * 26
+              : cl(W * 0.05, 46, 74 + roomy * 34);
+    let found = null;
+    const sizes = new Map();
+    // Heights of all pieces for one type size.
+    const heights = (rem) => {
+      if (sizes.has(rem)) return sizes.get(rem);
       s.copy.style.fontSize = `calc(var(--fs) * ${rem})`;
-      const h = s.copy.offsetHeight,
-        room = stack
-          ? safe - top - Math.max(share * 620, safe * share)
-          : safe - top - 52,
-        most = small
-          ? hero
-            ? 60
-            : 44
-          : hero
-            ? 104 + roomy * 26
-            : stack
-              ? 72
-              : s.T === WHOLE
-                ? 104 + roomy * 26
-                : cl(W * 0.05, 46, 74 + roomy * 34),
-        wide = stack || hero ? w : w * 1.08,
-        tall = Math.min(
-          room - h - 8,
-          stack ? safe * 0.24 : safe * (hero ? 0.5 : 0.36),
-        ),
-        f = fit(s.parts, wide, Math.max(tall, 20), most, {
-          free: hero && !stack,
-          same: lum(s.c.g) < 0.2,
-          edge: !!s.c.board,
-          least: stack ? 0 : Math.max(56, most * 0.75),
-          floor: small ? 25 : 34,
-        });
-      if (f.size < (small ? 24 : 28)) continue;
-      // A board is at least as wide as the letters that stand on it.
-      const broad = Math.max(w, Math.ceil(Math.max(...f.w)));
-      s.copy.style.width = broad + "px";
-      const deep = s.copy.offsetHeight,
-        total = deep + 5 + headHeight(f);
-      s.lay = { w: broad, h: deep, fit: f, total, copy: s.copy, top, side };
-      ok = true;
-      break;
+      for (const b of s.bits)
+        b.el.style.width =
+          b.label || b.title ? "auto" : w - (b.board ? 2 * PAD : 0) + "px";
+      const m = new Map(s.bits.map((b) => [b, b.el.offsetHeight]));
+      sizes.set(rem, m);
+      return m;
+    };
+    // First everything together at full size. If that leaves the build too little room, the lead makes way for the facts, then each fact for the next, and only then the type gets smaller.
+    const both = ["all", "swap"],
+      one = ["one"];
+    for (const [share, least, ways, rems] of stack
+      ? [
+          [0.42, 30, both, [1, 0.94]],
+          [0.36, 28, both, [1, 0.94]],
+          [0.36, 28, one, [1]],
+          [0.3, 26, one, [1, 0.94]],
+          [0.25, 24, one, [1, 0.94, 0.88]],
+          [0.25, 24, ["lone"], [1, 0.94, 0.88]],
+          [0.19, 24, [...one, "lone"], [1, 0.94, 0.88]],
+        ]
+      : [
+          [0, 46, both, [1, 0.94]],
+          [0, 40, one, [1, 0.94]],
+          [0, 28, one, [0.94, 0.88]],
+        ]) {
+      for (const rem of rems)
+        for (const way of ways) {
+          if (found) continue;
+          const h = heights(rem),
+            tall = label ? h.get(label) + 8 : 0,
+            { flow, deep } = stackUp(s, way, h),
+            room = stack ? safe - top - safe * share : safe - top - 40,
+            f = fit(
+              s.parts,
+              w + (stack ? 0 : 20),
+              Math.max(
+                20,
+                Math.min(
+                  room - deep - tall - 8,
+                  stack ? safe * 0.26 : safe * (hero ? 0.5 : 0.36),
+                ),
+              ),
+              most,
+              {
+                free: hero && !stack,
+                least: stack ? 0 : Math.max(56, most * 0.75),
+                floor: small ? 25 : 34,
+              },
+            );
+          if (f.size < Math.min(least, most)) continue;
+          // The topic stands on the plank, clear of the tails of the letters above it.
+          f.rise =
+            tall +
+            (/[gjpqy,]/.test(last) ? f.size * 0.21 : tall ? 4 : f.size * 0.12);
+          found = { rem, way, flow, deep, f, h };
+        }
+      if (found) break;
     }
-    if (!ok) return false;
-    const c = s.c,
-      dark = lum(c.g) < 0.2;
-    Object.assign(s.lay, {
+    if (!found) return false;
+    const { rem, flow, deep, f, h } = found;
+    heights(rem);
+    s.copy.style.fontSize = `calc(var(--fs) * ${rem})`;
+    if (label)
+      for (const at of flow)
+        at.push({ of: label, x: 12, y: -h.get(label) - 4, h: h.get(label) });
+    const trim =
+        TRIM[s.group] ??
+        (dark || s.look === "tools"
+          ? dark
+            ? mix(s.c.g, "#ffffff", 0.62)
+            : INK
+          : CREAM),
+      total = deep + headHeight(f);
+    s.lay = {
+      w,
+      h: deep,
+      fit: f,
+      total,
+      bits: s.bits,
+      boards: s.boards,
+      flow,
+      top,
       ink: dark ? "#fffaf0" : INK,
-      side: `#${new T.Color(c.g).lerp(new T.Color(dark ? "#ffffff" : "#000000"), dark ? 0.3 : 0.45).getHexString()}`,
-      board: c.board || CREAM,
+      side: mix(s.c.g, dark ? "#ffffff" : "#000000", dark ? 0.3 : 0.45),
       night: s.look === "arcade",
-      // In the toolkit the pieces need the room between the posts.
-      legs: stack && s.group >= 0 ? 0.46 : 0.34,
+      // On phones nothing may stand between the words and the build.
+      legs: !stack,
+      // How far the plank and its posts reach past the words.
+      out: small ? side : 20,
+      // A landing at the end of the plank next to the build. Robots get on there.
+      bay: stack ? 0 : cl(W * 0.045, 52, 88),
+      inner: s.c.right ? -1 : 1,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 26 : 260,
       wood: dark ? "#b9c2f0" : "#3a3a46",
-      // The strip the letters stand on. In the toolkit it has the colour of the piece the words are about.
-      trim:
-        TRIM[s.group] ??
-        `#${new T.Color(c.g).lerp(new T.Color(dark ? "#ffffff" : "#000000"), dark ? 0.5 : 0.62).getHexString()}`,
-    });
-    s.copy.style.color = c.text || INK;
-    // The build gets what is left of the screen.
-    const l = s.lay;
+      trim,
+    };
+    for (const b of s.bits) b.tall = h.get(b);
+    for (const b of s.bits)
+      b.el.style.color = b.label
+        ? reads(trim)
+        : b.board
+          ? reads(b.board.paint)
+          : s.lay.ink;
+  }
+  // The build gets what is left of the screen, the same in every section that shows it.
+  for (const s of secs) {
+    const l = s.lay,
+      kin = secs.filter((q) => q.T === s.T && q.look === s.look),
+      total = Math.max(...kin.map((q) => q.lay.total));
     if (stack) {
-      const y0 = top + l.total + 14,
+      const y0 = top + total + 10,
         y1 = safe - 12;
-      s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 26) / H];
+      s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
       l.foot = top + l.total;
     } else {
-      const wide = Math.max(w, Math.max(...l.fit.w)),
-        left = !c.right,
-        x0 = left ? side + wide + 34 : 30,
-        x1 = left ? W - 30 : W - side - wide - 34;
+      const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
+        left = !s.c.right,
+        x0 = left ? side + wide + 14 : 30,
+        x1 = left ? W - 30 : W - side - wide - 14;
       s.view = [
         (x0 + x1) / 2 / W,
         (safe + 20) / 2 / H,
@@ -359,7 +541,7 @@ function measure() {
         (safe - 224) / H,
       ];
       l.x = left ? side + l.w / 2 : W - side - l.w / 2;
-      l.foot = Math.min(safe - 40, (safe + top + l.total) / 2 + 6);
+      l.foot = Math.min(safe - 28, (safe + top + l.total) / 2 + 6);
     }
   }
   return true;
@@ -367,12 +549,16 @@ function measure() {
 
 // ---- State
 const S = { T: 0, f: 0, leg: null },
-  goal = { T: 0, s: null },
+  goal = { T: 0, s: null, b: null },
   fx = ids.map(() => ({ sq: 1, gl: 0 })),
   pop = { v: 0 },
   apart = { v: 0 },
   // How far the other pieces have stepped back from the last one.
   aside = { v: 0 },
+  // What the scroll position turns directly: the stage, and how far through its chapter the visitor is.
+  hand = { y: 0, u: 0, c: null },
+  // How far each block has stepped back in favour of the part the words are about.
+  dim = new Float32Array(64),
   V = { y: 0.7, p: 0.3, d: 60, cx: 0.5, cy: 0.5, tx: 0, ty: 2, tz: 0 },
   goalV = { ...V },
   intro = { d: still ? 1 : 1.35, y: still ? 0 : -1.1 };
@@ -542,7 +728,7 @@ const nearest = (p) => {
 const LEG = 2400,
   // The way up goes a little faster than the fall.
   RISE = 1.2,
-  mv = { amt: 1, phase: 0 };
+  mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
   asked = null,
@@ -561,7 +747,7 @@ function stand() {
       duration: 110,
       ease: "inQuad",
       onComplete: () => {
-        mv.phase = 0;
+        mv.phase = mv.crank = 0;
         animate(mv, { amt: 1, duration: 110, ease: "outQuad" });
       },
     });
@@ -1187,6 +1373,48 @@ function kick() {
   };
   return true;
 }
+// One look at the part the new words are about.
+function light(s, k) {
+  const tags = M.tags[FIGS[S.T - 7]],
+    lit = s.lit[k];
+  if (still || !lit || !tags || S.leg || S.T !== goal.T) return;
+  const own = ids.filter((i) => lit.includes(tags[i]));
+  animate(
+    own.map((i) => fx[i]),
+    {
+      gl: [
+        { to: 0.5, duration: 120 },
+        { to: 0, duration: 520 },
+      ],
+      sq: [
+        { to: 1.07, duration: 120 },
+        { to: 1, duration: 380, ease: "outBack" },
+      ],
+      delay: stagger(14),
+    },
+  );
+}
+// The visitor closes the padlock: open under the headline, down while the first principle is read, shut with the second.
+function clasp() {
+  const [, a, b] = goal.s.steps;
+  if (!a || still) return;
+  const want = 1.05 * (1 - cl((scrollY - a.from) / (b.from - a.from)));
+  lift.v += (want - lift.v) * 0.3;
+  const closed = goal.b.k > 1 && lift.v < 0.06;
+  if (closed && !shut.on) {
+    shut.on = true;
+    lift.v = 0;
+    knock(1.4, 0.55);
+    jolt(0.24);
+    ring(0, 0, 1, 20);
+    wave([0.5, 0.35, 1], 0.7, 34);
+    animate(lamp, { intensity: [70, 7], duration: 900, ease: "outQuad" });
+    animate(shut, { v: 1, duration: 260 });
+  } else if (!closed && shut.on && goal.b.k < 2) {
+    shut.on = false;
+    animate(shut, { v: 0, duration: 200 });
+  }
+}
 function finish() {
   settled = time;
   const t = Math.round(S.T),
@@ -1214,25 +1442,7 @@ function finish() {
   knock(1, 0.7);
   if (fig === "lock") {
     shut.v = 0;
-    show = createTimeline()
-      .add(
-        lift,
-        {
-          v: [0, 1.05],
-          duration: 520,
-          ease: spring({ bounce: 0.35, duration: 420 }),
-        },
-        250,
-      )
-      .add(lift, { v: 0, duration: 170, ease: "inExpo" }, "+=420")
-      .call(() => {
-        knock(1.4, 0.55);
-        jolt(0.24);
-        ring(0, 0, 1, 20);
-        wave([0.5, 0.35, 1], 0.7, 34);
-        animate(lamp, { intensity: [70, 7], duration: 900, ease: "outQuad" });
-      })
-      .add(shut, { v: 1, duration: 260 }, "<");
+    shut.on = false;
   } else {
     if (!crew.loads.size)
       animate(drop, { v: [0.22, 0], duration: 520, ease: "outBounce" });
@@ -1252,11 +1462,12 @@ function finish() {
 }
 
 // ---- A new message
-function enter(s, late = false) {
+function enter(s, k = 0, late = false) {
   const old = goal.s,
     c = s.c,
     dur = still ? 1 : 1100;
   goal.s = s;
+  crew.sign = null;
   asked = null;
   tapped.until = 0;
   // A mouse that merely lies there does not point at anything in the new picture.
@@ -1265,11 +1476,8 @@ function enter(s, late = false) {
   crew.offSign(sign);
   sign.leave();
   sign = signs[signs.indexOf(sign) ^ 1];
-  if (sign.lay && sign.lay !== s.lay) sign.lay.copy.style.opacity = 0;
-  sign.set(s.lay, old ? 90 : late ? 0 : 500);
-  // The old words stay where they are until their sign has folded away.
-  for (const q of secs) q.el.classList.toggle("bye", q === old);
-  if (old) old.el.classList.remove("on");
+  sign.set(s.lay, old ? 60 : late ? 0 : 300, k);
+  old?.el.classList.remove("on");
   s.el.classList.add("on");
   const near = secs
       .slice(0, s.i + 1)
@@ -1378,17 +1586,18 @@ const toPx = (p) => {
   return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H];
 };
 // Finds the place in the scene whose picture is exactly where the layout wants the sign. Beside the build it stands on the floor; above the build it hangs on posts just behind it.
-function placeSign(v, s, sg) {
-  const l = s.lay;
+function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
   ndc.set((l.x / W) * 2 - 1, 1 - (l.foot / H) * 2);
   ray.setFromCamera(ndc, cam);
   const { origin: o, direction: d } = ray.ray,
-    ax = Math.sin(v.y),
-    az = Math.cos(v.y);
+    yaw = v.y + turn,
+    lean = cl(v.p + tip, 0.04, 1.35),
+    ax = Math.sin(yaw),
+    az = Math.cos(yaw);
   let t = -o.y / d.y,
     up = 0;
   if (stack) {
-    const back = s.group >= 0 ? 3.4 : 5,
+    const back = 5,
       t2 =
         ((v.tx - ax * back - o.x) * ax + (v.tz - az * back - o.z) * az) /
         (d.x * ax + d.z * az);
@@ -1404,18 +1613,18 @@ function placeSign(v, s, sg) {
 
   sg.stand({
     at: foot,
-    yaw: v.y,
-    lean: v.p,
+    yaw,
+    lean,
     scale,
     up: Math.max(0, up),
   });
   return {
     x: foot.x,
     z: foot.z,
-    nx: Math.sin(v.y),
-    nz: Math.cos(v.y),
+    nx: ax,
+    nz: az,
     half: (Math.max(l.w, ...l.fit.w) * scale) / 2,
-    lean: v.p,
+    lean,
     low: up < 1.3,
     scale,
     up: Math.max(0, up),
@@ -1489,9 +1698,9 @@ function frameFor(s, turn = null, tip = s.tip ?? s.c.p, room = s.room ?? 1) {
 // Around the toolkit pieces, look from wherever neither the sign nor other pieces get in the way.
 function outlook(s, mid, all) {
   const a = Math.atan2(mid[0], mid[2]),
-    { x: lx, foot: lf, total, w, fit: f } = s.lay,
-    x0 = lx - w / 2 - 24,
-    x1 = lx - w / 2 + Math.max(w, ...f.w) + 24;
+    { x: lx, foot: lf, total, w, fit: f, out, bay, inner } = s.lay,
+    x0 = lx - w / 2 - out - (inner < 0 ? bay : 0) - 8,
+    x1 = lx - w / 2 + Math.max(w + out + (inner > 0 ? bay : 0), ...f.w) + 8;
   let best = null,
     cost = 1e9;
   // First close to the piece itself, then, if something always gets cut off, with every piece in the picture.
@@ -1506,7 +1715,7 @@ function outlook(s, mid, all) {
       room = [1, 0.84, 0.7, 0.58][(n >> 1) & 3],
       v = frameFor(s, a + o, tip, room);
     pose(v);
-    const g = placeSign(v, s, signs[0]),
+    const g = placeSign(signs[0], v, 0, 0, s.lay),
       own = [],
       rest = [];
     let q =
@@ -1556,8 +1765,16 @@ function outlook(s, mid, all) {
 function survey() {
   const s = goal.s;
   Object.assign(goalV, frameFor(s));
-  pose(goalV);
-  crew.sign = placeSign(goalV, s, sign);
+  // As it will look in the middle of this step.
+  const c = s.chapter,
+    b = goal.b ?? s.steps[0],
+    turn = still ? 0 : turnAt(c, (b.from + b.to) / 2);
+  pose(goalV, turn);
+  // The same object for as long as the words are the same: robots remember it.
+  crew.sign = Object.assign(
+    crew.sign ?? {},
+    placeSign(sign, goalV, turn, 0, s.lay),
+  );
   const vp = new T.Matrix4().multiplyMatrices(
       cam.projectionMatrix,
       cam.matrixWorldInverse,
@@ -1573,7 +1790,7 @@ function survey() {
     W,
     H,
     [
-      [l.x - l.w / 2, l.foot - l.h, l.x + l.w / 2, l.foot],
+      [l.x - l.w / 2, l.foot - l.h - l.fit.rise, l.x + l.w / 2, l.foot],
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -1597,7 +1814,6 @@ const py_ = new Float32Array(64),
   RED = lin("#f4532e"),
   KEY = lin("#2b2b3a");
 let was = 0,
-  lastY = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
@@ -1689,10 +1905,72 @@ const letterAt = (x, y) => {
   const h = ray.intersectObject(sign.type, true)[0];
   return h ? sign.letters.find((l) => l.m === h.object) : null;
 };
+// The step the visitor is in. Going back it only changes a little later, so that a resting hand on the border does not flip it to and fro.
+const SLACK = 0.06,
+  // Every step is this much of a screen. One that starts a rebuild gets a whole one, so there is time to see it.
+  STEP = 0.55,
+  // The very first one is shorter: one ordinary swipe has to show that something happens.
+  FIRST = 0.45;
+let beats = [];
+function lengths() {
+  let y = 0,
+    chapter = null;
+  beats = [];
+  secs.forEach((s, i) => {
+    const old = secs[i - 1],
+      fresh = !old || old.T !== s.T || old.alone !== s.alone;
+    s.top = y;
+    if (!old || old.look !== s.look || (fresh && s.look !== "tools")) {
+      if (chapter) chapter.to = y;
+      chapter = { from: y, n: 0 };
+    }
+    chapter.n += s.n;
+    s.chapter = chapter;
+    s.steps = Array.from({ length: s.n }, (_, k) => {
+      const from = y;
+      y += (!i ? FIRST : !k && fresh ? 1 : STEP) * H;
+      const b = { s, k, n: beats.length, from, to: y };
+      beats.push(b);
+      return b;
+    });
+    s.end = y;
+    s.el.style.height = ((s.end - s.top) / H) * 100 + "lvh";
+  });
+  chapter.to = y;
+  // The page ends exactly where the last step does.
+  secs.at(-1).el.style.height =
+    ((secs.at(-1).end - secs.at(-1).top) / H) * 100 + 100 + "lvh";
+  for (const s of secs)
+    for (const b of s.bits) {
+      const last = Math.min(b.to_ ?? Infinity, s.n - 1);
+      b.first = s.steps[b.at].from - s.top + H;
+      b.last = s.steps[last].to - s.top;
+    }
+}
+// Words still to come wait below the screen, those that have been wait above it. From there the browser's own search scrolls to the right step.
+function wait(now) {
+  for (const s of secs)
+    for (const b of s.bits) {
+      const to = now.from < s.top + b.first - H ? b.first : b.last;
+      if (to === b.wait) continue;
+      b.wait = to;
+      if (!b.now) park(b);
+    }
+}
 function here() {
-  let i = secs.length - 1;
-  while (i && scrollY + 1 < secs[i].at) i--;
-  return secs[i];
+  let n = beats.length - 1;
+  while (n && scrollY + 1 < beats[n].from) n--;
+  const now = goal.b;
+  if (now && n === now.n - 1 && scrollY + 1 > now.from - SLACK * H) n = now.n;
+  return beats[n];
+}
+// How far through its build the page is, from 0 to 1, and the turn of the stage that goes with it.
+const TURN = 0.14;
+const turnAt = (c, y) => ((y - (c.from + c.to) / 2) / H) * TURN;
+function grip() {
+  const c = goal.s.chapter,
+    y = cl(scrollY, c.from, c.to);
+  return { u: (y - c.from) / (c.to - c.from), y: turnAt(c, y), c };
 }
 const gp = new T.Plane(new T.Vector3(0, 1, 0), -0.6),
   aim = new T.Vector3();
@@ -1725,20 +2003,20 @@ function draw(t) {
   clock += dt;
   if (!still) time += dt;
   U.uT.value = time;
-  const s = sized() ? here() : goal.s,
-    changed = s !== goal.s;
-  // Scrolling pushes the whole stage a little, so even a small swipe is answered at once.
-  if (!still && !down) {
-    // Where the words fill the width, only so far that no letter leaves the screen.
-    const far = stack ? 0.06 : 0.2,
-      push = cl(((scrollY - lastY) / H) * 1.7 * far, -far / 2, far / 2),
-      most = Math.max(far, Math.abs(dy));
-    dy = cl(dy + push, -most, most);
-  }
-  lastY = scrollY;
+  const at = sized() ? here() : goal.b,
+    { s, k } = at,
+    changed = s !== goal.s,
+    step = !changed && at !== goal.b;
+  if (at !== goal.b) wait(at);
+  goal.b = at;
   $("cue").classList.toggle("on", s.i === 0 && scrollY < H * 0.2);
+  if (step) {
+    sign.step(k);
+    survey();
+    light(s, k);
+  }
   if (changed) {
-    enter(s);
+    enter(s, k);
     survey();
     if (s.T !== goal.T) travel(s.T);
     else if (S.T === 6 && !S.leg && aside.v !== +s.alone) {
@@ -1754,6 +2032,18 @@ function draw(t) {
     }
     if (still) finish();
   }
+  // The stage follows the hand closely and always ends exactly where the position says.
+  const g_ = grip();
+  if (hand.c !== g_.c) {
+    // A new chapter has its own middle: the difference goes into the slow glide, so nothing jerks.
+    if (hand.c && !still) V.y += hand.y - g_.y;
+    Object.assign(hand, g_);
+  }
+  const near = still ? 1 : 1 - Math.exp(-dt / 0.08),
+    moved_ = (g_.u - hand.u) * near;
+  hand.u += moved_;
+  hand.y += (g_.y - hand.y) * near;
+  if (still) hand.y = 0;
   drive(dt);
   const l = S.leg,
     n = Math.floor(S.T),
@@ -1768,7 +2058,13 @@ function draw(t) {
     works = M.work[fig],
     // What stands here until it really starts to fall.
     stood = !l || !S.f ? FIGS[S.T - 7] : null;
-  if (works && !still) mv.phase += dt;
+  // Machines run slowly by themselves; scrolling drives them on, and back.
+  if (works && !still) {
+    mv.phase += dt * 0.4;
+    mv.crank += moved_ * s.chapter.n * 4.4;
+  }
+  if (fig === "lock") clasp();
+  const lit = s.lit[k];
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -1802,7 +2098,11 @@ function draw(t) {
       (M.work[FIGS[Math.floor(S.T + 1e-6) - 7]] || 0)[i];
     let wu = -1;
     if (wk) {
-      const w = working(FIGS[Math.floor(S.T + 1e-6) - 7], wk, mv.phase);
+      const w = working(
+        FIGS[Math.floor(S.T + 1e-6) - 7],
+        wk,
+        mv.phase + mv.crank,
+      );
       pp[0] = w.p[0];
       pp[1] = w.p[1];
       pp[2] = w.p[2];
@@ -1851,8 +2151,12 @@ function draw(t) {
               : 1;
       }
       if (tg === "key") {
-        hue = KEY.map((v, a) => v + (MINT[a] - v) * shut.v);
-        g = 0.9 * shut.v;
+        // Red while something is still open.
+        const warn = k === 1 && !shut.on ? 1 : 0;
+        hue = KEY.map(
+          (v, a) => v + ((warn ? RED : MINT)[a] - v) * Math.max(warn, shut.v),
+        );
+        g = 0.9 * Math.max(warn, shut.v);
       }
       if (wu >= 0 && fig === "gate") {
         const bad = wk.k % 3 === 1,
@@ -1862,15 +2166,17 @@ function draw(t) {
         else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
       }
       if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
-      // In the work history the current job keeps its colour and the others step back.
-      if (s.roles && tg?.[0] === "s") {
-        if (s.roles.includes(tg)) g += 0.2;
-        else {
-          const f = U.uFl.value;
-          hue = [f.x, f.y, f.z].map((v, a) => A[i][a] + (v - A[i][a]) * 0.68);
-        }
+      // The part the words are about keeps its colour, and the others step back.
+      const off =
+        lit && !lit.includes(tg) ? (fig === "spiral" ? 0.62 : 0.34) : 0;
+      dim[i] += (off - dim[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
+      if (dim[i] > 0.004) {
+        const f = U.uFl.value;
+        hue = [f.x, f.y, f.z].map(
+          (v, a) => (hue ?? A[i])[a] + (v - (hue ?? A[i])[a]) * dim[i],
+        );
       }
-    }
+    } else dim[i] = 0;
     if (i === hot || i === fromList) g += 0.55;
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
@@ -1911,39 +2217,39 @@ function draw(t) {
     if (Math.abs(dy) < 0.0006) dy = 0;
     if (Math.abs(dp) < 0.0006) dp = 0;
   }
-  pose(V);
-  placeSign(V, s, sign);
-  const other = signs[signs.indexOf(sign) ^ 1];
-  signs.forEach((q) => q.update(dt));
+  const other = signs[signs.indexOf(sign) ^ 1],
+    turn = intro.y - dy + hand.y;
   pose(
     V,
-    intro.y - dy,
+    turn,
     dp,
     intro.d,
     Math.sin(time * 71) * shake.v * 20,
     Math.cos(time * 83) * shake.v * 26,
   );
+  // Everything on the stage turns and shakes; the words stand still.
+  for (const q of signs) if (q.lay) placeSign(q, V, turn, dp);
+  signs.forEach((q) => q.update(dt));
   let see = null;
   if (px && time - aimAt < 2.5) {
     ndc.set((px / W) * 2 - 1, 1 - (py / H) * 2);
     ray.setFromCamera(ndc, cam);
     if (ray.ray.intersectPlane(gp, aim) && aim.length() < 40) see = aim;
   }
-  crew.update(dt, crew.track ? crew.track() : 0, V.y, see);
-  other.print(toPx);
-  if (!other.show) document.querySelector(".bye")?.classList.remove("bye");
-  mask(sign.print(toPx));
+  crew.update(dt, crew.track ? crew.track() : 0, V.y + turn, see);
+  other.print();
+  mask(sign.print());
   ground();
   sun.position.set(
-    V.tx + Math.sin(V.y - 0.8) * 21,
+    V.tx + Math.sin(V.y + turn - 0.8) * 21,
     V.ty + 26,
-    V.tz + Math.cos(V.y - 0.8) * 21,
+    V.tz + Math.cos(V.y + turn - 0.8) * 21,
   );
   sun.target.position.set(V.tx, 2, V.tz);
   // Labels only exist in the toolkit, where a block means a tool. Elsewhere hovering changes nothing but the cursor.
   const pal = mx >= 0 && !down && crewAt(mx, my),
     over = mx >= 0 && !down ? pick(mx, my) : -1,
-    tools = s.c.board && s.T < 7;
+    tools = s.look === "tools";
   // A tap shows the name for a moment, because fingers cannot hover.
   hot = tools && rest ? (clock < tapped.until ? tapped.i : over) : -1;
   if (tapped.until > clock) [mx_, my_] = tapped.at;
@@ -2043,7 +2349,7 @@ addEventListener("pointerup", (e) => {
     knock(1, 1.3);
   } else if (S.T >= 7 && S.T < ALMOST && S.T === goal.T) kick();
   else {
-    if (e.pointerType !== "mouse" && goal.s.c.board && S.T < 7)
+    if (e.pointerType !== "mouse" && goal.s.look === "tools")
       tapped = { i, until: clock + 2.4, at: [e.clientX, e.clientY] };
     if (!still) wave(i, 0.45, 24);
     knock(0.7, 0.8);
@@ -2055,10 +2361,17 @@ for (const li of document.querySelectorAll("li[data-t]")) {
   li.onpointerenter = () => (fromList = name.indexOf(li.dataset.t));
   li.onpointerleave = () => (fromList = -1);
 }
+const bitOf = (e) => secs.flatMap((s) => s.bits).find((b) => b.el.contains(e));
 // Moving through the links with the keyboard brings their section along.
 document.querySelector("main").addEventListener("focusin", (e) => {
-  const s = live && secs.find((q) => q.el.contains(e.target));
-  if (s && s !== here()) scrollTo(0, s.top);
+  const to = live && placeOf(e.target),
+    b = to && here();
+  if (
+    !to ||
+    (b.s.i === to.i && b.k >= to.k && b.k <= (bitOf(e.target)?.to_ ?? Infinity))
+  )
+    return;
+  jump(to);
 });
 // ---- Plain or live
 let plain = false,
@@ -2092,8 +2405,12 @@ const sized = () => root.clientWidth === W && $("c").clientHeight === H,
   };
 const note = () => {
   if (live && sized()) {
-    const s = here();
-    mark = { i: s.i, k: scrollY - s.top };
+    const b = here();
+    mark = {
+      i: b.s.i,
+      k: b.k,
+      f: cl((scrollY - b.from) / (b.to - b.from), 0, 0.96),
+    };
   } else if (
     !live &&
     begun &&
@@ -2107,11 +2424,12 @@ const note = () => {
 };
 const topOf = (i) => secs[i].el.getBoundingClientRect().top + scrollY,
   // Brings a remembered place back, on either kind of page. How far through a section only means something on the kind it came from.
-  jump = ({ i, k, flat }) => {
-    mark = { i, k, flat };
+  jump = ({ i, k, f, flat }) => {
+    mark = { i, k, f, flat };
     if (live) {
-      const step = secs[1].top;
-      scrollTo(0, secs[i].top + (!flat && Math.abs(k) < step / 2 ? k : 0));
+      const b = secs[i].steps[flat ? 0 : Math.min(k, secs[i].n - 1)];
+      // A little way in, so that a nudge does not lead straight out again.
+      scrollTo(0, Math.ceil(b.from + (b.to - b.from) * (f ?? (b.n ? 0.2 : 0))));
       return;
     }
     if (flat) scrollTo(0, topOf(i) + k);
@@ -2120,20 +2438,20 @@ const topOf = (i) => secs[i].el.getBoundingClientRect().top + scrollY,
     parked = scrollY;
   };
 // The section a linked phrase is in. The browser may go looking for the phrase only when the scene already stands, and then stops a section too early. Until the visitor does something, such a scroll is not theirs.
-let meant = -1;
+let meant = null;
 for (const k of ["wheel", "touchstart", "pointerdown", "keydown", "click"])
-  addEventListener(k, () => (meant = -1), { passive: true, capture: true });
+  addEventListener(k, () => (meant = null), { passive: true, capture: true });
 const settleLink = () => {
   // A page opened in the background is only laid out when it is first looked at.
   if (document.hidden)
     document.addEventListener("visibilitychange", settleLink, { once: true });
-  else setTimeout(() => (meant = -1), 3000);
+  else setTimeout(() => (meant = null), 3000);
 };
 // Only while the size is steady: after a rotation the browser moves the page before we get to see it.
 addEventListener(
   "scroll",
   () => {
-    if (live && meant >= 0 && here().i !== meant) jump({ i: meant, k: 0 });
+    if (live && meant && here() !== secs[meant.i].steps[meant.k]) jump(meant);
     clearTimeout(noting);
     noting = setTimeout(remember, 120);
     note();
@@ -2155,16 +2473,36 @@ document.addEventListener("click", (e) => {
 // We restore places ourselves: the browser would do it before the page has its full length, and it does not know about the two kinds of page.
 addEventListener("popstate", (e) => {
   if (!begun) return;
-  const to = e.state?.place ?? { i: Math.max(0, named()), k: 0 };
+  const to = e.state?.place ?? named() ?? { i: 0, k: 0 };
   if (!secs[to.i]) return;
   jump(to);
   requestAnimationFrame(() => jump(to));
 });
-const named = () =>
-  secs.findIndex((s) =>
-    s.el.contains(document.getElementById(location.hash.slice(1))),
-  );
-// Which section a link to a phrase means, or -1. The browser cannot always scroll far enough, so where it tells us the phrase, we look for ourselves: first in section i.
+// Which step shows this element.
+const placeOf = (e) => {
+  const s = e && secs.find((q) => q.el.contains(e));
+  if (!s) return null;
+  const b =
+    e === s.el
+      ? null
+      : s.bits.find(
+          (b) => b.el.contains(e) || e.contains(b.el) || b.board?.el === e,
+        );
+  // An entry in a list is meant with its details.
+  const open = s.bits.find((q) => q.only && q.board?.el === e);
+  return { i: s.i, k: (open ?? b)?.at ?? 0 };
+};
+const named = () => placeOf(document.getElementById(location.hash.slice(1)));
+// The browser goes to the element itself, which may still be waiting somewhere else in the page.
+addEventListener("click", (e) => {
+  const a = e.target.closest?.('a[href^="#"]');
+  if (!a || !live || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+  setTimeout(() => {
+    const to = live && named();
+    if (to) jump(to);
+  });
+});
+// Which step a link to a phrase means, if any. The browser cannot always scroll far enough, so where it tells us the phrase, we look for ourselves: first in section i.
 function phrase(i) {
   try {
     const [, said] =
@@ -2175,10 +2513,12 @@ function phrase(i) {
       plain = (s) => s.toLowerCase().replace(/\s+/g, " "),
       words = said && plain(decodeURIComponent(said)),
       has = (s) => plain(s.el.textContent).includes(words);
-    if (!words) return -1;
-    return has(secs[i]) ? i : secs.findIndex(has);
+    if (!words) return null;
+    const s = has(secs[i]) ? secs[i] : secs.find(has),
+      b = s?.bits.find((b) => plain(b.el.textContent).includes(words));
+    return s ? { i: s.i, k: b?.at ?? 0 } : null;
   } catch {
-    return -1;
+    return null;
   }
 }
 function place() {
@@ -2191,22 +2531,22 @@ function place() {
     /* As above. */
   }
   if (saved && secs[saved.i]) return saved;
-  const i = named();
+  const to = named();
   // A link to a phrase, as search engines make them: the browser has put the phrase in the middle of the screen. It may name a section as well, but the phrase is what was meant.
   if (!begun) {
     let mid = secs.length - 1;
     while (mid && secs[mid].el.getBoundingClientRect().top > innerHeight / 2)
       mid--;
     const n = phrase(mid);
-    if (n >= 0) {
+    if (n) {
       meant = n;
       if (document.readyState === "complete") settleLink();
       else addEventListener("load", settleLink, { once: true });
-      return { i: n, k: 0 };
+      return n;
     }
-    if (i < 0 && scrollY > 4) return { i: mid, k: 0 };
+    if (!to && scrollY > 4) return { i: mid, k: 0 };
   }
-  if (i >= 0) return { i, k: 0 };
+  if (to) return to;
   return { i: scrollY > 40 ? reading() : 0, k: 0 };
 }
 function settleDown() {
@@ -2263,7 +2603,14 @@ function mode() {
     live = false;
     for (const s of secs) {
       s.copy.removeAttribute("style");
-      s.el.classList.remove("on", "bye");
+      s.el.style.height = "";
+      s.el.classList.remove("on");
+      for (const b of s.bits) {
+        b.el.removeAttribute("style");
+        b.el.classList.remove("now");
+        b.now = false;
+        b.v = 0;
+      }
     }
     if (mark.i || mark.k || begun) jump(mark);
     wide = root.clientWidth;
@@ -2271,22 +2618,24 @@ function mode() {
     return;
   }
   begun = true;
-  // Each section owns one screen of scrolling. The words change half-way between two of them.
-  const step = secs[2].el.offsetTop - secs[1].el.offsetTop;
+  lengths();
   for (const s of secs) {
-    s.top = s.i * step;
-    s.at = s.i ? (s.i - 0.5) * step : 0;
     s.yaw = undefined;
     s.whole = false;
   }
   const was = live;
   live = true;
+  goal.b = null;
   jump(mark);
-  lastY = scrollY;
+  goal.b = here();
+  for (const s of secs) for (const b of s.bits) b.wait = NaN;
+  wait(goal.b);
   if (!was) {
     // Open where the visitor is, already built.
-    const s = here();
-    enter(s, late);
+    const { s, k } = goal.b;
+    goal.s = null;
+    hand.c = null;
+    enter(s, k, late);
     survey();
     S.T = goal.T = s.T;
     aside.v = +s.alone;
@@ -2297,7 +2646,8 @@ function mode() {
     loop = requestAnimationFrame(frame);
   } else {
     crew.offSign(sign);
-    sign.set(goal.s.lay);
+    goal.s = goal.b.s;
+    sign.set(goal.s.lay, 0, goal.b.k);
     survey();
     if (crew.ready) {
       crew.clear();
@@ -2370,24 +2720,37 @@ window.test = {
   pop,
   apart,
   turned: () => dy,
+  hand,
+  beats: () => beats,
   busy: () => kicked || sliding || !!S.leg,
   sign: () => sign,
   mist: () => mist,
-  here,
+  here: () => here().s,
   parked: () => parked,
   // Sections by the name in their address, so the checks do not care about the order.
   ids: () => secs.map((s) => s.el.id),
-  id: () => here().el.id,
-  go: (id) => scrollTo(0, secs.find((s) => s.el.id === id).top + 4),
-  // Everything the words of the section on screen cover, as [left, top, right, bottom].
-  words: () => {
-    const b = goal.s.copy.getBoundingClientRect();
-    return [[b.left, b.top, b.right, b.bottom]];
+  id: () => here().s.el.id,
+  step: () => here().k,
+  // Is the step on screen the one this address leads to?
+  shows: (id) => {
+    const to = placeOf($(id));
+    return goal.b.s.i === to.i && goal.b.k === to.k;
   },
+  steps: (id) => secs.find((s) => s.el.id === id).n,
+  go: (id, k = 0) => {
+    const to = placeOf($(id)),
+      b = secs[to.i].steps[to.k + k];
+    scrollTo(0, Math.ceil(b.n ? b.from + (b.to - b.from) * 0.3 : 4));
+  },
+  // Everything the words of the section on screen cover, as [left, top, right, bottom].
+  words: () => sign.print(),
   // Whether those words can be read yet.
-  shown: () => goal.s === here() && +goal.s.copy.style.opacity > 0.99,
+  shown: () =>
+    goal.b === here() &&
+    goal.s.bits.every((b) => (b.on ? b.v > 0.99 : !b.v)) &&
+    signs.every((q) => q === sign || !q.show),
   settled: () =>
-    here() === goal.s && S.T === goal.T && !kicked && !sliding && !S.leg,
+    here() === goal.b && S.T === goal.T && !kicked && !sliding && !S.leg,
   saved: () => secs[history.state?.place?.i]?.el.id,
   mark: () => mark,
   // How bright the sign's board is on screen.
@@ -2399,7 +2762,7 @@ window.test = {
       px = new Uint8Array(4);
     g.readPixels(
       (l.x + l.w / 2 - 6) * k,
-      (H - l.foot + 6) * k,
+      (H - l.foot + l.h + l.fit.rise / 2) * k,
       1,
       1,
       g.RGBA,
@@ -2428,9 +2791,14 @@ document.fonts.ready.then(() => {
   }).observe(root);
   // Text that grows after all, for example through a browser extension, gets a bigger board.
   const grown = new ResizeObserver(() => {
-    if (live && secs.some((s) => Math.abs(s.copy.offsetHeight - s.lay.h) > 2))
+    if (
+      live &&
+      secs.some((s) =>
+        s.bits.some((b) => Math.abs(b.el.offsetHeight - b.tall) > 2),
+      )
+    )
       again();
   });
-  for (const s of secs) grown.observe(s.copy);
+  for (const s of secs) for (const b of s.bits) grown.observe(b.el);
   if (!still) animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
 });

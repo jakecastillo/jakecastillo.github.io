@@ -40,11 +40,25 @@ await Promise.all(
       console.log(`${screen}: plain page`);
       return p.close();
     }
-    for (const i of one) {
-      await p.evaluate((i) => test.go(i), i);
+    // The stage turns with the scroll, so both ends of a section have to fit.
+    const ends = await p.evaluate(
+      (one) =>
+        one.flatMap((i) => {
+          const n = test.steps(i);
+          return n > 1
+            ? [
+                [i, 0],
+                [i, n - 1],
+              ]
+            : [[i, 0]];
+        }),
+      one,
+    );
+    for (const [i, n] of ends) {
+      await p.evaluate(([i, n]) => test.go(i, n), [i, n]);
       await p.waitForTimeout(120);
       await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
-      await p.waitForTimeout(1300);
+      await p.waitForTimeout(n ? 700 : 1300);
       const [l, t, r, u, words] = await p.evaluate(() => {
         let a = [1e9, 1e9, -1e9, -1e9];
         // Blocks in the hands of a robot are on their way and do not count.
@@ -82,7 +96,8 @@ await Promise.all(
         )
       )
         says.push("behind or across the words");
-      if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);
+      if (says.length)
+        bad.push(`${screen} ${i}, step ${n}: ${says.join("; ")}`);
     }
     await p.close();
   }),

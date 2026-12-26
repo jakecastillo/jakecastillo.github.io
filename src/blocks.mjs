@@ -88,6 +88,8 @@ const paint = {
     tail: ["#c92a1c", 0.5],
   },
 };
+// The colour of one part of a build.
+export const paintOf = (build, part) => paint[build][part][0];
 export const FIGS = [
     "cloud",
     "robot",

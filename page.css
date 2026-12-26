@@ -43,6 +43,7 @@ a {
 }
 .sr {
   position: absolute;
+  top: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -142,8 +143,7 @@ h3 {
   font-size: 0.8em;
 }
 .label {
-  font-size: 0.86em;
-  font-weight: 600;
+  font-weight: 700;
 }
 .copy .label + * {
   margin-top: 0.35em;
@@ -155,6 +155,50 @@ h3 {
 }
 .who b {
   display: block;
+}
+/* A statement or a question that should be remembered. */
+.say {
+  font-size: 1.3em;
+  line-height: 1.32;
+  font-weight: 750;
+}
+.live .say span {
+  display: block;
+}
+.live li.bit {
+  list-style: none;
+}
+.live #top .who b {
+  font-size: 1.6em;
+  line-height: 1.2;
+  font-weight: 750;
+}
+.go .main {
+  background: #f8f1e3;
+  color: #14141a;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+html:not(.live) .fact + .fact,
+html:not(.live) .fact {
+  margin-top: 0.9em;
+}
+.me {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: end;
+}
+#copy {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 .when {
   font-weight: 600;
@@ -201,10 +245,8 @@ h3 {
   break-inside: avoid;
 }
 .copy img {
-  float: right;
-  width: 104px;
-  height: 104px;
-  margin: 2px 0 8px 16px;
+  width: 148px;
+  height: 148px;
   object-fit: cover;
 }
 .hint,
@@ -270,7 +312,7 @@ html:not(.live) :is(.mail a, .tools li) {
   position: absolute;
 }
 .live .was {
-  scroll-margin-top: -100lvh;
+  scroll-margin-top: -11lvh;
 }
 .live section:first-child .was {
   scroll-margin-top: 0;
@@ -313,62 +355,40 @@ html.live {
   z-index: 2;
   pointer-events: none;
 }
-/* Every section stays put for two screens and shares each with a neighbour, so whichever is active always stands still. */
 .live section {
-  height: 300lvh;
-  margin-bottom: -200lvh;
-  scroll-margin-top: -100lvh;
+  /* No margin may stick out and make the page longer than its steps. */
+  display: flow-root;
+  position: relative;
+  /* An address leads a little way into its section. */
+  scroll-margin-top: -11lvh;
 }
 .live section:first-child {
-  margin-bottom: -300lvh;
   scroll-margin-top: 0;
 }
-.live section:last-child {
-  height: 200lvh;
-  margin: 0;
-}
-.live section {
-  position: relative;
-}
-.live .in {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  /* A sign that folds away must not make the page longer. */
-  overflow: clip;
-}
-/* Words that are not on screen wait where their section begins, so that searching the page or jumping to a phrase scrolls there. */
-.live section:not(.on, .bye) .in {
-  position: absolute;
-  top: 100lvh;
-  left: 0;
-  right: 0;
-  padding-top: 30svh;
-}
-.live section:first-child:not(.on, .bye) .in {
-  top: 0;
-}
-.live section:not(.on, .bye) .copy {
-  top: auto;
-}
-.live h1,
-.live h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+/* Every piece of text is laid out once and then only moved: to its place in the scene, or, out of sight, to the place in the page where its step begins. */
 .live .copy {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 1.15em 1.3em 1.25em;
   font-size: var(--fs);
   line-height: 1.42;
+}
+.live .bit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
   transform-origin: 0 0;
   opacity: 0;
+}
+.live .bit.now {
+  position: fixed;
+}
+.live .label {
+  white-space: nowrap;
+}
+/* In the scene the headings are solid letters. Here they are only for reading aloud and for searching. */
+.live :is(h1, h2) {
+  color: transparent !important;
+  white-space: nowrap;
+  font-size: 1rem;
 }
 .live:not(.still) .hint,
 .live .hint:not(.tap) {
@@ -498,6 +518,9 @@ html.live {
   .live :is(.go a, .go button, .hint button) {
     padding: 12px 0;
   }
+  .live .go .main {
+    padding: 12px 16px;
+  }
   .live .mail a {
     padding: 8px 0;
   }
@@ -511,8 +534,7 @@ html.live {
     padding: 6px 16px;
   }
   .live .copy {
-    padding: 0.95em 1.05em 1.05em;
-    line-height: 1.4;
+    line-height: 1.38;
   }
   .copy img {
     width: 88px;

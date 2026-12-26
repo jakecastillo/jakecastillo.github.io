@@ -64,7 +64,9 @@ const jobs = {
     const q = await open({ viewport: { width: 1440, height: 900 } });
     let tall = 0;
     for (const ms of [620, 740])
-      for (const i of await q.evaluate(() => test.ids().slice(17, 25))) {
+      for (const i of await q.evaluate(() =>
+        test.ids().filter((i) => /^skills|toolkit/.test(i)),
+      )) {
         await q.evaluate((i) => test.go(i), i);
         await q.waitForTimeout(ms);
         tall = Math.max(
@@ -72,7 +74,8 @@ const jobs = {
           await q.evaluate(() => document.documentElement.scrollHeight),
         );
       }
-    need(tall <= 32 * 900 + 2, `the page grows to ${tall} px`);
+    const long = await q.evaluate(() => test.beats().at(-1).to + innerHeight);
+    need(tall <= long + 2, `the page grows from ${long} to ${tall} px`);
     await q.evaluate(() => scrollTo(0, 1e6));
     await q.waitForTimeout(900);
     need(
@@ -121,27 +124,8 @@ const jobs = {
       "the scene cannot be switched on again after an error",
     );
   },
-  // Knocking things over while a robot has the full stop must not cost the heading its full stop.
-  async stop() {
+  async hands() {
     const p = await open(desk);
-    await go(p, "security");
-    await p.waitForFunction(() => test.S.T === test.goal.T && !test.busy());
-    await p.evaluate(() => {
-      const m = test.crew.all.find((m) => !m.hidden && !m.on);
-      test.crew.stop(m);
-      m.job = test.crew.fetch(m, test.sign());
-    });
-    await p.waitForTimeout(500);
-    need(
-      await p.evaluate(() => test.sign().letters.at(-1).held),
-      "the robot does not fetch the full stop",
-    );
-    await p.evaluate(() => test.kick());
-    await p.waitForTimeout(900);
-    need(
-      !(await p.evaluate(() => test.sign().letters.at(-1).held)),
-      "the full stop stays on the floor",
-    );
     // Text only in the middle of a rebuild must not leave anybody with empty hands in the air.
     await go(p, "delivery");
     await p.waitForTimeout(1500);
@@ -170,7 +154,7 @@ const jobs = {
     }
     // Back and forward across both kinds of page.
     await go(p, "top");
-    await p.locator(".on .copy a", { hasText: "Explore my work" }).click();
+    await p.locator(".on .now a", { hasText: "Explore my work" }).click();
     await p.waitForTimeout(400);
     await p.click("#plain");
     await p.waitForTimeout(250);
@@ -206,7 +190,7 @@ const jobs = {
     await p.waitForFunction(() => window.ready);
     await still(p, "games", "back from another page");
     const q = await open(desk);
-    await q.locator(".on .copy a", { hasText: "Explore my work" }).click();
+    await q.locator(".on .now a", { hasText: "Explore my work" }).click();
     await q.waitForTimeout(500);
     await go(q, "toolkit");
     await q.reload();
@@ -259,8 +243,17 @@ const jobs = {
     });
     await p.goto(`${url}#:~:text=Photography`);
     await p.waitForFunction(() => window.ready && window.late);
+    need(
+      await p
+        .waitForFunction(() => test.id() === "away", null, { timeout: 3000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+      "a late scroll by the browser wins",
+    );
     await p.waitForTimeout(300);
-    need((await at(p)) === "away", "a late scroll by the browser wins");
+    need((await at(p)) === "away", "a late scroll by the browser wins later");
     await p.mouse.move(600, 400);
     await p.mouse.wheel(0, -2000);
     await p.waitForTimeout(500);
@@ -367,7 +360,7 @@ const jobs = {
       await still(t, i, "tablet turned");
     }
     const p = await open(hand);
-    for (const i of ["engineer", "person"]) {
+    for (const i of ["credentials", "person"]) {
       await go(p, i);
       await p.setViewportSize({ width: 760, height: 393 });
       await p.waitForTimeout(600);
@@ -385,7 +378,7 @@ const jobs = {
     const d = await open(desk);
     for (const [i, h] of [
       ["skills-delivery", 1000],
-      ["engineer", 700],
+      ["credentials", 700],
     ]) {
       await d.setViewportSize({ width: 1280, height: 800 });
       await d.waitForTimeout(400);
@@ -605,12 +598,13 @@ const jobs = {
     await p.waitForTimeout(900);
     const [live, tall, board] = await p.evaluate(() => [
       test.mode().live,
-      test.goal.s.copy.offsetHeight,
-      test.goal.s.lay.h,
+      ...test.goal.s.bits
+        .map((b) => [b.el.offsetHeight, b.tall])
+        .sort((a, b) => Math.abs(b[0] - b[1]) - Math.abs(a[0] - a[1]))[0],
     ]);
     need(
       !live || Math.abs(tall - board) < 3,
-      `text grew to ${tall} px on a board of ${board}`,
+      `text grew to ${tall} px where ${board} are free`,
     );
   },
   async links() {
@@ -627,12 +621,12 @@ const jobs = {
         id,
       );
       await p
-        .waitForFunction((id) => test.goal.s.el.id === id, id, {
+        .waitForFunction((id) => test.shows(id), id, {
           timeout: 2500,
         })
         .catch(() => {});
       need(
-        (await p.evaluate(() => test.goal.s.el.id)) === id,
+        await p.evaluate((id) => test.shows(id), id),
         `the link to #${id} ends up at ${await p.evaluate(() => test.id())}`,
       );
     }
@@ -650,10 +644,11 @@ const jobs = {
         await q.waitForTimeout(1100);
         const n = await q.evaluate(
           () =>
-            [...document.querySelectorAll(".copy")].filter((c) => {
-              const s = getComputedStyle(c);
-              return s.visibility !== "hidden" && +s.opacity > 0.02;
-            }).length,
+            new Set(
+              [...document.querySelectorAll(".bit.now")].map((e) =>
+                e.closest("section"),
+              ),
+            ).size,
         );
         need(
           n === 1,
