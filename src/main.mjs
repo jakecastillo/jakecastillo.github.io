@@ -1330,6 +1330,7 @@ const PART = {
   experience: "about",
   background: "about",
   away: "approach",
+  person: "approach",
 };
 const links = Object.fromEntries(
   [...document.querySelectorAll("nav a")].map((a) => [a.hash.slice(1), a]),
