@@ -1,6 +1,6 @@
 // The 64 blocks: their names, their colours in every build, and the small machines on their faces.
 import * as T from "three";
-import { aa } from "./motion.mjs";
+import { aa, poseAt } from "./motion.mjs";
 import M from "./data/motion.json";
 const grid = M.grid,
   ids = [...Array(64).keys()];
@@ -88,6 +88,30 @@ const paint = {
     tail: ["#c92a1c", 0.5],
   },
 };
+// The stair of the career is a time scale: each job has as many of its 32 steps as it lasted, from the first one at the bottom.
+{
+  const now = new Date(),
+    months = [
+      5,
+      2,
+      58,
+      Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8),
+    ],
+    all = months.reduce((s, m) => s + m),
+    ends = months.map(
+      (_, k) => (months.slice(0, k + 1).reduce((s, m) => s + m) / all) * 32,
+    );
+  ids
+    .map((i) => [poseAt(M, 12, i)[0][1], i])
+    .sort((a, b) => a[0] - b[0])
+    .forEach(([, i], n) => {
+      const step = (n >> 1) + 0.5;
+      M.tags.spiral[i] = `s${Math.max(
+        0,
+        ends.findIndex((e) => step < e),
+      )}`;
+    });
+}
 // The colour of one part of a build.
 export const paintOf = (build, part) => paint[build][part][0];
 export const FIGS = [

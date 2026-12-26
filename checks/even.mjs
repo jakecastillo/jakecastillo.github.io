@@ -58,7 +58,9 @@ const visit = async (screen, options) => {
         share: (to - from) / innerHeight,
         shows: s.lay.flow[k].length,
         new: k
-          ? s.lay.flow[k].some(
+          ? // Either new words, or the light moves on to another fact.
+            s.boards.some((b) => b.turn === k) ||
+            s.lay.flow[k].some(
               (a) => !s.lay.flow[k - 1].some((c) => c.of === a.of),
             )
           : true,

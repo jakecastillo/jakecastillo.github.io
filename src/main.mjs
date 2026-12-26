@@ -28,7 +28,8 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"),
 root.classList.toggle("still", still);
 
 // ---- Every setting: ground, stage colour and radius, build size [width, height, centre], camera turn and tilt, light, lamp, side of the words, board and text colour
-const CREAM = "#f8f1e3",
+const WHITE = "#fffdf8",
+  CREAM = "#f8f1e3",
   INK = "#14141a",
   LOOK = {
     hero: {
@@ -181,22 +182,29 @@ const bitsOf = (section) => {
       .flatMap(leaves)
       .map((el) => {
         const own = el.closest(".fact"),
-          { paint } = own?.dataset ?? {};
+          { paint, lit } = own?.dataset ?? {},
+          hot = paint && paintOf(...paint.split(" "));
         let board = own && boards.find((b) => b.el === own);
         if (own && !board)
           boards.push(
             (board = {
               el: own,
-              paint: paint ? paintOf(...paint.split(" ")) : CREAM,
+              // An entry in the career has its colour for good, a fact only while its part of the build is meant.
+              hot,
+              paint: hot && !lit ? hot : CREAM,
+              lit: lit?.split(" "),
             }),
           );
         el.classList.add("bit");
         return {
           el,
           board,
-          at: step(el),
+          // Where it comes in when there is not room for everything at once.
+          given: step(el),
           // Titles of a longer list stay, their details come and go.
           only: el.dataset.only !== undefined,
+          // This one has its moment, even where there is room for it earlier.
+          late: el.dataset.wait !== undefined,
           label: el.matches(".label"),
           // A line over the facts, which goes with them.
           head: el.matches("h3"),
@@ -208,18 +216,19 @@ const bitsOf = (section) => {
   // The heading itself stands in the scene as letters; for reading aloud and for searching it is there as text, too.
   bits.push({
     el: section.querySelector("h1,h2"),
-    at: 0,
+    given: 0,
     title: true,
     v: 0,
     wait: 0,
   });
   bits.at(-1).el.classList.add("bit");
-  const lit = [];
-  for (const e of section.querySelectorAll("[data-lit]"))
-    lit[step(e)] = e.dataset.lit.split(" ");
-  // Where the page says a piece comes in. A very small screen may bring it later.
-  for (const b of bits) b.given = b.at;
-  return { bits, boards, lit, n: Math.max(...bits.map((b) => b.at)) + 1 };
+  // An entry with details lights its part when they open.
+  for (const b of bits)
+    if (b.only) {
+      b.board.entry = b;
+      b.board.lit = b.el.dataset.lit.split(" ");
+    }
+  return { bits, boards };
 };
 const secs = [...document.querySelectorAll("main section")].map((el, i) => {
   const { b, n, tone, g, x, y, p } = el.dataset,
@@ -290,40 +299,52 @@ function keepUp(ms) {
 const PAD = 16,
   mix = (a, b, k) =>
     `#${new T.Color(a).lerp(new T.Color(b), k).getHexString()}`;
-// Where each piece stands in each step, from the top of the words down.
-function stackUp(s, way, h) {
-  const end = new Map(),
-    // The title of an entry in a list stays when its details go.
-    details = (b) =>
-      b.board && s.bits.find((q) => q.only && q.board === b.board),
-    fixed = (b) => way !== "lone" && details(b);
-  // Where not even the titles fit under each other, each entry comes and goes as a whole.
-  for (const b of s.bits)
-    b.at = (way === "lone" && details(b)?.given) || b.given;
-  for (const b of s.bits) {
-    const first = s.bits.find((q) => q.at > 0 && !q.go)?.at;
-    let to = Infinity;
-    if (b.only) to = b.at;
-    // What came first makes way for the facts,
-    if (way !== "all" && !b.at && !b.board && first) to = first - 1;
-    // or everything for whatever comes next.
-    if (
-      (way === "one" || way === "lone") &&
-      (b.at || b.board) &&
-      !b.only &&
-      !b.head &&
-      !b.go &&
-      !fixed(b)
-    )
-      to = Math.min(
-        to,
-        ...s.bits
-          .filter((q) => q.at > b.at && !q.go && q.board !== b.board)
-          .map((q) => q.at - 1),
+// When each piece comes and goes. Everything at once is best: then scrolling only moves the light from one fact to the next. Where there is no room for that,
+//   keep  the lead stays, and the facts take turns below it,
+//   list  the lead makes way for the open entry of a list,
+//   swap  the lead makes way for all facts or all entries,
+//   one   and for one fact at a time,
+//   lone  as "list", but only the open entry is there at all.
+// Returns false where a way means nothing for this section.
+function timing(s, way) {
+  const { bits, boards } = s,
+    entries = boards.some((b) => b.entry),
+    facts = bits.filter((b) => b.board && !b.board.entry && b.given),
+    early = way === "all" || way === "keep",
+    first = bits.find((b) => b.given && !b.go)?.given;
+  if (way === "keep" && facts.length < 2) return false;
+  if ((way === "list" || way === "lone") && !entries) return false;
+  if (way === "one" && entries) return false;
+  if (!early && !first) return false;
+  for (const b of boards) b.turn = -1;
+  for (const b of bits) {
+    const g = b.given,
+      own = Math.max(0, g - 1),
+      entry = b.board?.entry,
+      fact = facts.includes(b);
+    b.at = early ? (b.only || b.late ? own : 0) : g;
+    b.to_ = b.only ? b.at : Infinity;
+    if (way === "keep" && fact) b.at = b.to_ = own;
+    if (way === "list" && !b.only) b.at = 0;
+    if (way === "lone" && entry) b.at = b.to_ = entry.given;
+    if (way === "swap" && (fact || (entry && !b.only))) b.at = first;
+    if (way === "swap" && entries && b.head) b.at = first;
+    if (!early && !g && !b.board && !b.title && !b.label) b.to_ = first - 1;
+    if (way === "one" && g && !b.head && !b.go)
+      b.to_ = Math.min(
+        ...bits
+          .filter((q) => q.given > g && !q.go && q.board !== b.board)
+          .map((q) => q.given - 1),
       );
-    b.to_ = to;
-    end.set(b, to);
+    if (b.board?.lit && (b.only || !entry)) b.board.turn = early ? own : g;
   }
+  s.n = 1 + Math.max(...bits.map((b) => b.at), ...boards.map((b) => b.turn));
+  s.lit = [];
+  for (const b of boards) if (b.turn >= 0) s.lit[b.turn] = b.lit;
+  return true;
+}
+// Where each piece stands in each step, from the top of the words down.
+function stackUp(s, h) {
   const flow = [];
   let deep = 0;
   for (let k = 0; k < s.n; k++) {
@@ -343,7 +364,7 @@ function stackUp(s, way, h) {
         at.push({ of: b, x: 0, y: -1, h: 0 });
         continue;
       }
-      if (k < b.at || k > end.get(b)) continue;
+      if (k < b.at || k > b.to_) continue;
       if (open?.of !== b.board) shut();
       if (b.board && !open) {
         y += was ? (was.head ? 8 : was.board ? 9 : 16) : 14;
@@ -421,29 +442,31 @@ function measure() {
       return m;
     };
     // First everything together at full size. If that leaves the build too little room, the lead makes way for the facts, then each fact for the next, and only then the type gets smaller.
-    const both = ["all", "swap"],
-      one = ["one"];
+    const good = ["all", "keep", "list"],
+      any = [...good, "swap", "one", "lone"];
     for (const [share, least, ways, rems] of stack
       ? [
-          [0.42, 30, both, [1, 0.94]],
-          [0.36, 28, both, [1, 0.94]],
-          [0.36, 28, one, [1]],
-          [0.3, 26, one, [1, 0.94]],
-          [0.25, 24, one, [1, 0.94, 0.88]],
-          [0.25, 24, ["lone"], [1, 0.94, 0.88]],
-          [0.19, 24, [...one, "lone"], [1, 0.94, 0.88]],
+          [0.42, 30, good, [1, 0.94]],
+          [0.36, 28, [...good, "swap"], [1, 0.94]],
+          [0.29, 26, [...good, "swap"], [1, 0.94]],
+          // A list that is whole is worth a smaller build.
+          [0.24, 26, s.boards.some((b) => b.entry) ? ["swap"] : [], [1, 0.94]],
+          [0.3, 26, any, [1, 0.94]],
+          [0.25, 24, any, [1, 0.94, 0.88]],
+          [0.19, 24, any, [1, 0.94, 0.88]],
         ]
       : [
-          [0, 46, both, [1, 0.94]],
-          [0, 40, one, [1, 0.94]],
-          [0, 28, one, [0.94, 0.88]],
+          [0, 46, ["all"], [1, 0.94]],
+          [0, 40, good, [1, 0.94]],
+          [0, 36, any, [1, 0.94]],
+          [0, 28, any, [0.94, 0.88]],
         ]) {
       for (const rem of rems)
         for (const way of ways) {
-          if (found) continue;
+          if (found || !timing(s, way)) continue;
           const h = heights(rem),
             tall = label ? h.get(label) + 8 : 0,
-            { flow, deep } = stackUp(s, way, h),
+            { flow, deep } = stackUp(s, h),
             room = stack ? safe - top - safe * share : safe - top - 40,
             f = fit(
               s.parts,
@@ -472,19 +495,21 @@ function measure() {
       if (found) break;
     }
     if (!found) return false;
-    const { rem, flow, deep, f, h } = found;
+    const { rem, way, flow, deep, f, h } = found;
+    timing(s, way);
     heights(rem);
     s.copy.style.fontSize = `calc(var(--fs) * ${rem})`;
     if (label)
       for (const at of flow)
-        at.push({ of: label, x: 12, y: -h.get(label) - 4, h: h.get(label) });
+        at.push({ of: label, x: 0, y: -h.get(label) - 4, h: h.get(label) });
     const trim =
         TRIM[s.group] ??
-        (dark || s.look === "tools"
-          ? dark
-            ? mix(s.c.g, "#ffffff", 0.62)
-            : INK
-          : CREAM),
+        // The letters hang over its edge here and there, so it has to stand out from them.
+        (dark
+          ? mix(s.c.g, "#000000", 0.55)
+          : s.look === "tools"
+            ? WHITE
+            : CREAM),
       total = deep + headHeight(f);
     s.lay = {
       w,
@@ -501,21 +526,27 @@ function measure() {
       // On phones nothing may stand between the words and the build.
       legs: !stack,
       // How far the plank and its posts reach past the words.
-      out: small ? side : 20,
+      out: small ? side : 26,
       // A landing at the end of the plank next to the build. Robots get on there.
       bay: stack ? 0 : cl(W * 0.045, 52, 88),
       inner: s.c.right ? -1 : 1,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 26 : 260,
-      wood: dark ? "#b9c2f0" : "#3a3a46",
+      wood: dark ? mix(s.c.g, "#000000", 0.55) : "#3a3a46",
       trim,
     };
     for (const b of s.bits) b.tall = h.get(b);
+    // Facts lie flat in a lighter shade of the ground until it is their turn.
+    for (const b of s.boards) {
+      b.cold = b.lit && !b.entry ? mix(s.c.f, "#ffffff", 0.45) : b.paint;
+      b.warm = b.hot ?? b.cold;
+      b.inks = [reads(b.cold), reads(b.warm)];
+    }
     for (const b of s.bits)
       b.el.style.color = b.label
         ? reads(trim)
         : b.board
-          ? reads(b.board.paint)
+          ? b.board.inks[0]
           : s.lay.ink;
   }
   // The build gets what is left of the screen, the same in every section that shows it.
@@ -1374,7 +1405,9 @@ function kick() {
   return true;
 }
 // One look at the part the new words are about.
+let turned_ = -9;
 function light(s, k) {
+  turned_ = time;
   const tags = M.tags[FIGS[S.T - 7]],
     lit = s.lit[k];
   if (still || !lit || !tags || S.leg || S.T !== goal.T) return;
@@ -1394,13 +1427,15 @@ function light(s, k) {
     },
   );
 }
-// The visitor closes the padlock: open under the headline, down while the first principle is read, shut with the second.
+// The visitor closes the padlock: it comes down while the first principle is read, and shuts with the second.
 function clasp() {
-  const [, a, b] = goal.s.steps;
+  const last = goal.s.n - 1,
+    b = goal.s.steps[last],
+    a = goal.s.steps[last - 1];
   if (!a || still) return;
   const want = 1.05 * (1 - cl((scrollY - a.from) / (b.from - a.from)));
   lift.v += (want - lift.v) * 0.3;
-  const closed = goal.b.k > 1 && lift.v < 0.06;
+  const closed = goal.b.k === last && lift.v < 0.06;
   if (closed && !shut.on) {
     shut.on = true;
     lift.v = 0;
@@ -1410,7 +1445,7 @@ function clasp() {
     wave([0.5, 0.35, 1], 0.7, 34);
     animate(lamp, { intensity: [70, 7], duration: 900, ease: "outQuad" });
     animate(shut, { v: 1, duration: 260 });
-  } else if (!closed && shut.on && goal.b.k < 2) {
+  } else if (!closed && shut.on && goal.b.k < last) {
     shut.on = false;
     animate(shut, { v: 0, duration: 200 });
   }
@@ -1907,10 +1942,11 @@ const letterAt = (x, y) => {
 };
 // The step the visitor is in. Going back it only changes a little later, so that a resting hand on the border does not flip it to and fro.
 const SLACK = 0.06,
-  // Every step is this much of a screen. One that starts a rebuild gets a whole one, so there is time to see it.
+  // Every step is this much of a screen. One that starts a rebuild gets more, so there is time to see it.
   STEP = 0.55,
   // The very first one is shorter: one ordinary swipe has to show that something happens.
-  FIRST = 0.45;
+  FIRST = 0.45,
+  BUILD = 0.85;
 let beats = [];
 function lengths() {
   let y = 0,
@@ -1928,7 +1964,7 @@ function lengths() {
     s.chapter = chapter;
     s.steps = Array.from({ length: s.n }, (_, k) => {
       const from = y;
-      y += (!i ? FIRST : !k && fresh ? 1 : STEP) * H;
+      y += (!i ? FIRST : !k && fresh ? BUILD : STEP) * H;
       const b = { s, k, n: beats.length, from, to: y };
       beats.push(b);
       return b;
@@ -2152,7 +2188,7 @@ function draw(t) {
       }
       if (tg === "key") {
         // Red while something is still open.
-        const warn = k === 1 && !shut.on ? 1 : 0;
+        const warn = goal.b.k === s.n - 2 && !shut.on ? 1 : 0;
         hue = KEY.map(
           (v, a) => v + ((warn ? RED : MINT)[a] - v) * Math.max(warn, shut.v),
         );
@@ -2168,7 +2204,12 @@ function draw(t) {
       if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
       // The part the words are about keeps its colour, and the others step back.
       const off =
-        lit && !lit.includes(tg) ? (fig === "spiral" ? 0.62 : 0.34) : 0;
+        !lit || lit.includes(tg)
+          ? 0
+          : fig === "spiral"
+            ? 0.62
+            : // Elsewhere only for a moment: a whole build in washed-out colours looks dirty, not quiet.
+              0.6 * cl(1.6 - (time - turned_) / 0.5);
       dim[i] += (off - dim[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
       if (dim[i] > 0.004) {
         const f = U.uFl.value;

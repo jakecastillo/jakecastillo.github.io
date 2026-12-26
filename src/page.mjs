@@ -66,7 +66,7 @@ $("copy").onclick = async () => {
   const now = new Date(),
     months = (y, m) => (now.getFullYear() - y) * 12 + now.getMonth() - m,
     held = months(2025, 9),
-    say = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`,
+    say = (n, unit) => `${n}\u00a0${unit}${n === 1 ? "" : "s"}`,
     years = Math.floor(held / 12);
   $("years").textContent =
     `${Math.floor(months(2020, 0) / 12)}+ years in engineering, since January 2020`;

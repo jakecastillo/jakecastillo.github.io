@@ -140,14 +140,14 @@ export class Sign {
     });
     this.side = new T.MeshStandardMaterial({ roughness: 0.6 });
     this.wood = new T.MeshStandardMaterial({ roughness: 0.8 });
-    this.trim = new T.MeshStandardMaterial({ roughness: 0.7 });
+    this.trim = new T.MeshStandardMaterial({
+      roughness: 1,
+      envMapIntensity: 0,
+    });
     this.strip = this.part(this.g, this.trim);
     // One small board for each fact, hinged at its top edge.
     this.slabs = [];
-    this.plank = new T.MeshStandardMaterial({ roughness: 0.6 });
-    this.bars = [this.wood, this.wood, this.plank].map((m) =>
-      this.part(this.frame, m),
-    );
+    this.bars = [this.wood, this.wood].map((m) => this.part(this.frame, m));
     this.letters = [];
     this.show = 0;
     this.hold = 0;
@@ -156,7 +156,8 @@ export class Sign {
   }
   part(to, material) {
     const m = new T.Mesh(box, material);
-    m.castShadow = m.receiveShadow = true;
+    // No shadow on the floor: that of words is a smudge there, and that of a post a stray line.
+    m.receiveShadow = true;
     to.add(m);
     return m;
   }
@@ -176,11 +177,7 @@ export class Sign {
     this.g.visible = true;
     this.hold = this.still ? 0 : wait / 1000;
     this.side.color.set(lay.side);
-    // Part of the light comes from the sign itself, so the words read the same at noon and at night.
-    const lit = (m, c, glow) => {
-      m.color.set(c).multiplyScalar(0.42);
-      m.emissive.set(c).multiplyScalar(glow);
-    };
+    const lit = this.lit;
     lit(this.front, lay.ink, lay.night ? 0.9 : 0.5);
     lit(this.trim, lay.trim, lay.night ? 0.8 : 0.55);
     this.wood.color.set(lay.wood);
@@ -192,7 +189,7 @@ export class Sign {
     );
     for (const s of this.slabs) s.g.visible = false;
     lay.boards.forEach((b, n) => {
-      lit(this.slab(n).face, b.paint, lay.night ? 0.8 : 0.55);
+      this.slab(n);
       b.v = 0;
     });
     for (const b of lay.bits) b.v = 0;
@@ -211,7 +208,7 @@ export class Sign {
         if (ch !== " ") {
           const m = new T.Mesh(shape(ch), [this.front, this.side]);
           m.scale.setScalar(size);
-          m.castShadow = m.receiveShadow = true;
+          m.receiveShadow = true;
           this.type.add(m);
           this.letters.push({
             m,
@@ -244,10 +241,24 @@ export class Sign {
       delay: stagger(13, { start: wait, from: "random" }),
     });
   }
+  // Part of the light comes from the sign itself, so the words read the same at noon and at night.
+  lit(m, c, glow) {
+    m.color.set(c).multiplyScalar(0.42);
+    m.emissive.set(c).multiplyScalar(glow);
+  }
   // Which words stand in step k, and where. "now": without the way there.
   step(k, now = false) {
     const { bits, boards, flow } = this.lay;
     this.k = k;
+    boards.forEach((b, n) => {
+      const on = b.turn === k;
+      this.lit(
+        this.slab(n).face,
+        on ? b.warm : b.cold,
+        this.lay.night ? 0.8 : 0.55,
+      );
+      for (const q of bits) if (q.board === b) q.el.style.color = b.inks[+on];
+    });
     for (const b of [...bits, ...boards]) b.on = false;
     for (const { of: b, x, y, h } of flow[k]) {
       b.on = true;
@@ -260,17 +271,13 @@ export class Sign {
   // Posts carry the plank, down to the floor.
   posts(up) {
     if (!this.lay) return;
-    const { w, h, legs, out, bay, inner } = this.lay;
+    const { w, h, legs, out } = this.lay;
     [0, 1].forEach((k) => {
       const b = this.bars[k];
       b.visible = legs;
       b.scale.set(8, up + h, 8);
-      const side = k ? 1 : -1;
-      b.position.set(
-        side * (w / 2 + out + (side === inner ? bay : 0) - 4),
-        (h - up) / 2,
-        -8,
-      );
+      // The landing sticks out over the post like a diving board.
+      b.position.set((k ? 1 : -1) * (w / 2 + out - 4), (h - up) / 2, -8);
     });
   }
   leave() {

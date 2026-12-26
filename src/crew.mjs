@@ -426,9 +426,9 @@ export class Crew {
           return shut[i - 1][cellOf(...q)] || shut[i]?.[cellOf(...q)] ? p : q;
         });
       m.path[0] = [m.x, m.z];
-      // No way out, or a long one right across the words: down the hatch, and up again once it is quiet.
-      const across = path.filter((c) => this.veil[c] > 6).length;
-      if (path.hits > (full ? 0 : 1) || (across > 2 && !full)) {
+      // No way out, or one that leads across the words: down the hatch, and up again once it is quiet.
+      const across = path.slice(5).some((c) => this.veil[c] > 6);
+      if (path.hits > (full ? 0 : 1) || (across && !full)) {
         this.stats.trapped++;
         m.path = null;
         m.job = full ? this.dive(m, m.load) : this.hide(m, null);
