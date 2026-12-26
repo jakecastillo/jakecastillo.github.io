@@ -24,7 +24,7 @@ const go = async (p, i) => {
   await p.evaluate((i) => test.go(i), i);
   await p.waitForTimeout(500);
 };
-const at = (p) => p.evaluate(() => test.here().i);
+const at = (p) => p.evaluate(() => test.id());
 const still = async (p, i, what) => {
   await p.waitForTimeout(700);
   const now = await at(p);
@@ -51,22 +51,12 @@ const jobs = {
         // How fast the words come up is for fast.mjs to say.
         for (let k = 0; k < 30; k++) {
           await new Promise((r) => setTimeout(r, 100));
-          if (
-            k > 5 &&
-            test.goal.s.el === at &&
-            +getComputedStyle(test.goal.s.copy).opacity > 0.9
-          )
-            break;
+          if (k > 5 && test.goal.s.el === at && test.shown()) break;
         }
-        return [
-          test.secs.findIndex((s) => s.el === at),
-          +getComputedStyle(test.goal.s.copy).opacity > 0.9
-            ? test.goal.s.i
-            : -1,
-        ];
+        return [at?.id, test.shown() && test.id()];
       }, words);
       need(
-        found >= 0 && found === shown,
+        found && found === shown,
         `searching "${words}": it is in section ${found}, the page shows ${shown}`,
       );
     }
@@ -74,7 +64,7 @@ const jobs = {
     const q = await open({ viewport: { width: 1440, height: 900 } });
     let tall = 0;
     for (const ms of [620, 740])
-      for (let i = 17; i < 25; i++) {
+      for (const i of await q.evaluate(() => test.ids().slice(17, 25))) {
         await q.evaluate((i) => test.go(i), i);
         await q.waitForTimeout(ms);
         tall = Math.max(
@@ -100,7 +90,7 @@ const jobs = {
     const p = await (await b.newContext(desk)).newPage();
     await p.goto(url);
     await p.waitForFunction(() => window.ready);
-    await go(p, 7);
+    await go(p, "ai");
     await p.evaluate(() => {
       const s = document.createElement("script");
       s.textContent = "someoneElsesFunction()";
@@ -125,7 +115,7 @@ const jobs = {
     );
     await p.evaluate(() => (test.crew.update = keep));
     await p.click("#plain");
-    await still(p, 7, "back after an error");
+    await still(p, "ai", "back after an error");
     need(
       await p.evaluate(() => test.mode().live),
       "the scene cannot be switched on again after an error",
@@ -134,7 +124,7 @@ const jobs = {
   // Knocking things over while a robot has the full stop must not cost the heading its full stop.
   async stop() {
     const p = await open(desk);
-    await go(p, 9);
+    await go(p, "security");
     await p.waitForFunction(() => test.S.T === test.goal.T && !test.busy());
     await p.evaluate(() => {
       const m = test.crew.all.find((m) => !m.hidden && !m.on);
@@ -153,7 +143,7 @@ const jobs = {
       "the full stop stays on the floor",
     );
     // Text only in the middle of a rebuild must not leave anybody with empty hands in the air.
-    await go(p, 10);
+    await go(p, "delivery");
     await p.waitForTimeout(1500);
     await p.click("#plain");
     await p.click("#plain");
@@ -169,7 +159,7 @@ const jobs = {
   },
   async places() {
     const p = await open({ viewport: { width: 1440, height: 900 } });
-    for (const i of [31, 29, 28, 12]) {
+    for (const i of ["contact", "games", "away", "lead-work"]) {
       await go(p, i);
       await p.click("#plain");
       await p.waitForTimeout(250);
@@ -179,7 +169,7 @@ const jobs = {
       await still(p, i, "printing");
     }
     // Back and forward across both kinds of page.
-    await go(p, 0);
+    await go(p, "top");
     await p.locator(".on .copy a", { hasText: "Explore my work" }).click();
     await p.waitForTimeout(400);
     await p.click("#plain");
@@ -199,49 +189,49 @@ const jobs = {
     await p.click("#plain");
     await p.waitForTimeout(400);
     await p.goForward();
-    await still(p, 31, "forward to Contact");
+    await still(p, "contact", "forward to Contact");
   },
   async reload() {
     const p = await open(desk);
-    for (const i of [31, 9]) {
+    for (const i of ["contact", "security"]) {
       await go(p, i);
-      await p.waitForFunction((i) => history.state?.place?.i === i, i);
+      await p.waitForFunction((i) => test.saved() === i, i);
       await p.reload();
       await p.waitForFunction(() => window.ready);
       await still(p, i, "reload");
     }
-    await go(p, 29);
+    await go(p, "games");
     await p.goto("about:blank");
     await p.goBack();
     await p.waitForFunction(() => window.ready);
-    await still(p, 29, "back from another page");
+    await still(p, "games", "back from another page");
     const q = await open(desk);
     await q.locator(".on .copy a", { hasText: "Explore my work" }).click();
     await q.waitForTimeout(500);
-    await go(q, 25);
+    await go(q, "toolkit");
     await q.reload();
     await q.waitForFunction(() => window.ready);
-    await still(q, 25, "reload with #work in the address");
+    await still(q, "toolkit", "reload with #work in the address");
   },
   // Links to a phrase, as search engines make them, and links from before the redesign open the right section.
   async linked() {
     const left = [
-      [":~:text=Complex%20systems", 0],
-      [":~:text=Community%20Innovation", 2],
-      [":~:text=multi%2Dagent%20development", 7],
-      [":~:text=by%20design", 9],
-      [":~:text=Terraform", 24],
-      [":~:text=handing%20over", 26],
-      [":~:text=Photography", 28],
-      [":~:text=Fujifilm", 28],
-      [":~:text=Cars", 30],
+      [":~:text=Complex%20systems", "top"],
+      [":~:text=Community%20Innovation", "background"],
+      [":~:text=multi%2Dagent%20development", "ai"],
+      [":~:text=by%20design", "security"],
+      [":~:text=Terraform", "skills-cloud"],
+      [":~:text=handing%20over", "approach"],
+      [":~:text=Photography", "away"],
+      [":~:text=Fujifilm", "away"],
+      [":~:text=Cars", "cars"],
       // The phrase counts, not the section that happened to be in the address when it was copied.
-      ["work:~:text=Fujifilm", 28],
-      ["platforms", 6],
-      ["applied-ai", 7],
-      ["leadership-detail", 12],
-      ["exp", 13],
-      ["skills-cloud", 24],
+      ["work:~:text=Fujifilm", "away"],
+      ["platforms", "architecture"],
+      ["applied-ai", "ai"],
+      ["leadership-detail", "lead-work"],
+      ["exp", "history"],
+      ["skills-cloud", "skills-cloud"],
     ];
     const lane = async () => {
       while (left.length) {
@@ -250,9 +240,7 @@ const jobs = {
         await p.goto(`${url}#${to}`);
         await p.waitForFunction(() => window.ready);
         await p.waitForTimeout(400);
-        const at = await p.evaluate(() =>
-          test.mode().live ? test.here().i : -1,
-        );
+        const at = await p.evaluate(() => test.mode().live && test.id());
         need(at === i, `the link #${to} opens section ${at} and not ${i}`);
         await p.context().close();
       }
@@ -272,22 +260,22 @@ const jobs = {
     await p.goto(`${url}#:~:text=Photography`);
     await p.waitForFunction(() => window.ready && window.late);
     await p.waitForTimeout(300);
-    need((await at(p)) === 28, "a late scroll by the browser wins");
+    need((await at(p)) === "away", "a late scroll by the browser wins");
     await p.mouse.move(600, 400);
     await p.mouse.wheel(0, -2000);
     await p.waitForTimeout(500);
-    need((await at(p)) < 28, "a linked phrase holds the visitor back");
+    need((await at(p)) !== "away", "a linked phrase holds the visitor back");
   },
   // Settings that change while the page is open.
   async change() {
     const p = await open(desk);
-    await go(p, 8);
-    await p.waitForFunction(() => history.state?.place?.i === 8);
+    await go(p, "ai-work");
+    await p.waitForFunction(() => test.saved() === "ai-work");
     await p.emulateMedia({ reducedMotion: "reduce" });
     need(
       await p
         .waitForFunction(
-          () => window.ready && test.still && test.here().i === 8,
+          () => window.ready && test.still && test.id() === "ai-work",
           null,
           { timeout: 8000 },
         )
@@ -299,20 +287,19 @@ const jobs = {
     );
     // The cube of section 2 is pulled apart, also without a journey to it, and closed in its neighbours.
     for (const [i, open_] of [
-      [1, false],
-      [2, true],
-      [3, false],
-      [9, false],
-      [2, true],
-      [1, false],
+      ["about", false],
+      ["background", true],
+      ["experience", false],
+      ["security", false],
+      ["background", true],
+      ["about", false],
     ]) {
       await p.evaluate((i) => test.go(i), i);
-      await p.waitForFunction((i) => test.here().i === i, i);
+      await p.waitForFunction((i) => test.id() === i, i);
       need(
         await p
           .waitForFunction(
-            ([i, open_]) =>
-              test.goal.s.i === i && test.apart.v > 0.01 === open_,
+            ([i, open_]) => test.id() === i && test.apart.v > 0.01 === open_,
             [i, open_],
             { timeout: 3000 },
           )
@@ -342,10 +329,11 @@ const jobs = {
       let said = "";
       p.on("console", (m) => (said = m.text().slice(0, 160)));
       p.on("pageerror", (e) => (said = e.message.slice(0, 160)));
-      for (let i = from; i < 32; i += 2) {
+      const all = await p.evaluate(() => test.ids());
+      for (const i of all.filter((_, k) => k % 2 === from)) {
         await p.evaluate((i) => test.go(i), i);
         await p
-          .waitForFunction((i) => history.state?.place?.i === i, i, {
+          .waitForFunction((i) => test.saved() === i, i, {
             timeout: 5000,
           })
           .catch(() => bad.push(`the place ${i} is not remembered`));
@@ -371,7 +359,7 @@ const jobs = {
   },
   async turn() {
     const t = await open({ viewport: { width: 820, height: 1180 }, ...touch });
-    for (const i of [5, 20, 28]) {
+    for (const i of ["existing", "skills-delivery", "away"]) {
       await t.setViewportSize({ width: 820, height: 1180 });
       await t.waitForTimeout(500);
       await go(t, i);
@@ -379,7 +367,7 @@ const jobs = {
       await still(t, i, "tablet turned");
     }
     const p = await open(hand);
-    for (const i of [14, 27]) {
+    for (const i of ["engineer", "person"]) {
       await go(p, i);
       await p.setViewportSize({ width: 760, height: 393 });
       await p.waitForTimeout(600);
@@ -396,8 +384,8 @@ const jobs = {
     }
     const d = await open(desk);
     for (const [i, h] of [
-      [20, 1000],
-      [14, 700],
+      ["skills-delivery", 1000],
+      ["engineer", 700],
     ]) {
       await d.setViewportSize({ width: 1280, height: 800 });
       await d.waitForTimeout(400);
@@ -438,7 +426,7 @@ const jobs = {
       }
       // Tapping next to it and scrolling on both close the menu, and the tap does nothing else.
       const shown = () => p.locator("nav").isVisible();
-      await go(p, 4);
+      await go(p, "work");
       await p.waitForTimeout(5000);
       await p.tap("#menu");
       need(await shown(), "the phone menu does not open");
@@ -470,7 +458,10 @@ const jobs = {
         gestureSourceType: "touch",
       });
       await first.waitForTimeout(300);
-      need((await at(first)) >= 1, "an ordinary first swipe changes nothing");
+      need(
+        (await at(first)) !== "top",
+        "an ordinary first swipe changes nothing",
+      );
     }
   },
   async low() {
@@ -488,7 +479,7 @@ const jobs = {
   },
   async graphics() {
     const p = await open(desk);
-    await go(p, 4);
+    await go(p, "work");
     await p.waitForTimeout(5000);
     const board = () => p.evaluate(() => test.light());
     const before = await board();
@@ -511,7 +502,7 @@ const jobs = {
       await p.evaluate(() => test.mode().live),
       "the scene does not return with the graphics",
     );
-    await still(p, 4, "graphics lost and back");
+    await still(p, "work", "graphics lost and back");
     await p.waitForTimeout(2500);
     const after = await board();
     need(
@@ -587,7 +578,7 @@ const jobs = {
   },
   async paper() {
     const p = await open(desk);
-    await go(p, 7);
+    await go(p, "ai");
     const pages = (await p.pdf())
       .toString("latin1")
       .match(/\/Type\s*\/Page\b/g).length;
@@ -597,7 +588,7 @@ const jobs = {
       await p.evaluate(() => test.mode().live),
       "the scene does not return after printing",
     );
-    await still(p, 7, "printing");
+    await still(p, "ai", "printing");
     const f = await open({ ...desk, forcedColors: "active" });
     need(
       !(await f.evaluate(() => test.mode().live)),
@@ -606,7 +597,7 @@ const jobs = {
   },
   async grow() {
     const p = await open(desk);
-    await go(p, 6);
+    await go(p, "architecture");
     await p.addStyleTag({
       content:
         "*{letter-spacing:.12em!important;word-spacing:.16em!important;line-height:1.5!important}p{margin-bottom:2em!important}",
@@ -614,8 +605,8 @@ const jobs = {
     await p.waitForTimeout(900);
     const [live, tall, board] = await p.evaluate(() => [
       test.mode().live,
-      test.secs[6].copy.offsetHeight,
-      test.secs[6].lay.h,
+      test.goal.s.copy.offsetHeight,
+      test.goal.s.lay.h,
     ]);
     need(
       !live || Math.abs(tall - board) < 3,
@@ -642,12 +633,19 @@ const jobs = {
         .catch(() => {});
       need(
         (await p.evaluate(() => test.goal.s.el.id)) === id,
-        `the link to #${id} ends up at ${await p.evaluate(() => test.goal.s.el.id || test.goal.s.i)}`,
+        `the link to #${id} ends up at ${await p.evaluate(() => test.id())}`,
       );
     }
     const calm = await open({ ...desk, reducedMotion: "reduce" });
     for (const q of [p, calm])
-      for (const i of [3, 9, 19, 9, 3, 8]) {
+      for (const i of [
+        "experience",
+        "security",
+        "skills-backend",
+        "security",
+        "experience",
+        "ai-work",
+      ]) {
         await q.evaluate((i) => test.go(i), i);
         await q.waitForTimeout(1100);
         const n = await q.evaluate(
@@ -662,7 +660,7 @@ const jobs = {
           `${q === calm ? "reduced motion" : "motion"}: ${n} texts at once in section ${i}`,
         );
       }
-    for (let i = 1; i < 32; i++) {
+    for (const i of (await p.evaluate(() => test.ids())).slice(1)) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(90);
       need(
@@ -682,13 +680,8 @@ const jobs = {
       );
     }
     const t = await open(hand);
-    await go(t, 20);
-    await t.waitForFunction(
-      () =>
-        test.here() === test.goal.s && test.S.T === test.goal.T && !test.busy(),
-      null,
-      { timeout: 12000 },
-    );
+    await go(t, "skills-delivery");
+    await t.waitForFunction(() => test.settled(), null, { timeout: 12000 });
     await t.waitForTimeout(500);
     const [x, y] = await t.evaluate(() => {
       const c = [...test.grid.keys()].filter(
@@ -711,7 +704,7 @@ const jobs = {
     const c = await open({ ...desk, reducedMotion: "reduce" });
     need(
       !(await c.evaluate(() => {
-        test.go(4);
+        test.go("work");
         return document.querySelector(".hint.tap").offsetHeight;
       })),
       "reduced motion still offers knocking things over",
@@ -719,13 +712,8 @@ const jobs = {
   },
   async upset() {
     const p = await open(desk);
-    await go(p, 7);
-    await p.waitForFunction(
-      () =>
-        test.here() === test.goal.s && test.S.T === test.goal.T && !test.busy(),
-      null,
-      { timeout: 12000 },
-    );
+    await go(p, "ai");
+    await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
     await p.evaluate(() => test.kick());
     await p.waitForTimeout(600);
     await p.click("#plain");
@@ -742,18 +730,11 @@ const jobs = {
     await p.waitForTimeout(500);
     await p.click("#plain");
     await p.click("#plain");
-    await go(p, 10);
+    await go(p, "delivery");
     await p
-      .waitForFunction(
-        () =>
-          test.here() === test.goal.s &&
-          test.S.T === test.goal.T &&
-          !test.busy(),
-        null,
-        {
-          timeout: 12000,
-        },
-      )
+      .waitForFunction(() => test.settled(), null, {
+        timeout: 12000,
+      })
       .catch(() =>
         bad.push("the scene is stuck after Text only during a fall"),
       );

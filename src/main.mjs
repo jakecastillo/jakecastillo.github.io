@@ -1273,8 +1273,8 @@ function enter(s, late = false) {
   s.el.classList.add("on");
   const near = secs
       .slice(0, s.i + 1)
-      .filter((q) => q.el.id)
-      .at(-1).el.id,
+      .filter((q) => q.el.id in links || q.el.id in PART)
+      .at(-1)?.el.id,
     here_ = PART[near] ?? near;
   for (const k in links)
     if (k === here_) links[k].setAttribute("aria-current", "true");
@@ -2375,7 +2375,20 @@ window.test = {
   mist: () => mist,
   here,
   parked: () => parked,
-  go: (i) => scrollTo(0, secs[i].top + 4),
+  // Sections by the name in their address, so the checks do not care about the order.
+  ids: () => secs.map((s) => s.el.id),
+  id: () => here().el.id,
+  go: (id) => scrollTo(0, secs.find((s) => s.el.id === id).top + 4),
+  // Everything the words of the section on screen cover, as [left, top, right, bottom].
+  words: () => {
+    const b = goal.s.copy.getBoundingClientRect();
+    return [[b.left, b.top, b.right, b.bottom]];
+  },
+  // Whether those words can be read yet.
+  shown: () => goal.s === here() && +goal.s.copy.style.opacity > 0.99,
+  settled: () =>
+    here() === goal.s && S.T === goal.T && !kicked && !sliding && !S.leg,
+  saved: () => secs[history.state?.place?.i]?.el.id,
   mark: () => mark,
   // How bright the sign's board is on screen.
   light: () => {

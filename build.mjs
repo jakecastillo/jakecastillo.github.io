@@ -39,7 +39,7 @@ const tools = [...motion.slides.map((s) => s.k), motion.last]
     const list = items
       .map((t) => `<li data-t="${escape(t)}">${escape(t)}</li>`)
       .join("");
-    return `<section data-b="cube" data-tone="tools" data-g="${i}"${i === motion.slides.length ? ' data-alone=""' : ""}><span class="was" id="skills-${were[k]}"></span><div class="in"><h2>${head}</h2><div class="copy"><ul class="tools" role="list">${list}</ul></div></div></section>`;
+    return `<section id="skills-${were[k]}" data-b="cube" data-tone="tools" data-g="${i}"${i === motion.slides.length ? ' data-alone=""' : ""}><div class="in"><h2>${head}</h2><div class="copy"><ul class="tools" role="list">${list}</ul></div></div></section>`;
   })
   .join("\n    ");
 const face = (path, stretch, range) =>

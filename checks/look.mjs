@@ -1,4 +1,4 @@
-// Pictures of the page: node checks/look.mjs <folder> [desktop|phone|small|WxH] [sections, such as 0,4,8] [wait in ms]
+// Pictures of the page: node checks/look.mjs <folder> [desktop|phone|small|WxH] [sections, such as top,work,ai] [wait in ms]
 import { mkdirSync } from "node:fs";
 import { launch, url } from "./page.mjs";
 const [, , out, kind = "desktop", list = "", wait = "5200"] = process.argv,
@@ -19,18 +19,18 @@ await probe.waitForFunction(
   null,
   { timeout: 8000 },
 );
-const n = await probe.evaluate(() => test.secs.length);
+const n = await probe.evaluate(() => test.ids());
 console.log(
   kind,
   "sections",
-  n,
+  n.length,
   "live",
   await probe.evaluate(() =>
     document.documentElement.classList.contains("live"),
   ),
 );
 await probe.close();
-const all = list ? list.split(",").map(Number) : [...Array(n).keys()],
+const all = list ? list.split(",") : n,
   lanes = 4;
 await Promise.all(
   Array.from({ length: lanes }, async (_, k) => {
@@ -49,7 +49,7 @@ await Promise.all(
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(+wait);
       await p.screenshot({
-        path: `${out}/${kind}-${String(i).padStart(2, "0")}.png`,
+        path: `${out}/${kind}-${String(n.indexOf(i)).padStart(2, "0")}-${i}.png`,
       });
     }
     await p.close();

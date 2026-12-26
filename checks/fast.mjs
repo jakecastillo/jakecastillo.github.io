@@ -37,27 +37,13 @@ const visit = async (screen, options, flings) => {
     const t = Date.now();
     // The words have to be there long before the build is.
     await p
-      .waitForFunction(
-        () =>
-          test.sign()?.show > 0.95 &&
-          document.querySelector(".on .copy") &&
-          +getComputedStyle(document.querySelector(".on .copy")).opacity > 0.95,
-        null,
-        { timeout: 5000 },
-      )
+      .waitForFunction(() => test.shown(), null, { timeout: 5000 })
       .catch(() => bad.push(`${screen} ${name}: no words`));
     const words = Date.now() - t;
     await p
-      .waitForFunction(
-        () =>
-          test.here() === test.goal.s &&
-          test.S.T === test.goal.T &&
-          !test.busy(),
-        null,
-        {
-          timeout: 15000,
-        },
-      )
+      .waitForFunction(() => test.settled(), null, {
+        timeout: 15000,
+      })
       .catch(() => bad.push(`${screen} ${name}: never settled`));
     const built = Date.now() - t,
       [L, here] = await p.evaluate((a) => {

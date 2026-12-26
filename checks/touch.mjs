@@ -19,12 +19,7 @@ const open = async (options) => {
 const go = async (p, i) => {
   await p.evaluate((i) => test.go(i), i);
   await p.waitForTimeout(150);
-  await p.waitForFunction(
-    () =>
-      test.here() === test.goal.s && test.S.T === test.goal.T && !test.busy(),
-    null,
-    { timeout: 15000 },
-  );
+  await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
 };
 // A spot on the screen where a block is in front and no text or robot lies over it.
 const block = (p) =>
@@ -60,7 +55,10 @@ const block = (p) =>
 const jobs = {
   // The build is knocked over while a pair has a block out of it, and the page scrolls on at once.
   async rush() {
-    for (const i of [8, 10]) {
+    for (const [i, after] of [
+      ["ai-work", "security"],
+      ["delivery", "leadership"],
+    ]) {
       const p = await open(desk);
       await go(p, i);
       await p.waitForFunction(
@@ -68,26 +66,29 @@ const jobs = {
         null,
         { timeout: 25000, polling: 16 },
       );
-      const fell = await p.evaluate(async (i) => {
+      const fell = await p.evaluate(async (after) => {
         const ok = test.kick();
         await new Promise((done) => setTimeout(done, 60));
-        test.go(i + 1);
+        test.go(after);
         return ok;
-      }, i);
+      }, after);
       await p.waitForTimeout(700);
       need(
         fell && (await p.evaluate(() => test.mode().live)),
         `knocking over section ${i} and scrolling on loses the scene`,
       );
-      await go(p, i + 1);
+      await go(p, after);
       await p.close();
     }
   },
   // A robot that is clicked on while it carries a block still brings it home.
   async greet() {
-    for (const i of [10, 28]) {
+    for (const [before, i] of [
+      ["security", "delivery"],
+      ["person", "away"],
+    ]) {
       const p = await open(desk);
-      await go(p, i - 1);
+      await go(p, before);
       await p.evaluate((i) => test.go(i), i);
       const got = await p
         .waitForFunction(
@@ -121,7 +122,7 @@ const jobs = {
   // The words change while one robot rides on another: both are free again, and nobody works with a rider on its head.
   async ride() {
     const p = await open(desk);
-    await go(p, 4);
+    await go(p, "work");
     await p.evaluate(() => {
       const c = test.crew;
       for (const m of c.all) c.stop(m);
@@ -144,13 +145,13 @@ const jobs = {
         requestAnimationFrame(look);
       };
       look();
-      test.go(5);
+      test.go("existing");
     });
     need(
       await p
         .waitForFunction(
           () =>
-            test.here().i === 5 &&
+            test.id() === "existing" &&
             test.crew.all.every((m) => !m.rides && !(m.busy && !m.job)),
           null,
           { timeout: 6000 },
@@ -174,11 +175,11 @@ const jobs = {
       [null, "on a finished build"],
       [1500, "too early"],
     ]) {
-      await go(p, 9);
+      await go(p, "security");
       if (wait) {
-        await p.evaluate(() => test.go(4));
+        await p.evaluate(() => test.go("work"));
         await p.waitForTimeout(wait);
-      } else await go(p, 4);
+      } else await go(p, "work");
       await p.evaluate(() => {
         const me = (window.falls = { n: 0 });
         let was = null;
@@ -202,7 +203,7 @@ const jobs = {
   },
   async mouse() {
     const p = await open(desk);
-    await go(p, 4);
+    await go(p, "work");
     await p.waitForTimeout(400);
     await p.mouse.click(...(await block(p)));
     await p.waitForTimeout(500);
@@ -248,9 +249,9 @@ const jobs = {
   async links() {
     const p = await open(desk);
     for (const [i, text, hash] of [
-      [4, "Architecture", "architecture"],
-      [4, "Leadership", "lead-work"],
-      [0, "Explore my work", "work"],
+      ["work", "Architecture", "architecture"],
+      ["work", "Leadership", "lead-work"],
+      ["top", "Explore my work", "work"],
     ]) {
       await go(p, i);
       await p.waitForTimeout(700);
@@ -370,7 +371,7 @@ const jobs = {
       !(await p.locator("nav a", { hasText: "Contact" }).isVisible()),
       "the menu stays open after a choice",
     );
-    await go(p, 4);
+    await go(p, "work");
     await p.waitForTimeout(400);
     await p.touchscreen.tap(...(await block(p)));
     await p.waitForTimeout(500);
@@ -395,7 +396,7 @@ const jobs = {
   },
   async plain() {
     const p = await open(desk);
-    await go(p, 9);
+    await go(p, "security");
     await p.click("#plain");
     await p.waitForTimeout(500);
     const s = await p.evaluate(() => ({
@@ -431,7 +432,7 @@ const jobs = {
   },
   async calm() {
     const p = await open({ ...desk, reducedMotion: "reduce" });
-    for (const i of [0, 7, 21, 30]) {
+    for (const i of ["top", "ai", "skills-ai", "cars"]) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(500);
       const a = await p.screenshot();

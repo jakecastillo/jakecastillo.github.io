@@ -67,12 +67,7 @@ const compare = async ([png, items]) => {
 const look = async (p, where) => {
   // Words still fading in are not to be read yet, and their board may not be in the picture taken a moment later.
   await p
-    .waitForFunction(
-      () =>
-        +getComputedStyle(document.querySelector(".on .copy")).opacity > 0.99,
-      null,
-      { timeout: 3000 },
-    )
+    .waitForFunction(() => test.shown(), null, { timeout: 3000 })
     .catch(() => bad.push(`${where}: the words do not come up`));
   const list = await p.evaluate(items),
     css = await p.addStyleTag({
@@ -99,19 +94,12 @@ await together(
       p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
       await p.goto(url);
       await p.waitForFunction(() => window.ready);
-      const all = await p.evaluate(() => test.secs.length);
-      for (let i = k; i < all; i += lanes) {
+      const all = await p.evaluate(() => test.ids());
+      for (const i of all.filter((_, n) => n % lanes === k)) {
         await p.evaluate((i) => test.go(i), i);
         await p.waitForTimeout(1150);
         await look(p, `${screen} ${i} moving`);
-        await p.waitForFunction(
-          () =>
-            test.here() === test.goal.s &&
-            test.S.T === test.goal.T &&
-            !test.busy(),
-          null,
-          { timeout: 12000 },
-        );
+        await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
         await p.waitForTimeout(700);
         await look(p, `${screen} ${i} built`);
         const head = await p.evaluate(() => {

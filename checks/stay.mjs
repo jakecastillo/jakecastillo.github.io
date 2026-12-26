@@ -73,7 +73,7 @@ const lane = (kind, stops, seed) => async () => {
       lasts = (key, is, s, what) => {
         long[key] = is ? (long[key] || 0) + 1 : 0;
         if (long[key] === Math.round(s * 60))
-          o.bad.push(`section ${test.goal.s.i}: ${what}`);
+          o.bad.push(`section ${test.id()}: ${what}`);
       },
       receive = c.receive;
     c.receive = function (...a) {
@@ -96,7 +96,7 @@ const lane = (kind, stops, seed) => async () => {
           );
           if (d > 0.8)
             o.bad.push(
-              `section ${test.goal.s.i}: block ${i} jumps ${d.toFixed(1)}`,
+              `section ${test.id()}: block ${i} jumps ${d.toFixed(1)}`,
             );
         }
       was = at;
@@ -104,7 +104,7 @@ const lane = (kind, stops, seed) => async () => {
       for (const l of held)
         if (l.up && l.by && l.by.hidden && l.by.y < -1.6 && l.p[1] > 0.3)
           o.bad.push(
-            `section ${test.goal.s.i}: a block stays above while its robot goes down`,
+            `section ${test.id()}: a block stays above while its robot goes down`,
           );
       lasts("loads", still && held.length, 30, "a block is out for 30 s");
       for (const m of c.all) {
@@ -153,12 +153,12 @@ const lane = (kind, stops, seed) => async () => {
   await p.close();
 };
 const jobs = list
-  ? list.split(",").map((s, k) => lane(only, [+s], k + 5))
+  ? list.split(",").map((s, k) => lane(only, [s], k + 5))
   : [
-      lane("desktop", [24, 8, 13, 28], 5),
-      lane("desktop", [9, 14, 5, 30], 6),
-      lane("phone", [13, 24, 8, 31], 7),
-      lane("phone", [28, 9, 11, 5], 8),
+      lane("desktop", ["skills-cloud", "ai-work", "history", "away"], 5),
+      lane("desktop", ["security", "engineer", "existing", "cars"], 6),
+      lane("phone", ["history", "skills-cloud", "ai-work", "contact"], 7),
+      lane("phone", ["away", "security", "leadership", "existing"], 8),
     ];
 await together(jobs);
 await b.close();

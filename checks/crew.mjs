@@ -6,10 +6,10 @@ const touch = { isMobile: true, hasTouch: true },
     phone: { viewport: { width: 393, height: 760 }, ...touch },
   },
   lanes = [
-    [0, 4, 7, 9],
-    [10, 11, 13, 17],
-    [19, 21, 24, 26],
-    [28, 29, 30, 31],
+    ["top", "work", "ai", "security"],
+    ["delivery", "leadership", "history", "skills"],
+    ["skills-backend", "skills-ai", "skills-cloud", "approach"],
+    ["away", "games", "cars", "contact"],
   ];
 const b = await launch(),
   bad = [],
@@ -75,7 +75,7 @@ const watch = () => {
           Array(3).fill(data[i * 4 + 3] * 0.49),
         ),
       all = Array.from({ length: 64 }, (_, i) => block(i)),
-      copy = document.querySelector(".on .copy")?.getBoundingClientRect();
+      words = test.shown() ? test.words() : [];
     for (const l of crew.loads.values()) {
       if (l.crew || l.by) o.jobs.add(l.id + "");
       for (let i = 0; i < 64; i++) {
@@ -117,11 +117,7 @@ const watch = () => {
         o.where = `at ${m.x.toFixed(1)},${m.z.toFixed(1)} screen ${x | 0},${y | 0} veil ${crew.veil[crew.cell(m.x, m.z)].toFixed(1)} going to ${m.dest?.map((v) => v.toFixed(1))} busy ${m.busy} job ${!!m.job}`;
       }
       if (
-        copy &&
-        x > copy.left &&
-        x < copy.right &&
-        y > copy.top &&
-        y < copy.bottom &&
+        words.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]) &&
         !crew.behind(m.x, m.z)
       )
         o.words[m.n] = (o.words[m.n] || 0) + 1;
@@ -145,14 +141,7 @@ await together(
       for (const i of list) {
         await p.evaluate((i) => test.go(i), i);
         await p.waitForTimeout(120);
-        await p.waitForFunction(
-          () =>
-            test.here() === test.goal.s &&
-            test.S.T === test.goal.T &&
-            !test.busy(),
-          null,
-          { timeout: 15000 },
-        );
+        await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
         await p.waitForTimeout(500);
         await p.evaluate(watch);
         await p.waitForTimeout(8500);
@@ -164,7 +153,7 @@ await together(
         const pc = (v) => Math.round((100 * v) / s.n),
           says = [];
         sum.jobs += s.jobs ? 1 : 0;
-        if (!s.jobs && (i < 17 || i > 24))
+        if (!s.jobs && !/^skills/.test(i))
           says.push("nobody worked on the build");
         if (s.load)
           says.push(

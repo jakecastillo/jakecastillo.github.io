@@ -8,7 +8,20 @@ const touch = { isMobile: true, hasTouch: true },
     phone: { viewport: { width: 393, height: 760 }, ...touch },
     "small phone": { viewport: { width: 360, height: 640 }, ...touch },
   },
-  one = [0, 2, 4, 7, 9, 10, 11, 13, 26, 28, 29, 30],
+  one = [
+    "top",
+    "background",
+    "work",
+    "ai",
+    "security",
+    "delivery",
+    "leadership",
+    "history",
+    "approach",
+    "away",
+    "games",
+    "cars",
+  ],
   b = await launch(),
   bad = [];
 await Promise.all(
@@ -30,20 +43,10 @@ await Promise.all(
     for (const i of one) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(120);
-      await p.waitForFunction(
-        () =>
-          test.here() === test.goal.s &&
-          test.S.T === test.goal.T &&
-          !test.busy(),
-        null,
-        { timeout: 15000 },
-      );
+      await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
       await p.waitForTimeout(1300);
-      const [l, t, r, u, sign] = await p.evaluate(() => {
+      const [l, t, r, u, words] = await p.evaluate(() => {
         let a = [1e9, 1e9, -1e9, -1e9];
-        const copy = document
-          .querySelector(".on .copy")
-          .getBoundingClientRect();
         // Blocks in the hands of a robot are on their way and do not count.
         const held = new Set([...test.crew.loads.values()].map((l) => l.id));
         for (let i = 0; i < 64; i++)
@@ -60,7 +63,7 @@ await Promise.all(
               Math.max(a[3], y),
             ];
           }
-        return [...a, [copy.left, copy.top, copy.right, copy.bottom]];
+        return [...a, test.words()];
       });
       const { width: W, height: H } = options.viewport,
         says = [];
@@ -74,10 +77,9 @@ await Promise.all(
       const share = Math.max((r - l) / W, (u - t) / H);
       if (share < 0.19) says.push(`tiny (${share.toFixed(2)})`);
       if (
-        r > sign[0] + 6 &&
-        l < sign[2] - 6 &&
-        u > sign[1] + 6 &&
-        t < sign[3] - 12
+        words.some(
+          (w) => r > w[0] + 6 && l < w[2] - 6 && u > w[1] + 6 && t < w[3] - 12,
+        )
       )
         says.push("behind or across the words");
       if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);

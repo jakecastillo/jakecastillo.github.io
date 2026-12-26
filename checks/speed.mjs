@@ -32,7 +32,7 @@ for (const [name, options, slow] of [
     const f = (t) => (ts.push(t), requestAnimationFrame(f));
     requestAnimationFrame(f);
   });
-  for (const i of [4, 7, 11, 21, 30]) {
+  for (const i of ["work", "ai", "leadership", "skills-ai", "cars"]) {
     await p.evaluate((i) => test.go(i), i);
     await p.waitForTimeout(4200);
   }
