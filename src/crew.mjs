@@ -234,7 +234,10 @@ export class Crew {
         (w) => a > w[0] - g && a < w[2] + g && b > w[1] && h < w[3] + 20,
       )
         ? 8
-        : cost;
+        : // Nor is it cut by the edge of the screen.
+          a < s * 0.75 || a > W - s * 0.75
+          ? 5
+          : cost;
     }
     // Places that blocks hide from the camera.
     this.shade = new Uint8Array(CELLS);
@@ -1055,7 +1058,10 @@ export class Crew {
   // Two of them look after the finished build: one pulls a block out and tosses it over, the other checks it and puts it back.
   *service(m, mate) {
     const load = this.loose(m);
-    if (!load) return;
+    if (!load) {
+      this.next = Math.min(this.next, this.time() + 0.4);
+      return;
+    }
     const { front, dir } = load,
       wide = (c) => this.fat[c] || this.tall[c] > 0.5;
     let pair = null,
@@ -1104,7 +1110,11 @@ export class Crew {
         }
       }
     }
-    if (!pair) return;
+    if (!pair) {
+      // Nothing within reach from here: somebody else tries at once.
+      this.next = Math.min(this.next, this.time() + 0.4);
+      return;
+    }
     this.served = true;
     const [here, there] = pair;
     m.busy = mate.busy = true;
@@ -1748,7 +1758,22 @@ export class Crew {
   // Every so often somebody who has nothing to do finds something.
   idle() {
     const t = this.time();
-    if (t < this.next || this.move || !this.ready) return;
+    if (this.move || !this.ready) return;
+    // Whoever stands in front of the words does not wait for a turn.
+    if (
+      this.all.some(
+        (m) =>
+          !m.job &&
+          !m.busy &&
+          !m.load &&
+          !m.on &&
+          !m.hidden &&
+          this.veil[cellOf(m.x, m.z)] > 6 &&
+          m.tried !== this.sign,
+      )
+    )
+      this.next = Math.min(this.next, t);
+    if (t < this.next) return;
     this.next = t + 1.3 + Math.random() * 1.7;
     // Whatever was interrupted: no block stays in anybody's hands, and nobody under the floor.
     for (const l of this.loads.values())

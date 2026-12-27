@@ -61,6 +61,7 @@ npm run check
 | `checks/frame.mjs` | Every build fits its part of five different screens                                                                 |
 | `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly               |
 | `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                 |
+| `checks/other.mjs` | The page in Firefox and in WebKit, the engine of Safari: starts, shows words and builds, opens the menu, no errors  |
 | `checks/look.mjs`  | Takes pictures: `node checks/look.mjs <folder> <desktop, phone, small or WxH> [sections] [wait in ms]`              |
 
 A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. The checks are not part of CI.

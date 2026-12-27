@@ -108,6 +108,15 @@ nav {
 #menu {
   display: none;
 }
+/* These two change the page and lead nowhere, so they stand apart from the chapters. */
+#plain,
+#snd {
+  font-weight: 500;
+}
+#plain {
+  padding-left: clamp(14px, 1.9vw, 28px);
+  background: linear-gradient(currentColor 0 0) 0 50% / 2px 1em no-repeat;
+}
 
 /* The topics of the present chapter: one small block each. */
 #marks {
@@ -140,6 +149,16 @@ header #marks a {
 #marks a:hover > i,
 #marks b .on {
   background: currentColor;
+}
+#marks .of > i {
+  width: 13px;
+  height: 13px;
+  border-color: #14141a;
+}
+#marks .of[aria-current] > span {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
 }
 #marks b {
   display: flex;
@@ -373,6 +392,19 @@ html.live {
 }
 .live #marks {
   will-change: transform;
+}
+/* The line under a chapter fills while one goes through it, so the row also says how far the page has come. */
+.live #panel nav a {
+  text-decoration: none;
+  background:
+    linear-gradient(currentColor 0 0) 0 calc(100% - 5px) /
+      calc(var(--done, 0) * 100%) 3px no-repeat,
+    linear-gradient(currentColor 0 0) 0 calc(100% - 6px) / 0 1px no-repeat;
+}
+.live #panel nav a:is([aria-current], :hover) {
+  background-size:
+    calc(var(--done, 0) * 100%) 3px,
+    100% 1px;
 }
 .live header {
   position: fixed;
@@ -668,5 +700,58 @@ html.live {
   }
   .live header #marks a:last-child {
     margin-right: auto;
+  }
+  .live header::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: 3px;
+    background: currentColor;
+    transform-origin: 0 0;
+    transform: scaleX(var(--far, 0));
+  }
+}
+/* The menu is there, too, and opens upwards. */
+@media (max-width: 1000px) {
+  /* A calm base in the colour of the ground: robots and blocks pass behind it. */
+  .live header::before {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(44px + env(safe-area-inset-bottom));
+    background: var(--g);
+  }
+  .live #menu {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    height: calc(44px + env(safe-area-inset-bottom));
+    padding: 0 16px env(safe-area-inset-bottom) 18px;
+  }
+  .live #menu::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 13px;
+    width: 2px;
+    height: 18px;
+    background: currentColor;
+  }
+  .live #marks {
+    right: 82px;
+  }
+  .live #panel {
+    position: fixed;
+    top: auto;
+    bottom: calc(44px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 100px);
+  }
+  .live #panel nav a {
+    align-self: flex-start;
+  }
+  #plain {
+    padding-left: 0;
+    margin-top: 8px;
+    background: none;
   }
 }

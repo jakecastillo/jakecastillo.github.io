@@ -24,8 +24,8 @@
     </button>
     <div id="panel">
       <nav aria-label="Main">
-        <a href="#about">Overview</a><a href="#work">Work</a
-        ><a href="#history">Work history</a><a href="#skills">Skills</a
+        <a href="#about">Overview</a><a href="#history">Work history</a
+        ><a href="#work">Work</a><a href="#skills">Skills</a
         ><a href="#approach">About me</a><a href="#contact">Contact</a>
       </nav>
       <button id="plain" type="button" aria-pressed="false" hidden>
@@ -83,7 +83,7 @@
         </div>
       </div>
     </section>
-    <section id="background" data-b="cube" data-x="0.34">
+    <section id="background" data-b="cube" data-x="0.34" data-see="halves">
       <span class="was" id="people-record"></span>
       <div class="in">
         <h2>
@@ -105,7 +105,13 @@
         </div>
       </div>
     </section>
-    <section id="experience" data-y="-0.62" data-p="0.42" data-b="cube">
+    <section
+      id="experience"
+      data-y="-0.62"
+      data-p="0.42"
+      data-b="cube"
+      data-see="one"
+    >
       <div class="in">
         <h2><span>From implementation</span> <span>to architecture.</span></h2>
         <div class="copy">
@@ -116,6 +122,95 @@
             on.
           </p>
           <p class="go"><a href="#work">Explore the work</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="history" data-b="spiral">
+      <span class="was" id="exp"></span>
+      <div class="in">
+        <h2><span>My work history.</span></h2>
+        <div class="copy">
+          <p class="label">Work history</p>
+          <p class="lead">
+            Each role broadened the scope of what I took responsibility for—from
+            a first deployment to leading implementation and improving how teams
+            deliver.
+          </p>
+          <div class="fact" id="current" data-at="1" data-paint="spiral s3">
+            <h3>DevSecOps Software Engineer</h3>
+            <p class="when">
+              Pacific Impact Zone Solutions, October 2025 to present<span
+                id="tenure"
+              ></span>
+            </p>
+            <p class="bit" data-at="1" data-only data-lit="s3">
+              A dedicated DevSecOps role, bringing security and reliability into
+              the everyday delivery process.
+            </p>
+          </div>
+          <div class="fact" id="engineer" data-at="1" data-paint="spiral s2">
+            <h3>Software Engineer.</h3>
+            <p class="when">DataHouse, January 2021 to October 2025</p>
+            <p class="bit" data-at="2" data-only data-lit="s2">
+              I joined as a software engineer and grew into technical
+              architecture and tech-lead responsibilities across several projects.
+            </p>
+          </div>
+          <h3 data-at="3">From the beginning.</h3>
+          <div class="fact" id="beginning" data-at="1" data-paint="spiral s1">
+            <h3>Summer Intern</h3>
+            <p class="when">DataHouse, July to August 2020</p>
+            <p class="bit" data-at="3" data-only data-lit="s1">
+              I returned between school terms to support hardware tuning and regression testing across web and mobile
+              applications.
+            </p>
+          </div>
+          <div class="fact" data-at="1" data-paint="spiral s0">
+            <h3>CIMP Intern</h3>
+            <p class="when">DataHouse, January to May 2020</p>
+            <p class="bit" data-at="4" data-only data-lit="s0">
+              My first engineering role and first shipped system: leading
+              front-end development with mentors and interns, then helping put
+              the application’s hardware in place.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="credentials" data-b="spiral">
+      <div class="in">
+        <h2><span>Technical</span> <span>foundations.</span></h2>
+        <div class="copy">
+          <div
+            class="fact"
+            data-at="1"
+            data-lit="@2020-12"
+            data-paint="almost 1"
+          >
+            <h3>B.S. Computer Engineering</h3>
+            <p class="when">
+              University of Hawaiʻi at Mānoa, graduated December 2020
+            </p>
+          </div>
+          <div
+            class="fact"
+            data-at="2"
+            data-lit="@2023-9"
+            data-paint="almost 1"
+          >
+            <h3>AWS Solutions Architect – Associate</h3>
+            <p class="when">Amazon Web Services, earned September 2023</p>
+          </div>
+          <div
+            class="fact"
+            data-at="3"
+            data-lit="@2023-8"
+            data-paint="almost 1"
+          >
+            <h3>AWS Cloud Practitioner</h3>
+            <p class="when">Amazon Web Services, earned August 2023</p>
+          </div>
         </div>
       </div>
     </section>
@@ -397,95 +492,6 @@
               development team.
             </li>
           </ul>
-        </div>
-      </div>
-    </section>
-
-    <section id="history" data-b="spiral">
-      <span class="was" id="exp"></span>
-      <div class="in">
-        <h2><span>My work history.</span></h2>
-        <div class="copy">
-          <p class="label">Work history</p>
-          <p class="lead">
-            Each role broadened the scope of what I took responsibility for—from
-            a first deployment to leading implementation and improving how teams
-            deliver.
-          </p>
-          <div class="fact" id="current" data-at="1" data-paint="spiral s3">
-            <h3>DevSecOps Software Engineer</h3>
-            <p class="when">
-              Pacific Impact Zone Solutions, October 2025 to present<span
-                id="tenure"
-              ></span>
-            </p>
-            <p class="bit" data-at="1" data-only data-lit="s3">
-              A dedicated DevSecOps role, bringing security and reliability into
-              the everyday delivery process.
-            </p>
-          </div>
-          <div class="fact" id="engineer" data-at="1" data-paint="spiral s2">
-            <h3>Software Engineer.</h3>
-            <p class="when">DataHouse, January 2021 to October 2025</p>
-            <p class="bit" data-at="2" data-only data-lit="s2">
-              I joined as a software engineer and grew into technical
-              architecture and tech-lead responsibilities across several projects.
-            </p>
-          </div>
-          <h3 data-at="3">From the beginning.</h3>
-          <div class="fact" id="beginning" data-at="1" data-paint="spiral s1">
-            <h3>Summer Intern</h3>
-            <p class="when">DataHouse, July to August 2020</p>
-            <p class="bit" data-at="3" data-only data-lit="s1">
-              I returned between school terms to support hardware tuning and regression testing across web and mobile
-              applications.
-            </p>
-          </div>
-          <div class="fact" data-at="1" data-paint="spiral s0">
-            <h3>CIMP Intern</h3>
-            <p class="when">DataHouse, January to May 2020</p>
-            <p class="bit" data-at="4" data-only data-lit="s0">
-              My first engineering role and first shipped system: leading
-              front-end development with mentors and interns, then helping put
-              the application’s hardware in place.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section id="credentials" data-b="spiral">
-      <div class="in">
-        <h2><span>Technical</span> <span>foundations.</span></h2>
-        <div class="copy">
-          <div
-            class="fact"
-            data-at="1"
-            data-lit="@2020-12"
-            data-paint="almost 1"
-          >
-            <h3>B.S. Computer Engineering</h3>
-            <p class="when">
-              University of Hawaiʻi at Mānoa, graduated December 2020
-            </p>
-          </div>
-          <div
-            class="fact"
-            data-at="2"
-            data-lit="@2023-9"
-            data-paint="almost 1"
-          >
-            <h3>AWS Solutions Architect – Associate</h3>
-            <p class="when">Amazon Web Services, earned September 2023</p>
-          </div>
-          <div
-            class="fact"
-            data-at="3"
-            data-lit="@2023-8"
-            data-paint="almost 1"
-          >
-            <h3>AWS Cloud Practitioner</h3>
-            <p class="when">Amazon Web Services, earned August 2023</p>
-          </div>
         </div>
       </div>
     </section>

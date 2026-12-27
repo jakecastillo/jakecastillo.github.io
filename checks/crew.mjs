@@ -119,8 +119,10 @@ const watch = () => {
       if (
         words.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]) &&
         !crew.behind(m.x, m.z)
-      )
+      ) {
         o.words[m.n] = (o.words[m.n] || 0) + 1;
+        o.why = `at ${m.x.toFixed(1)},${m.y.toFixed(1)},${m.z.toFixed(1)} screen ${x | 0},${y | 0} veil ${crew.veil[crew.cell(m.x, m.z)]} busy ${m.busy} job ${!!m.job} fly ${!!m.fly} down ${!!m.down}`;
+      }
     }
   };
   step();
@@ -148,13 +150,25 @@ await together(
         const s = await p.evaluate(() => {
           const s = window.seen;
           window.seen = null;
-          return { ...s, jobs: s.jobs.size, n: Math.floor(s.n / 5) };
+          return {
+            ...s,
+            jobs: s.jobs.size,
+            n: Math.floor(s.n / 5),
+            all: test.crew.all
+              .map(
+                (m) =>
+                  `${m.n}:${m.hidden ? "under" : m.on ? "up" : "floor"}${m.busy ? " busy" : ""}${m.job ? " job" : ""}`,
+              )
+              .join(" "),
+          };
         });
         const pc = (v) => Math.round((100 * v) / s.n),
           says = [];
         sum.jobs += s.jobs ? 1 : 0;
         if (!s.jobs && !/^skills/.test(i))
-          says.push("nobody worked on the build");
+          says.push(
+            `nobody worked on the build (${s.n} looks, robots ${s.all})`,
+          );
         if (s.load)
           says.push(
             `carried block inside another in ${s.load} looks (up to ${s.deep.toFixed(2)}): ${s.note}`,
@@ -165,7 +179,8 @@ await together(
           if (pc(v) > 8)
             says.push(`robot ${k} out of view ${pc(v)}% ${s.where}`);
         for (const [k, v] of Object.entries(s.words))
-          if (pc(v) > 0) says.push(`robot ${k} over the words ${pc(v)}%`);
+          if (pc(v) > 0)
+            says.push(`robot ${k} over the words ${pc(v)}% ${s.why}`);
         if (s.hole > 15) says.push("a hatch stays open behind its robot");
         if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);
       }

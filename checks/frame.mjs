@@ -59,7 +59,7 @@ await Promise.all(
       await p.waitForTimeout(120);
       await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
       await p.waitForTimeout(n ? 700 : 1300);
-      const [l, t, r, u, words] = await p.evaluate(() => {
+      const [l, t, r, u, words, near] = await p.evaluate((id) => {
         let a = [1e9, 1e9, -1e9, -1e9];
         // Blocks in the hands of a robot are on their way and do not count.
         const held = new Set([...test.crew.loads.values()].map((l) => l.id));
@@ -77,11 +77,26 @@ await Promise.all(
               Math.max(a[3], y),
             ];
           }
-        return [...a, test.words()];
-      });
+        // Close views run off the screen on purpose: beside the words on the side away from them, below the words a little on both.
+        const c = test.secs.find((s) => s.el.id === id).c,
+          stack = test.mode().stack;
+        return [
+          ...a,
+          test.words(),
+          stack
+            ? c.close
+              ? [0.05, 0.05]
+              : [0, 0]
+            : c.near
+              ? c.right
+                ? [0.3, 0]
+                : [0, 0.3]
+              : [0, 0],
+        ];
+      }, i);
       const { width: W, height: H } = options.viewport,
         says = [];
-      if (l < -2 || r > W + 2)
+      if (l < -2 - near[0] * (r - l) || r > W + 2 + near[1] * (r - l))
         says.push(
           `past the side (${Math.round(l)} to ${Math.round(r)} of ${W})`,
         );

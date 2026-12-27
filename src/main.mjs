@@ -104,8 +104,8 @@ const WHITE = "#fffdf8",
       g: "#c9b8ff",
       f: "#dbd0ff",
       R: 10,
-      y: 0.62,
-      p: 0.25,
+      y: 0.98,
+      p: 0.37,
       l: ["#fff4e4", 2.4, 0.6],
       k: ["#6df0b2", 26, 0, 2.4, 0],
       right: true,
@@ -139,29 +139,34 @@ const WHITE = "#fffdf8",
       g: "#ff7a45",
       f: "#ff925f",
       R: 8.6,
-      y: 0.45,
-      p: 0.18,
+      y: 0.25,
+      p: 0.12,
       l: ["#ffe2b8", 2.6, 0.6],
       k: ["#fff6e0", 0, 1, 3, 6],
       right: true,
+      near: 1.32,
+      close: 1.15,
     },
     arcade: {
       g: "#1d1544",
       f: "#2a1f60",
       R: 8,
-      y: 0.62,
-      p: 0.18,
+      y: -0.35,
+      p: 0.1,
       l: ["#b9c2ff", 1.3, 0.36],
       k: ["#7cc4ec", 60, 0, 5.4, 2.6],
+      near: 1.16,
     },
     car: {
       g: "#69d3c6",
       f: "#8cdfd5",
       R: 10,
-      y: 0.72,
-      p: 0.22,
+      y: 0.9,
+      p: 0.14,
       l: ["#fff4e4", 2.5, 0.62],
       right: true,
+      near: 1.3,
+      close: 1.2,
     },
     whole: {
       g: "#2440e0",
@@ -246,7 +251,7 @@ const bitsOf = (section) => {
   return { bits, boards };
 };
 const secs = [...document.querySelectorAll("main section")].map((el, i) => {
-  const { b, n, tone, g, x, y, p } = el.dataset,
+  const { b, n, tone, g, x, y, p, see } = el.dataset,
     head = el.querySelector("h1,h2"),
     look = n || (tone && b === "cube" ? tone : b);
   return {
@@ -272,6 +277,8 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
     turn: y === undefined ? undefined : +y,
     tip: p === undefined ? undefined : +p,
     apart: +(x || 0),
+    // What the opening cube shows here: "halves", hardware below and software above, or "one" block first and then the whole.
+    see,
     // The last piece has the stage to itself.
     alone: el.dataset.alone !== undefined,
   };
@@ -620,7 +627,7 @@ const S = { T: 0, f: 0, leg: null },
   goal = { T: 0, s: null, b: null },
   fx = ids.map(() => ({ sq: 1, gl: 0 })),
   pop = { v: 0 },
-  apart = { v: 0 },
+  apart = { v: 0, halves: false },
   // How far the other pieces have stepped back from the last one.
   aside = { v: 0 },
   // What the scroll position turns directly: the stage, and how far through its chapter the visitor is.
@@ -872,16 +879,21 @@ const posesAt = (T, v) => {
   all.forEach(([p], i) => stepBack(p, i, T, v));
   return all;
 };
+// Opens the cube: every block away from every other, or the upper half from the lower one.
+const spread = (p, v, halves) => {
+  if (halves) {
+    if (p[1] > 2) p[1] += v * 4.4;
+    return;
+  }
+  p[0] *= 1 + v;
+  p[1] = (p[1] - 0.5) * (1 + v) + 0.5;
+  p[2] *= 1 + v;
+};
 // What the robots have to walk around in a section: an opened cube takes more room.
 const posesFor = (s) => {
   const all = posesAt(Math.round(s.T), +s.alone),
     k = 1 + (s.apart || 0);
-  if (k > 1)
-    for (const [p] of all) {
-      p[0] *= k;
-      p[1] = (p[1] - 0.5) * k + 0.5;
-      p[2] *= k;
-    }
+  if (k > 1) for (const [p] of all) spread(p, k - 1, s.see === "halves");
   return all;
 };
 function route(A, B) {
@@ -1507,7 +1519,11 @@ function finish() {
   crew.settle(posesFor(s), sign, fig);
   if (still) return;
   if (s.apart)
-    animate(apart, { v: s.apart, duration: 900, ease: "outBack(1.2)" });
+    animate(Object.assign(apart, { halves: s.see === "halves" }), {
+      v: s.apart,
+      duration: 900,
+      ease: "outBack(1.2)",
+    });
   if (c.k && c.k[1]) animate(lamp, { intensity: c.k[1], duration: 700 });
   if (t < 7) {
     wave("center", 0.3, 26);
@@ -1541,11 +1557,13 @@ function finish() {
 }
 
 // ---- A new message
+let entered = 0;
 function enter(s, k = 0, late = false) {
   const old = goal.s,
     c = s.c,
     dur = still ? 1 : 1100;
   goal.s = s;
+  entered = time;
   crew.sign = null;
   asked = null;
   tapped.until = 0;
@@ -1601,9 +1619,13 @@ function enter(s, k = 0, late = false) {
   }
   crew.hands = !!s.apart;
   if (s.apart) crew.recall();
-  if (still) apart.v = s.apart;
+  if (still) Object.assign(apart, { v: s.apart, halves: s.see === "halves" });
   else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
-    animate(apart, { v: s.apart, duration: 900, ease: "outBack(1.2)" });
+    animate(Object.assign(apart, { halves: s.see === "halves" }), {
+      v: s.apart,
+      duration: 900,
+      ease: "outBack(1.2)",
+    });
 }
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
@@ -1657,7 +1679,14 @@ function marks(s, k, chapter) {
           t = document.createElement("span");
         a.href = "#" + id;
         t.textContent = name;
-        a.append(document.createElement("i"), t);
+        const chip = document.createElement("i"),
+          g = secs.find((q) => q.el.id === id).group;
+        // In the toolkit the squares have the colours of the pieces, so this row explains the cube.
+        if (g >= 0) {
+          chip.style.background = TRIM[g] ?? WHITE;
+          a.className = "of";
+        }
+        a.append(chip, t);
         return a;
       }),
     );
@@ -1712,6 +1741,31 @@ const PART = {
 const links = Object.fromEntries(
   [...document.querySelectorAll("nav a")].map((a) => [a.hash.slice(1), a]),
 );
+// How much of the page has been seen: a line under every chapter that fills, and on phones one line for all of it.
+let spans = null,
+  shown_ = "";
+function progress() {
+  if (!spans) {
+    const first = Object.keys(links)
+      .map((id) => [id, secs.find((s) => s.el.id === id)?.top])
+      .filter(([, y]) => y !== undefined)
+      .sort((a, b) => a[1] - b[1]);
+    spans = first.map(([id, y], n) => [
+      id,
+      y,
+      first[n + 1]?.[1] ?? secs.at(-1).end,
+    ]);
+  }
+  const part = (a, b) =>
+      Math.round(cl((scrollY - a) / (b - a), 0, 1) * 200) / 200,
+    now = spans.map(([, a, b]) => part(a, b)),
+    all = part(0, secs.at(-1).top),
+    key = now.join() + all;
+  if (key === shown_) return;
+  shown_ = key;
+  spans.forEach(([id], n) => links[id].style.setProperty("--done", now[n]));
+  document.querySelector("header").style.setProperty("--far", all);
+}
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
 let gk = "";
 const tint = document.querySelector("meta[name=theme-color]"),
@@ -1807,9 +1861,13 @@ function frameFor(
   tip = (s.tip ?? s.c.p) + (stack && s.T === 6 && s.group < 0 ? 0.3 : 0),
   room = s.room ?? 1,
 ) {
-  const [cx, cy, w0, h0] = s.view,
-    fw = w0 * room,
-    fh = h0 * room,
+  const [cx0, cy0, w0, h0] = s.view,
+    // Some builds come so near that they run off the outer side of the screen. The words keep their distance.
+    near = (stack ? s.c.close : s.c.near) ?? 1,
+    fw = w0 * room * near,
+    fh = h0 * room * near,
+    cx = stack ? cx0 : cx0 + ((s.c.right ? -1 : 1) * (fw - w0)) / 2,
+    cy = cy0 - (s.c.lift ?? 0) * (stack ? 0.5 : 1),
     all = posesFor(s).map(([p]) => p);
   // In the toolkit the piece in question leads, with whatever is left of the cube behind it.
   const show =
@@ -1868,6 +1926,17 @@ function frameFor(
     v.d *= Math.max((R - l) / (fw * W), (b - t) / (fh * H));
     v.cx += cx - (l + R) / 2 / W;
     v.cy += cy - (t + b) / 2 / H;
+    // Not under the menu, though.
+    if (near > 1 && !stack && k === 6) {
+      pose(v);
+      const high = Math.min(
+        ...show.map((p) => {
+          const far = cam.position.distanceTo(v3.set(...p));
+          return toPx(v3)[1] - (0.6 * H) / (FOV * far);
+        }),
+      );
+      v.cy += Math.max(0, 92 - high) / H;
+    }
   }
   return v;
 }
@@ -1919,9 +1988,15 @@ function outlook(s, mid, all) {
       // Whole pieces are in the picture or out of it, never cut by the edge.
       if (y + e > 0 && y - e < H)
         for (const edge of [0, W])
-          if (Math.abs(x - edge) < e) q += grid[i] === s.group ? 5 : 1.8;
+          if (Math.abs(x - edge) < e)
+            q += grid[i] === s.group ? 5 : s.alone ? 6 : stack ? 1.8 : 0.9;
       (grid[i] === s.group ? own : rest).push([x, y, e, far]);
     });
+    // The piece in question is the subject: large, and nothing that is still left over looks larger.
+    const size = own.reduce((m, o) => m + o[2], 0) / own.length,
+      others = rest.filter(([x, y]) => x > 0 && x < W && y > 0 && y < H);
+    q += Math.max(0, 0.05 - size / H) * (stack ? 90 : 900);
+    q += others.filter((o) => o[2] > size * 1.06).length * 0.12;
     // Nothing should stand in front of the piece itself.
     for (const m of own)
       if (
@@ -1938,10 +2013,55 @@ function outlook(s, mid, all) {
   }
   return best;
 }
+// While one part is meant, the camera leans towards it, as far as the whole build stays in the picture and off the words.
+function lean(s, k, v) {
+  const part = s.T > 6 && s.lit?.[k]?.has;
+  if (!part?.size || part.size > 48) return v;
+  const all = posesFor(s).map(([p]) => p),
+    own = all.filter((_, i) => part.has(i)),
+    c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
+    [cx, cy, w, h] = s.view,
+    x0 = (cx - w * 0.53) * W,
+    x1 = (cx + w * 0.53) * W,
+    y0 = (cy - h * 0.53) * H,
+    // In front of the build there is still some floor for the robots.
+    y1 = Math.max((cy + h / 2) * H, safe - (stack ? 74 : 90));
+  for (const f of [1, 0.75, 0.5, 0.25]) {
+    const q = {
+      ...v,
+      tx: v.tx + (c[0] - v.tx) * 0.6 * f,
+      ty: v.ty + (c[1] - v.ty) * 0.6 * f,
+      tz: v.tz + (c[2] - v.tz) * 0.6 * f,
+      d: v.d * (1 - 0.24 * f),
+    };
+    for (let n = 0; n < 3; n++) {
+      pose(q);
+      let l = 1e9,
+        t = 1e9,
+        r = -1e9,
+        b = -1e9;
+      for (const p of all) {
+        const [x, y] = toPx(v3.set(...p)),
+          e = (0.72 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+        l = Math.min(l, x - e);
+        r = Math.max(r, x + e);
+        t = Math.min(t, y - e);
+        b = Math.max(b, y + e);
+      }
+      if (r - l > x1 - x0 || b - t > y1 - y0) break;
+      const dx = Math.max(0, x0 - l) - Math.max(0, r - x1),
+        dy_ = Math.max(0, y0 - t) - Math.max(0, b - y1);
+      if (Math.abs(dx) + Math.abs(dy_) < 1) return q;
+      q.cx += dx / W;
+      q.cy += dy_ / H;
+    }
+  }
+  return v;
+}
 // Tells the robots what the settled view will look like.
 function survey() {
   const s = goal.s;
-  Object.assign(goalV, frameFor(s));
+  Object.assign(goalV, lean(s, goal.b?.k ?? 0, frameFor(s)));
   // As it will look in the middle of this step.
   const c = s.chapter,
     b = goal.b ?? s.steps[0],
@@ -1993,6 +2113,60 @@ const py_ = new Float32Array(64),
   vel = new Float32Array(64),
   hits = [],
   CHALK = lin("#efe9dd"),
+  // The machine below, and what runs on it above.
+  HALVES = {
+    has: new Set(ids.filter((i) => poseAt(M, 0, i)[0][1] < 2)),
+    hue: lin("#2b2b3a"),
+    rest: lin("#7cc4ec"),
+  },
+  // First the one block somebody writes, then the whole it belongs to.
+  ONE = {
+    has: new Set(
+      ids
+        .map((i) => [i, poseAt(M, 0, i)[0]])
+        .sort(
+          ([, a], [, b]) =>
+            Math.hypot(a[0] + 1.5, a[1] - 2.5, a[2] - 1.5) -
+            Math.hypot(b[0] + 1.5, b[1] - 2.5, b[2] - 1.5),
+        )
+        .slice(0, 1)
+        .map(([i]) => i),
+    ),
+    hue: lin("#ffc233"),
+  },
+  // How a signal runs through a part while it is meant: along a direction, as bars that go up and down, or block by block.
+  RUN = {
+    up: [0, 1, 0],
+    down: [0, -1, 0],
+    rack: [0, 1, 0],
+    cloud: [1, 0, 0],
+    chest: "bars",
+    arm: [1, 1, 0],
+    head: [1, 0, 0],
+    eye: [1, 0, 0],
+    post: [0, 1, 0],
+    beam: [0, 1, 0],
+    light: [0, 1, 0],
+    belt: [1, 0, 0],
+    desk: "bars",
+    monitor: "bars",
+    base: "check",
+    weight: "check",
+    mast: [0, 1, 0],
+    cab: [0, 1, 0],
+    jib: [1, 0, 0],
+    hook: [1, 0, 0],
+    load: [1, 0, 0],
+    peak: [1, 0, 0],
+  },
+  signal = (tag, p, i) => {
+    const way = RUN[tag];
+    if (!way) return 0;
+    if (way === "bars") return 0.5 * Math.sin(time * 1.6 + i * 2.1) ** 2;
+    if (way === "check") return i % 7 === Math.floor(time * 2) % 7 ? 0.5 : 0;
+    const at = way[0] * p[0] + way[1] * p[1];
+    return 0.55 * Math.max(0, Math.sin(at * 0.85 - time * 2.6)) ** 5;
+  },
   PIECES = GROUPS.map((_, g) => ({
     has: new Set(ids.filter((i) => grid[i] === g)),
     hue: g === 6 ? lin(TRIM[6]) : null,
@@ -2016,6 +2190,41 @@ const beam = new T.Mesh(
 beam.position.set(0, 2.5, 0);
 beam.visible = false;
 scene.add(beam);
+// The crane really carries its load: a rope from the arm to the hook, and four from there to the stack.
+const ropes = new T.Group();
+{
+  const at = (tag) =>
+      ids
+        .filter((i) => M.tags.crane[i] === tag)
+        .map((i) => poseAt(M, 7 + FIGS.indexOf("crane"), i)[0]),
+    [hook] = at("hook"),
+    load = at("load"),
+    top = Math.max(...load.map((p) => p[1])),
+    upper = load.filter((p) => p[1] > top - 0.3),
+    xs = upper.map((p) => p[0]),
+    m = new T.MeshStandardMaterial({ color: "#2b2b3a", roughness: 0.8 }),
+    rope = (a, b) => {
+      const d = new T.Vector3().subVectors(b, a),
+        q = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, d.length(), 6), m);
+      q.position.copy(a).addScaledVector(d, 0.5);
+      q.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        d.clone().normalize(),
+      );
+      q.castShadow = true;
+      ropes.add(q);
+    },
+    v = (x, y, z) => new T.Vector3(x, y, z);
+  rope(v(hook[0], hook[1] + 0.45, hook[2]), v(hook[0], hook[1] + 0.9, hook[2]));
+  for (const x of [Math.min(...xs) - 0.4, Math.max(...xs) + 0.4])
+    for (const z of [-0.4, 0.4])
+      rope(
+        v(hook[0], hook[1] - 0.45, hook[2]),
+        v(x, top + 0.48, upper[0][2] + z),
+      );
+}
+ropes.visible = false;
+scene.add(ropes);
 const m4 = new T.Matrix4(),
   bx = new T.Box3(
     new T.Vector3(-0.49, -0.49, -0.49),
@@ -2100,9 +2309,10 @@ const SLACK = 0.06,
   STEP = 0.55,
   // The very first one is shorter: one ordinary swipe has to show that something happens.
   FIRST = 0.45,
-  BUILD = 0.85;
+  BUILD = 0.7;
 let beats = [];
 function lengths() {
+  spans = null;
   let y = 0,
     chapter = null;
   beats = [];
@@ -2232,6 +2442,7 @@ function draw(t) {
     if (hand.c && !still) V.y += hand.y - g_.y;
     Object.assign(hand, g_);
   }
+  progress();
   const near = still ? 1 : 1 - Math.exp(-dt / 0.08),
     moved_ = (g_.u - hand.u) * near;
   hand.u += moved_;
@@ -2258,10 +2469,14 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   const lit =
-    s.group < 0
-      ? s.lit[k]
-      : // In the toolkit it is one of the seven pieces.
-        PIECES[s.group];
+    s.see === "halves"
+      ? HALVES
+      : s.see === "one"
+        ? !still && time - entered < 2.2
+          ? ONE
+          : null
+        : // In the toolkit it is one of the seven pieces.
+          (PIECES[s.group] ?? s.lit[k]);
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2284,10 +2499,7 @@ function draw(t) {
         : p0.slice();
     if (aside.v && !l) stepBack(pp, i, S.T, aside.v);
     if (apart.v && S.T < 0.01) {
-      const k = 1 + apart.v;
-      pp[0] *= k;
-      pp[1] = (pp[1] - 0.5) * k + 0.5;
-      pp[2] *= k;
+      spread(pp, apart.v, apart.halves);
     }
     data.set(q, 256 + o);
     const wk =
@@ -2305,7 +2517,14 @@ function draw(t) {
       pp[2] = w.p[2];
       data[o + 3] = w.s * mv.amt * x.sq;
       wu = w.u;
-    } else data[o + 3] = x.sq * dip;
+    } else {
+      // Pieces that step back for the last one get smaller on the way, until nothing of them is left at the edge.
+      const gone =
+        aside.v && !l && BACK[grid[i]] && S.T > 5.5 && S.T <= 6
+          ? sm(cl(aside.v * sm((S.T - 5.5) * 2) * 1.8 - 0.8, 0, 1))
+          : 0;
+      data[o + 3] = x.sq * dip * (1 - gone);
+    }
     if (stood && !M.work[stood]) pp[1] += drop.v;
     if (stood === "lock" && M.tags.lock[i] === "shackle") pp[1] += lift.v;
     data[o] = pp[0];
@@ -2366,19 +2585,22 @@ function draw(t) {
     }
     // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
     {
-      const now = fig || (s.group >= 0 && !l) ? lit : null,
+      const now =
+          fig || ((s.group >= 0 || (s.see && S.T < 0.01)) && !l) ? lit : null,
         mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
         off =
           !now || mine || busy_
             ? 0
-            : s.group >= 0
-              ? 0.72
-              : fig !== "spiral"
-                ? 0.8
-                : now.hue
-                  ? 0.45
-                  : 0.62,
+            : now.rest
+              ? 0.85
+              : s.group >= 0
+                ? 0.72
+                : fig !== "spiral"
+                  ? 0.8
+                  : now.hue
+                    ? 0.45
+                    : 0.62,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!(mine && now.hue) - tone[i]) * soon;
@@ -2387,10 +2609,15 @@ function draw(t) {
       if (tone[i] > 0.004 && now?.hue) {
         hue = now.hue.map((v, a) => hue[a] * (1 - tone[i]) + v * tone[i]);
         g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
+        if (fig && !still) {
+          const lift_ = signal(M.tags[fig][i], pp, i) * tone[i];
+          hue = hue.map((v) => v + (1 - v) * lift_);
+          g += lift_ * 0.5;
+        }
       }
       if (dim[i] > 0.004) {
         const h = U.uFl.value,
-          to_ = fig === "spiral" ? [h.x, h.y, h.z] : CHALK;
+          to_ = now?.rest ?? (fig === "spiral" ? [h.x, h.y, h.z] : CHALK);
         hue = to_.map((v, a) => hue[a] + (v - hue[a]) * dim[i]);
         g *= 1 - dim[i];
       }
@@ -2415,6 +2642,7 @@ function draw(t) {
     hits.length = 0;
   }
   alarmed = alarm;
+  ropes.visible = fig === "crane";
   beam.visible = fig === "gate" && !still;
   if (beam.visible) {
     beam.material.color.set(alarm ? "#f4532e" : "#6df0b2");
@@ -3098,6 +3326,10 @@ document.fonts.ready.then(() => {
     animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
     // At the very start the blocks are still apart, and close to the cube.
     if (live && S.T === 0 && !goal.s.i && !goal.s.apart)
-      animate(apart, { v: [0.42, 0], duration: 1500, ease: "inOut(3)" });
+      animate(Object.assign(apart, { halves: false }), {
+        v: [0.42, 0],
+        duration: 1500,
+        ease: "inOut(3)",
+      });
   }
 });
