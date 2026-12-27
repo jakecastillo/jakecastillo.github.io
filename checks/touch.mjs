@@ -314,6 +314,17 @@ const jobs = {
       (await data.getAttribute("aria-pressed")) === "true",
       "an open group does not say so",
     );
+    // Whatever the number on the button promises can be seen in the cube, but for a block or two at the back.
+    for (const b of await p.locator("[data-shelf]").all()) {
+      if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+      await p.waitForTimeout(1300);
+      const [seen, all] = await p.evaluate(() => test.rack());
+      need(
+        seen >= all - 2,
+        `${await b.textContent()}: only ${seen} of ${all} blocks can be seen`,
+      );
+    }
+    await data.click();
     await data.press("Enter");
     on = await names();
     need(on[0]?.startsWith("Pick"), `a closed group still shows "${on}"`);
@@ -533,12 +544,12 @@ const jobs = {
     await p.waitForTimeout(500);
     const s = await p.evaluate(() => ({
       live: document.documentElement.classList.contains("live"),
-      pressed: document.getElementById("plain").getAttribute("aria-pressed"),
+      pressed: document.getElementById("plain").textContent.trim(),
       wide: document.documentElement.scrollWidth <= innerWidth,
       near: document.getElementById("security").getBoundingClientRect().top,
     }));
     need(
-      !s.live && s.pressed === "true",
+      !s.live && s.pressed === "Show the build",
       "Text only does not switch the scene off",
     );
     need(s.wide, "the plain page scrolls sideways");

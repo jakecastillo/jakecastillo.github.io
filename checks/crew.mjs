@@ -91,8 +91,14 @@ const watch = () => {
       }
     }
     for (const m of crew.all) {
-      // A hatch closes behind its robot.
-      o.open[m.n] = !m.hidden && m.hatch.scale.x > 0.05 ? o.open[m.n] + 1 : 0;
+      // A hatch closes behind its robot, whether that is above or below, and never opens in the middle of the words.
+      const gap = m.hatch.visible && m.hatch.scale.x > 0.05;
+      o.open[m.n] = gap ? o.open[m.n] + 1 : 0;
+      if (gap && words.length) {
+        const [x, y] = test.toPx([m.hatch.position.x, 0, m.hatch.position.z]);
+        if (words.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]))
+          o.ink = (o.ink ?? 0) + 1;
+      }
       o.hole = Math.max(o.hole, o.open[m.n]);
       if (m.hidden) continue;
       const k = crew.big,
@@ -184,7 +190,8 @@ await together(
         for (const [k, v] of Object.entries(s.words))
           if (pc(v) > 0)
             says.push(`robot ${k} over the words ${pc(v)}% ${s.why}`);
-        if (s.hole > 15) says.push("a hatch stays open behind its robot");
+        if (s.hole > 12) says.push("a hatch stays open behind its robot");
+        if (s.ink) says.push(`a hatch opens in the words (${s.ink} looks)`);
         if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);
       }
       const c = await p.evaluate(() => test.crew.stats);

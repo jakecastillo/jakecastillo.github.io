@@ -98,8 +98,7 @@ header button {
 header a:hover,
 header button:hover,
 header [aria-current],
-header [aria-expanded="true"],
-header [aria-pressed="true"] {
+header [aria-expanded="true"] {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 7px;
@@ -403,7 +402,7 @@ html:not(.live) .shelf,
   font-weight: 500;
   margin-left: 0.2em;
 }
-/* The square of a closed entry has the colour of its part. Open, the whole entry has it. */
+/* The square of a closed entry has the colour of its part. Open, the whole entry has it, and the square is filled like the one in the menu. */
 .live .fact:has([data-only]) h3::before {
   content: "";
   display: inline-block;
@@ -412,6 +411,9 @@ html:not(.live) .shelf,
   margin-right: 0.55em;
   background: var(--p);
   box-shadow: 0 0 0 1.5px currentColor;
+}
+.live .fact.here h3::before {
+  background: currentColor;
 }
 .shelf button {
   margin: 0 4px 6px 0;
@@ -913,6 +915,11 @@ html.live {
   }
 }
 @media (max-width: 760px) {
+  /* Room for a thumb. */
+  .shelf button {
+    min-height: 44px;
+    margin: 0 5px 5px 0;
+  }
   .live .go {
     gap: 0 14px;
     font-size: 0.93em;

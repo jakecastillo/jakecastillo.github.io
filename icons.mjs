@@ -84,6 +84,7 @@ const WORDS = {
   // On blocks a plain tick reads better than one in a box.
   check: "b:check",
   x: "b:x",
+  "radio-button": "b:radio-button",
 };
 function draw(source) {
   const [, kind, name] = source.match(/^(.):(.+)$/);

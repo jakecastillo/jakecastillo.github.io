@@ -718,6 +718,8 @@ const S = { T: 0, f: 0, leg: null },
   hand = { y: 0, u: 0, c: null },
   // How far each block has stepped back in favour of the part the words are about.
   dim = new Float32Array(64),
+  // How small a block has become to make room for the open group of the toolkit.
+  shrunk = new Float32Array(64),
   // How far a piece of the toolkit is from being there.
   gone = new Float32Array(64),
   // How much of the colour of the board a block has taken on.
@@ -1600,7 +1602,7 @@ function finish() {
   crew.arrive();
   survey();
   crew.fixed = M.work[fig];
-  crew.hands = !!s.apart;
+  crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
   if (still) return;
   if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
@@ -1695,8 +1697,8 @@ function enter(s, k = 0) {
       duration: still ? 1 : 300,
     });
   }
-  crew.hands = !!s.apart;
-  if (s.apart) crew.recall();
+  crew.hands = loose(s);
+  if (loose(s)) crew.recall();
   if (still) Object.assign(apart, openAs(s));
   else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
     animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
@@ -1706,7 +1708,7 @@ const TOPICS = {
   work: [
     ["Overview", "work"],
     ["Architecture", "architecture"],
-    ["Applications & AI", "ai-work"],
+    ["Applications & AI", "ai-work", "Apps & AI"],
     ["Delivery", "delivery"],
     ["Security", "security"],
     ["Technical leadership", "lead-work"],
@@ -1770,23 +1772,22 @@ function marks(s, k, chapter) {
       box.append(a);
     }
   }
-  list.forEach(([, ...ids], n) => {
+  list.forEach(([name, id, short], n) => {
     const a = box.children[n],
-      on = ids.includes(s.el.id);
+      on = id === s.el.id;
+    // On a phone the name of the next topic has less room.
+    a.querySelector("span").textContent = stack && !on && short ? short : name;
     if (on) a.setAttribute("aria-current", "true");
     else a.removeAttribute("aria-current");
     a.querySelector("b")?.remove();
     if (!on) return;
-    const own = ids.map((id) => secs.find((q) => q.el.id === id)),
-      all = own.reduce((m, q) => m + q.n, 0);
-    if (all < 2) return;
+    if (s.n < 2) return;
     const b = document.createElement("b");
     b.setAttribute("aria-hidden", "true");
-    b.append(...Array.from({ length: all }, () => document.createElement("i")));
-    b.dataset.from = own.slice(0, own.indexOf(s)).reduce((m, q) => m + q.n, 0);
+    b.append(...Array.from({ length: s.n }, () => document.createElement("i")));
     a.append(b);
   });
-  ticks(k);
+  ticks(k, s);
   // On phones the row is longer than the screen: the present topic comes to the middle.
   const a = box.querySelector("[aria-current]");
   if (a)
@@ -1796,12 +1797,12 @@ function marks(s, k, chapter) {
       behavior: still ? "instant" : "smooth",
     });
 }
-function ticks(k) {
+function ticks(k, s) {
   const b = $("marks").querySelector("b");
-  if (b)
-    [...b.children].forEach((e, n) =>
-      e.classList.toggle("on", n <= +b.dataset.from + k),
-    );
+  if (b) [...b.children].forEach((e, n) => e.classList.toggle("on", n <= k));
+  // A filled square means "here", in the menu and on the entries.
+  for (const e of s.boards)
+    if (e.entry) e.el.classList.toggle("here", e.entry.at === k);
 }
 // The chapter of every section, and of the entry in the career that has an address of its own.
 const PART = {
@@ -2372,16 +2373,18 @@ function pick(x, y) {
   let b = -1,
     bd = 1e9;
   for (let i = 0; i < 64; i++) {
+    const size = data[i * 4 + 3];
+    if (size < 0.05) continue;
     m4.compose(
       v3.set(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]),
       q4.fromArray(data, 256 + i * 4),
-      one,
+      one.setScalar(size),
     );
     const o = v3.setFromMatrixPosition(m4).distanceTo(ray.ray.origin);
     if (o > bd + 2) continue;
     lr.copy(ray.ray).applyMatrix4(m4.invert());
     if (lr.intersectBox(bx, hitp)) {
-      const d = hitp.distanceTo(lr.origin);
+      const d = hitp.distanceTo(lr.origin) * size;
       if (d < bd) {
         bd = d;
         b = i;
@@ -2525,7 +2528,7 @@ function draw(t) {
     sign.step(k);
     survey();
     light(s, k);
-    ticks(k);
+    ticks(k, s);
   }
   if (changed) {
     enter(s, k);
@@ -2578,6 +2581,7 @@ function draw(t) {
       s.el.id === "toolkit" && shelf >= 0 && S.T === goal.T
         ? { has: RACKS[shelf] }
         : null;
+  ajar += (+!!(racks && !l) - ajar) * (still ? 1 : 1 - Math.exp(-dt * 8));
   // To tell what is given from what is only assumed, the blocks move apart.
   // As long as the blocks are a cube they show which tools they are.
   const cube_ = (t) => t <= 6 || t >= WHOLE,
@@ -2637,7 +2641,23 @@ function draw(t) {
       // In the toolkit a piece is only there from the step on that needs it.
       const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
       gone[i] += (none - gone[i]) * (still ? 1 : 1 - Math.exp(-dt * 5));
-      data[o + 3] = x.sq * dip * (gone[i] > 0.98 ? 0 : 1 - gone[i]);
+      // With a group open the others shrink, so that all of its blocks can be seen, also those in the middle.
+      shrunk[i] +=
+        (+!!(racks && !l && !racks.has.has(i)) - shrunk[i]) *
+        (still ? 1 : 1 - Math.exp(-dt * 9));
+      data[o + 3] =
+        x.sq *
+        dip *
+        (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
+        (1 - 0.68 * shrunk[i]);
+    }
+    if (ajar > 0.001) {
+      // All move apart alike, so nothing can touch, and there is something to see behind the ones in front.
+      const far = 1 + 0.11 * ajar;
+      pp[0] *= far;
+      pp[1] = 0.5 - 0.17 * ajar + (pp[1] - 0.5) * far;
+      pp[2] *= far;
+      data[o + 3] *= 1 - 0.34 * ajar;
     }
     if (stood && !M.work[stood]) pp[1] += drop.v;
     if (stood === "lock" && M.tags.lock[i] === "shackle") pp[1] += lift.v;
@@ -2851,6 +2871,21 @@ function draw(t) {
     if (ray.ray.intersectPlane(gp, aim) && aim.length() < 40) see = aim;
   }
   crew.update(dt, crew.track ? crew.track() : 0, V.y + turn, see);
+  // In the middle of the words there is no hole, wherever the camera is on its way: whoever stands there just sinks into the floor.
+  for (const { hatch } of crew.all)
+    if (hatch.visible) {
+      const [x, y] = toPx(v3.set(hatch.position.x, 0, hatch.position.z)),
+        e = (hatch.scale.x * H) / (FOV * V.d);
+      hatch.visible = !sign
+        .print()
+        .some(
+          (w) =>
+            x > w[0] - e &&
+            x < w[2] + e &&
+            y > w[1] - e / 2 &&
+            y < w[3] + e / 2,
+        );
+    }
   other.print();
   mask(sign.print());
   ground();
@@ -3095,11 +3130,19 @@ function scatter(own, list, put) {
   }
 }
 // The group that is open in the list of all tools. The others step back in the cube.
-let shelf = -1;
+let shelf = -1,
+  // How far the cube has moved apart for it.
+  ajar = 0;
+// While the blocks stand apart nobody takes one of them.
+const loose = (s) => !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
 const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
 const shelves = [...document.querySelectorAll("[data-shelf]")];
 const openShelf = (k) => {
   shelf = k;
+  if (goal.s) {
+    crew.hands = loose(goal.s);
+    if (crew.hands) crew.recall();
+  }
   for (const b of shelves)
     b.setAttribute("aria-pressed", `${+b.dataset.shelf === k}`);
   for (const p of document.querySelectorAll("[data-of]"))
@@ -3113,7 +3156,7 @@ let posted = [];
 // The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
 const sideAt = (i, side) => {
   const p = new T.Vector3();
-  p.setComponent(side >> 1, side & 1 ? 0.5 : -0.5)
+  p.setComponent(side >> 1, (side & 1 ? 0.5 : -0.5) * data[i * 4 + 3])
     .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
     .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3)));
   return toPx(p);
@@ -3289,7 +3332,11 @@ function signpost(now) {
     if (!kept || time > (p.n.look ?? 0)) {
       const long = ([i, side]) => {
         const [a, b] = sideAt(i, side);
-        return Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
+        // Rather a longer line to a block with a sign than a short one to a block that shows something else.
+        return (
+          Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5) *
+          (wish[i] >= 0 ? 0.25 : 1)
+        );
       };
       p.n.look = time + 0.8;
       let near = kept ? long(p.n.end) * 0.6 : 1e9;
@@ -3705,7 +3752,8 @@ function mode() {
   }
   // After a failure the same button brings the scene back.
   $("plain").hidden = !ok && !plain && !broken;
-  $("plain").setAttribute("aria-pressed", plain || broken);
+  // It says what it does, not what is on.
+  $("plain").textContent = plain || broken ? "Show the build" : "Text only";
   // On the text page it keeps its place, so that the menu does not move away under the pointer.
   $("snd").hidden = !ok && !plain;
   if (!ok) {
@@ -3862,6 +3910,13 @@ window.test = {
   },
   // Everything the words of the section on screen cover, as [left, top, right, bottom].
   words: () => sign.print(),
+  // How many blocks of the open group can be seen, and how many it has.
+  rack: () => [
+    [...RACKS[shelf]].filter((i) =>
+      [0, 1, 2, 3, 4, 5].some((side) => seen(i, side)),
+    ).length,
+    RACKS[shelf].size,
+  ],
   // The names on the build: what they say, where they stand, and whether their line ends on the right part.
   names: () =>
     posted
