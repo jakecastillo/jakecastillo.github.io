@@ -124,6 +124,11 @@ export const partsOf = (build, names) =>
   new Set(
     ids.filter((i) =>
       names.some((n) => {
+        // The front of the big robot is a screen of three rows and four columns.
+        if (n === "belly") {
+          const [, y, z] = poseAt(M, 7 + FIGS.indexOf("robot"), i)[0];
+          return z > 0.4 && y > 2 && y < 5;
+        }
         if (n[0] !== "@") return String(M.tags[build][i]) === n;
         const [y, m, half] = n.slice(1).split(/[-/]/).map(Number),
           // Seven months of internships in 2020, then from 2021 on without a gap. December 2020 is the first step after them.

@@ -373,6 +373,9 @@ function timing(s, way) {
   }
   s.n = 1 + Math.max(...bits.map((b) => b.at), ...boards.map((b) => b.turn));
   s.lit = [];
+  // What the first words of a section are about, where it is not the whole.
+  if (s.el.dataset.lit)
+    s.lit[0] = { has: partsOf(s.el.dataset.b, s.el.dataset.lit.split(" ")) };
   for (const b of boards)
     if (b.turn >= 0)
       s.lit[b.turn] = {
@@ -950,6 +953,8 @@ const spread = (p, { all, halves, core, floors }) => {
     (inner ? 1.5 : y - 0.5) * core +
     (y > 2 ? halves * 4.4 : 0);
 };
+// How far the blocks move apart where constraints are told from assumptions.
+const SORT = 0.16;
 // The amounts for a section, or for the closed cube.
 const openAs = (s) => {
   const to = { all: 0, halves: 0, core: 0, floors: 0 };
@@ -960,6 +965,9 @@ const openAs = (s) => {
 const posesFor = (s) => {
   const all = posesAt(Math.round(s.T), +s.alone);
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
+  // This one opens at its first step, and the camera keeps the room for that.
+  if (s.el.id === "person")
+    for (const [p] of all) spread(p, { ...openAs(null), all: SORT });
   return all;
 };
 function route(A, B) {
@@ -2232,6 +2240,18 @@ const py_ = new Float32Array(64),
   },
   signal = (tag, p, i) => {
     const way = RUN[tag];
+    // The belly shows a chart: columns that grow and shrink on a dark screen.
+    if (tag === "chest" || tag === "body") {
+      const n = Math.round(p[0] + 1.5);
+      return p[1] - 2.1 < 1 + 2 * Math.sin(time * 0.6 + n * 1.35) ** 2
+        ? 0.08
+        : -0.72;
+    }
+    // What happened runs through the head, column by column, and then once more.
+    if (tag === "head" || tag === "eye")
+      return Math.floor((time * 2.4) % 6) === Math.round(p[0] + 1.5)
+        ? 0.62
+        : -0.2;
     if (!way) return 0;
     if (way === "bars") return 0.5 * Math.sin(time * 1.6 + i * 2.1) ** 2;
     if (way === "check") return i % 7 === Math.floor(time * 2) % 7 ? 0.5 : 0;
@@ -2298,15 +2318,27 @@ const ropes = new T.Group();
 ropes.visible = false;
 scene.add(ropes);
 // What some parts do while the words are about them: the crane lowers its load and lifts it again, the robot waves, and the last piece is tried in its place.
-const acts = new Float32Array(64),
+const sort = { all: 0, halves: 0, core: 0, floors: 0 },
+  acts = new Float32Array(64),
   HOOK = ids.find((i) => M.tags.crane[i] === "hook"),
   LOOSE = M.legs.at(-1).loose,
+  // The foot of the crane, once around.
+  ROUND = ids
+    .filter((i) => M.tags.crane[i] === "base")
+    .map((i) => [poseAt(M, 7 + FIGS.indexOf("crane"), i)[0], i])
+    .sort(([a], [b]) => Math.atan2(a[2], a[0]) - Math.atan2(b[2], b[0]))
+    .map(([, i]) => i),
   swing = () => 0.5 - 0.5 * Math.cos(time * 1.15);
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (fig === "crane" && (tag === "hook" || tag === "load"))
     p[1] -= 0.8 * swing() * k;
-  else if (fig === "spiral" && goal.s.el.id === "credentials") {
+  else if (tag === "base") {
+    // One after the other is taken up, looked at and put back.
+    const at = (time * 0.9) % ROUND.length;
+    if (ROUND[Math.floor(at)] === i)
+      p[1] += 0.75 * Math.sin(Math.PI * (at % 1)) ** 2 * k;
+  } else if (fig === "spiral" && goal.s.el.id === "credentials") {
     // Steps that were earned come out of the stair.
     const r = Math.hypot(p[0], p[2]) || 1,
       by = 1.3 * k;
@@ -2595,6 +2627,11 @@ function draw(t) {
             : null
           : // In the toolkit it is one of the seven pieces.
             (PIECES[s.group] ?? s.lit[k]);
+  // To tell what is given from what is only assumed, the blocks move apart.
+  const sorting = fig === "almost" && s.el.id === "person" && !k ? SORT : 0;
+  sort.all = still
+    ? sorting
+    : sort.all + (sorting - sort.all) * (1 - Math.exp(-dt * 5));
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2619,6 +2656,7 @@ function draw(t) {
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
+    if (sort.all > 0.001) spread(pp, sort);
     {
       const part = fig && !still && lit?.has.has(i) ? 1 : 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
@@ -2736,8 +2774,10 @@ function draw(t) {
         g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
         if (fig && !still) {
           const lift_ = signal(M.tags[fig][i], pp, i) * tone[i];
-          hue = hue.map((v) => v + (1 - v) * lift_);
-          g += lift_ * 0.5;
+          hue = hue.map((v) =>
+            lift_ > 0 ? v + (1 - v) * lift_ : v * (1 + lift_),
+          );
+          g = Math.max(0, g + lift_ * 0.5);
         }
       }
       if (dim[i] > 0.004) {

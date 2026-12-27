@@ -48,7 +48,7 @@ const visit = async ([name, engine]) => {
     // Before the scene is up every page is the plain one, so give it its time. In WebKit it is known not to come.
     await p
       .waitForFunction(() => window.ready, null, {
-        timeout: name === "webkit" ? 6000 : 20000,
+        timeout: name === "webkit" ? 2000 : 20000,
       })
       .catch(() => {});
     // Where the scene cannot start, as in WebKit without a window, the plain page has to be there, whole and in its own colours.
