@@ -277,7 +277,7 @@ const jobs = {
       await p.waitForTimeout(900);
       const [at, mark] = await p.evaluate(() => [
         test.goal.s.el.id,
-        document.querySelector("nav [aria-current]")?.textContent,
+        document.querySelector("#panel nav [aria-current]")?.textContent,
       ]);
       need(
         at === hash && mark === text,

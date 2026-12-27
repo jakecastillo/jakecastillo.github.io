@@ -418,7 +418,7 @@ const jobs = {
         await p.tap("#menu");
       }
       // Tapping next to it and scrolling on both close the menu, and the tap does nothing else.
-      const shown = () => p.locator("nav").isVisible();
+      const shown = () => p.locator("#panel nav").isVisible();
       await go(p, "work");
       await p.waitForTimeout(5000);
       await p.tap("#menu");
@@ -659,8 +659,16 @@ const jobs = {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(90);
       need(
-        (await p.locator("nav [aria-current]").count()) === 1,
+        (await p.locator("#panel nav [aria-current]").count()) === 1,
         `the menu does not show section ${i}`,
+      );
+      // Chapters with several topics show which one it is.
+      need(
+        await p.evaluate(() => {
+          const m = document.getElementById("marks");
+          return m.hidden || m.querySelectorAll("a[aria-current]").length === 1;
+        }),
+        `the marks do not show section ${i}`,
       );
     }
     for (const width of [764, 900]) {

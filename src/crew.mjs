@@ -427,7 +427,7 @@ export class Crew {
         });
       m.path[0] = [m.x, m.z];
       // No way out, or one that leads across the words: down the hatch, and up again once it is quiet.
-      const across = path.slice(5).some((c) => this.veil[c] > 6);
+      const across = path.slice(3).some((c) => this.veil[c] > 6);
       if (path.hits > (full ? 0 : 1) || (across && !full)) {
         this.stats.trapped++;
         m.path = null;
@@ -804,6 +804,9 @@ export class Crew {
       wide = load ? 0.95 : 0.6;
     this.stats.hatch++;
     m.hidden = true;
+    // Out of a jump straight through the hatch: the landing would lift it up again.
+    m.down = null;
+    const from = m.y;
     m.hatch.position.set(m.x, -0.004, m.z);
     animate(m.hatch, {
       scaleX: wide,
@@ -811,7 +814,8 @@ export class Crew {
       duration: 160,
       ease: "outBack",
     });
-    for (let t = 0; t < 0.22; t += yield) m.y = -deep * ease(t / 0.22);
+    for (let t = 0; t < 0.22; t += yield)
+      m.y = from - (deep + from) * ease(t / 0.22);
     m.y = -deep;
     yield* this.emerge(m, to, load);
   }
@@ -1715,17 +1719,30 @@ export class Crew {
     this.next = this.time() + 0.5;
   }
   place() {
-    const spots = [];
+    const spots = [],
+      // In front of the build, as the visitor sees it.
+      c = Math.cos(this.facing),
+      s_ = Math.sin(this.facing);
     this.all.forEach((m) => (m.dest = [99, 99]));
     for (const m of this.all) {
       const s =
-        this.spot(m, [-4, 3, 5.5, -1.5][m.n], [2, 4.5, 2, 5][m.n]) || spots[0];
+        this.spot(
+          m,
+          ...[
+            [-3.6, 4.4],
+            [0.9, 5.6],
+            [3.9, 4.6],
+            [-1.6, 5.4],
+          ]
+            .slice(m.n, m.n + 1)
+            .map(([x, z]) => [x * c + z * s_, z * c - x * s_])[0],
+        ) || spots[0];
       if (!s) continue;
       spots.push(s);
       m.dest = s;
       [m.x, m.z] = s;
       m.y = 0;
-      m.yaw = m.want = this.viewer + (m.n - 1.5) * 0.25;
+      m.yaw = m.want = (this.viewer ?? this.facing) + (m.n - 1.5) * 0.25;
     }
   }
   // Every so often somebody who has nothing to do finds something.

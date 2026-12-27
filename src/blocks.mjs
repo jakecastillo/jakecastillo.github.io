@@ -89,6 +89,8 @@ const paint = {
   },
 };
 // The stair of the career is a time scale: each job has as many of its 32 steps as it lasted, from the first one at the bottom.
+const stair = [];
+let monthly = 1;
 {
   const now = new Date(),
     months = [
@@ -101,11 +103,13 @@ const paint = {
     ends = months.map(
       (_, k) => (months.slice(0, k + 1).reduce((s, m) => s + m) / all) * 32,
     );
+  monthly = 32 / all;
   ids
     .map((i) => [poseAt(M, 12, i)[0][1], i])
     .sort((a, b) => a[0] - b[0])
     .forEach(([, i], n) => {
       const step = (n >> 1) + 0.5;
+      stair[i] = n >> 1;
       M.tags.spiral[i] = `s${Math.max(
         0,
         ends.findIndex((e) => step < e),
@@ -113,7 +117,21 @@ const paint = {
     });
 }
 // The colour of one part of a build.
-export const paintOf = (build, part) => paint[build][part][0];
+export const paintOf = (build, part) =>
+  build === "almost" ? GROUPS[part] : paint[build][part][0];
+// The blocks a fact is about: parts of the build by name, or "@2023-8" for the step of the stair that stands for that month.
+export const partsOf = (build, names) =>
+  new Set(
+    ids.filter((i) =>
+      names.some((n) => {
+        if (n[0] !== "@") return String(M.tags[build][i]) === n;
+        const [y, m] = n.slice(1).split("-").map(Number),
+          // Seven months of internships in 2020, and from 2021 on without a gap.
+          past = y < 2021 ? 6.5 : 7 + (y - 2021) * 12 + m - 0.5;
+        return stair[i] === Math.floor(past * monthly);
+      }),
+    ),
+  );
 export const FIGS = [
     "cloud",
     "robot",

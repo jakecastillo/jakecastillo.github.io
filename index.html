@@ -33,6 +33,7 @@
       </button>
       <button id="snd" type="button" aria-pressed="false" hidden>Sound</button>
     </div>
+    <nav id="marks" aria-label="In this chapter" hidden></nav>
   </header>
   <div id="safe" aria-hidden="true"></div>
   <canvas id="c" aria-hidden="true"></canvas>
@@ -199,7 +200,7 @@
               class="fact"
               data-at="3"
               data-lit="cloud"
-              data-paint="cloud cloud"
+              data-paint="gate monitor"
             >
               Designing cloud infrastructure to support application
               requirements.
@@ -369,14 +370,29 @@
           </p>
           <h3 data-at="1">Leadership and collaboration responsibilities</h3>
           <ul>
-            <li class="fact" data-at="1">
+            <li
+              class="fact"
+              data-at="1"
+              data-lit="mast cab"
+              data-paint="crane cab"
+            >
               Guiding developers and managing releases.
             </li>
-            <li class="fact" data-at="2">
+            <li
+              class="fact"
+              data-at="2"
+              data-lit="base weight"
+              data-paint="crane base"
+            >
               Owning technical documentation and reinforcing implementation
               standards through code review.
             </li>
-            <li class="fact" data-at="3">
+            <li
+              class="fact"
+              data-at="3"
+              data-lit="jib hook load peak"
+              data-paint="crane jib"
+            >
               Translating requirements into implementation guidance for the
               development team.
             </li>
@@ -397,24 +413,20 @@
             deliver.
           </p>
           <div class="fact" id="current" data-at="1" data-paint="spiral s3">
-            <div class="bit">
-              <h3>DevSecOps Software Engineer</h3>
-              <p class="when">
-                Pacific Impact Zone Solutions, October 2025 to present<span
-                  id="tenure"
-                ></span>
-              </p>
-            </div>
+            <h3>DevSecOps Software Engineer</h3>
+            <p class="when">
+              Pacific Impact Zone Solutions, October 2025 to present<span
+                id="tenure"
+              ></span>
+            </p>
             <p class="bit" data-at="1" data-only data-lit="s3">
               A dedicated DevSecOps role, bringing security and reliability into
               the everyday delivery process.
             </p>
           </div>
           <div class="fact" id="engineer" data-at="1" data-paint="spiral s2">
-            <div class="bit">
-              <h3>Software Engineer.</h3>
-              <p class="when">DataHouse, January 2021 to October 2025</p>
-            </div>
+            <h3>Software Engineer.</h3>
+            <p class="when">DataHouse, January 2021 to October 2025</p>
             <p class="bit" data-at="2" data-only data-lit="s2">
               I joined as a software engineer and grew into technical
               architecture and tech-lead responsibilities across several projects.
@@ -422,20 +434,16 @@
           </div>
           <h3 data-at="3">From the beginning.</h3>
           <div class="fact" id="beginning" data-at="1" data-paint="spiral s1">
-            <div class="bit">
-              <h3>Summer Intern</h3>
-              <p class="when">DataHouse, July to August 2020</p>
-            </div>
+            <h3>Summer Intern</h3>
+            <p class="when">DataHouse, July to August 2020</p>
             <p class="bit" data-at="3" data-only data-lit="s1">
               I returned between school terms to support hardware tuning and regression testing across web and mobile
               applications.
             </p>
           </div>
           <div class="fact" data-at="1" data-paint="spiral s0">
-            <div class="bit">
-              <h3>CIMP Intern</h3>
-              <p class="when">DataHouse, January to May 2020</p>
-            </div>
+            <h3>CIMP Intern</h3>
+            <p class="when">DataHouse, January to May 2020</p>
             <p class="bit" data-at="4" data-only data-lit="s0">
               My first engineering role and first shipped system: leading
               front-end development with mentors and interns, then helping put
@@ -449,17 +457,32 @@
       <div class="in">
         <h2><span>Technical</span> <span>foundations.</span></h2>
         <div class="copy">
-          <div class="fact">
+          <div
+            class="fact"
+            data-at="1"
+            data-lit="@2020-12"
+            data-paint="almost 1"
+          >
             <h3>B.S. Computer Engineering</h3>
             <p class="when">
               University of Hawaiʻi at Mānoa, graduated December 2020
             </p>
           </div>
-          <div class="fact">
+          <div
+            class="fact"
+            data-at="2"
+            data-lit="@2023-9"
+            data-paint="almost 1"
+          >
             <h3>AWS Solutions Architect – Associate</h3>
             <p class="when">Amazon Web Services, earned September 2023</p>
           </div>
-          <div class="fact">
+          <div
+            class="fact"
+            data-at="3"
+            data-lit="@2023-8"
+            data-paint="almost 1"
+          >
             <h3>AWS Cloud Practitioner</h3>
             <p class="when">Amazon Web Services, earned August 2023</p>
           </div>
@@ -482,7 +505,7 @@
       </div>
     </section>
     __TOOLS__
-    <section id="toolkit" data-b="all" data-tone="tools">
+    <section id="toolkit" data-b="all" data-tone="tools" data-p="0.78">
       <div class="in">
         <h2><span>Technical</span> <span>toolkit.</span></h2>
         <div class="copy">
@@ -519,7 +542,7 @@
       <div class="in">
         <h2><span>The person</span> <span>behind the work.</span></h2>
         <div class="copy">
-          <div class="fact" data-at="1">
+          <div class="fact" data-at="1" data-lit="6 0" data-paint="almost 6">
             <h3 id="p1">Find the constraints.</h3>
             <p>
               I separate the real constraints from assumptions before committing
@@ -527,7 +550,7 @@
               <a href="#architecture">Architecture &amp; integration</a>
             </p>
           </div>
-          <div class="fact" data-at="2">
+          <div class="fact" data-at="2" data-lit="2" data-paint="almost 2">
             <h3>Prove the unknown.</h3>
             <p>
               I test the riskiest integration or behavior early, while it’s
@@ -535,7 +558,7 @@
               <a href="#delivery">Delivery &amp; verification</a>
             </p>
           </div>
-          <div class="fact" data-at="3">
+          <div class="fact" data-at="3" data-lit="4" data-paint="almost 4">
             <h3>Build to be changed.</h3>
             <p>
               I want the next person to understand why a choice was made, as
@@ -617,6 +640,7 @@
   <p id="cue" aria-hidden="true">Scroll to go deeper</p>
   <p id="say" class="sr" role="status"></p>
   <div id="tag" aria-hidden="true"></div>
+  <div id="names" aria-hidden="true"></div>
   <script type="module">
     __JS__;
   </script>

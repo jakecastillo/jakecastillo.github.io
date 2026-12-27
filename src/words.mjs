@@ -424,8 +424,8 @@ export class Sign {
       if (bay < need * 0.9) return null;
       const from = inner * (w / 2 + out + bay / 2 - 4);
       return inner > 0
-        ? { from, x: Math.min(from, right + need * 0.62), y, row, side: -1 }
-        : { from, x: -w / 2 - need * 0.58, y, row, side: 1 };
+        ? { from, x: Math.min(from, right + need * 0.75), y, row, side: -1 }
+        : { from, x: -w / 2 - need * 0.7, y, row, side: 1 };
     }
     // Along the plank from the edge of the screen.
     const x = right + need * 0.62;

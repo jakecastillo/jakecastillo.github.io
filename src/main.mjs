@@ -5,7 +5,16 @@ import { getInstances } from "animejs/adapters/three";
 import { poseAt, legAt, directLeg, working, FALL, cl, sm } from "./motion.mjs";
 import M from "./data/motion.json";
 import ROUTES from "./data/direct.json";
-import { name, order, FIGS, GROUPS, stops, lin, paintOf } from "./blocks.mjs";
+import {
+  name,
+  order,
+  FIGS,
+  GROUPS,
+  stops,
+  lin,
+  paintOf,
+  partsOf,
+} from "./blocks.mjs";
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, fit, headHeight, park } from "./words.mjs";
 import { Crew } from "./crew.mjs";
@@ -192,7 +201,7 @@ const bitsOf = (section) => {
               // An entry in the career has its colour for good, a fact only while its part of the build is meant.
               hot,
               paint: hot && !lit ? hot : CREAM,
-              lit: lit?.split(" "),
+              lit: lit && partsOf(section.dataset.b, lit.split(" ")),
             }),
           );
         el.classList.add("bit");
@@ -206,6 +215,7 @@ const bitsOf = (section) => {
           // This one has its moment, even where there is room for it earlier.
           late: el.dataset.wait !== undefined,
           label: el.matches(".label"),
+          when: el.matches(".when"),
           // A line over the facts, which goes with them.
           head: el.matches("h3"),
           go: el.matches(".go"),
@@ -226,7 +236,7 @@ const bitsOf = (section) => {
   for (const b of bits)
     if (b.only) {
       b.board.entry = b;
-      b.board.lit = b.el.dataset.lit.split(" ");
+      b.board.lit = partsOf(section.dataset.b, b.el.dataset.lit.split(" "));
     }
   return { bits, boards };
 };
@@ -287,8 +297,10 @@ function keepUp(ms) {
     r.setPixelRatio(sharpness());
   }
   if (++pace.n < 90) return;
-  if (pace.ms > 40 && pace.cap > 1) {
-    pace.cap = Math.max(1, r.getPixelRatio() * 0.7);
+  // Letters on a phone need more than one pixel per point.
+  const least = small ? Math.min(devicePixelRatio || 1, 1.5) : 1;
+  if (pace.ms > 40 && pace.cap > least) {
+    pace.cap = Math.max(least, r.getPixelRatio() * 0.7);
     pace.n = 0;
     r.setPixelRatio(pace.cap);
   } else if (pace.ms > 150) {
@@ -302,6 +314,7 @@ const PAD = 16,
 // When each piece comes and goes. Everything at once is best: then scrolling only moves the light from one fact to the next. Where there is no room for that,
 //   keep  the lead stays, and the facts take turns below it,
 //   list  the lead makes way for the open entry of a list,
+//   rows  the same, and closed entries are one line each: company and dates come with the rest,
 //   swap  the lead makes way for all facts or all entries,
 //   one   and for one fact at a time,
 //   lone  as "list", but only the open entry is there at all.
@@ -313,7 +326,8 @@ function timing(s, way) {
     early = way === "all" || way === "keep",
     first = bits.find((b) => b.given && !b.go)?.given;
   if (way === "keep" && facts.length < 2) return false;
-  if ((way === "list" || way === "lone") && !entries) return false;
+  if (/list|rows|lone/.test(way) && !entries) return false;
+  s.slim = way === "rows";
   if (way === "one" && entries) return false;
   if (!early && !first) return false;
   for (const b of boards) b.turn = -1;
@@ -325,7 +339,8 @@ function timing(s, way) {
     b.at = early ? (b.only || b.late ? own : 0) : g;
     b.to_ = b.only ? b.at : Infinity;
     if (way === "keep" && fact) b.at = b.to_ = own;
-    if (way === "list" && !b.only) b.at = 0;
+    if ((way === "list" || way === "rows") && !b.only) b.at = 0;
+    if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given;
     if (way === "lone" && entry) b.at = b.to_ = entry.given;
     if (way === "swap" && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
@@ -340,7 +355,9 @@ function timing(s, way) {
   }
   s.n = 1 + Math.max(...bits.map((b) => b.at), ...boards.map((b) => b.turn));
   s.lit = [];
-  for (const b of boards) if (b.turn >= 0) s.lit[b.turn] = b.lit;
+  for (const b of boards)
+    if (b.turn >= 0)
+      s.lit[b.turn] = { has: b.lit, hue: b.entry ? null : lin(b.hot) };
   return true;
 }
 // Where each piece stands in each step, from the top of the words down.
@@ -352,12 +369,14 @@ function stackUp(s, h) {
     let y = 0,
       open = null,
       was = null;
-    const shut = () => {
-      if (!open) return;
-      y += 11;
-      open.h = y - open.y;
-      open = null;
-    };
+    // The margin inside a board. A closed row needs less.
+    const air = (b) => (s.slim && b.entry && k !== b.entry.given ? 6 : 11),
+      shut = () => {
+        if (!open) return;
+        y += air(open.of);
+        open.h = y - open.y;
+        open = null;
+      };
     for (const b of s.bits) {
       if (b.label) continue;
       if (b.title) {
@@ -369,7 +388,7 @@ function stackUp(s, h) {
       if (b.board && !open) {
         y += was ? (was.head ? 8 : was.board ? 9 : 16) : 14;
         at.push((open = { of: b.board, x: 0, y, h: 0 }));
-        y += 11;
+        y += air(b.board);
       } else if (b.board) y += 2;
       else y += was ? (b.head ? 18 : b.go ? 6 : 10) : 14;
       at.push({ of: b, x: b.board ? PAD : 0, y, h: h.get(b) });
@@ -443,12 +462,14 @@ function measure() {
     };
     // First everything together at full size. If that leaves the build too little room, the lead makes way for the facts, then each fact for the next, and only then the type gets smaller.
     const good = ["all", "keep", "list"],
-      any = [...good, "swap", "one", "lone"];
+      any = [...good, "rows", "swap", "one", "lone"];
     for (const [share, least, ways, rems] of stack
       ? [
           [0.42, 30, good, [1, 0.94]],
           [0.36, 28, [...good, "swap"], [1, 0.94]],
+          [0.33, 26, ["rows"], [1, 0.94]],
           [0.29, 26, [...good, "swap"], [1, 0.94]],
+          [0.26, 26, ["rows"], [1, 0.94]],
           // A list that is whole is worth a smaller build.
           [0.24, 26, s.boards.some((b) => b.entry) ? ["swap"] : [], [1, 0.94]],
           [0.3, 26, any, [1, 0.94]],
@@ -556,7 +577,8 @@ function measure() {
       total = Math.max(...kin.map((q) => q.lay.total));
     if (stack) {
       const y0 = top + total + 10,
-        y1 = safe - 12;
+        // The marks of the chapter stand at the bottom edge.
+        y1 = safe - 26;
       s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
       l.foot = top + l.total;
@@ -590,6 +612,8 @@ const S = { T: 0, f: 0, leg: null },
   hand = { y: 0, u: 0, c: null },
   // How far each block has stepped back in favour of the part the words are about.
   dim = new Float32Array(64),
+  // How much of the colour of the board a block has taken on.
+  tone = new Float32Array(64),
   V = { y: 0.7, p: 0.3, d: 60, cx: 0.5, cy: 0.5, tx: 0, ty: 2, tz: 0 },
   goalV = { ...V },
   intro = { d: still ? 1 : 1.35, y: still ? 0 : -1.1 };
@@ -758,7 +782,9 @@ const nearest = (p) => {
 // ---- Movement. drive() moves one number through each build; Anime.js handles the toolkit slides, the lights and every reaction.
 const LEG = 2400,
   // The way up goes a little faster than the fall.
-  RISE = 1.2,
+  RISE = 1.36,
+  // The fall as recorded, a little faster: it is seen many times.
+  FAST = 1.2,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -977,7 +1003,7 @@ function next() {
     A: a,
     B: dest(a),
     rate: RISE,
-    wait: Math.max(hold / 1000, 0.3),
+    wait: Math.max(hold / 1000, 0.16),
     ...route(a, dest(a)),
   };
 }
@@ -992,7 +1018,9 @@ function drive(dt) {
     // They already know what they will pick up, and jump clear in that direction.
     const wishes = [];
     for (const o of choose(l, ...ends(l), true)) wishes[o.m.n] = o.beside;
-    crew.plan(flight(l.L, 0, FALL), (LEG * FALL) / 1000, { wishes });
+    crew.plan(flight(l.L, 0, FALL), (LEG * FALL) / 1000 / (l.kick ? 1 : FAST), {
+      wishes,
+    });
     crew.track = () => S.f / FALL;
     if (l.kick) l.kick();
   }
@@ -1002,7 +1030,8 @@ function drive(dt) {
     if (l.hold > 0 && (l.kick || dest(l.A) === l.B) && all.some((o) => !o.up))
       return;
     // Whoever is just lifting may finish; whoever is still on the way is too late.
-    if (l.hold > -0.35 && all.some((o) => o.by && !o.up)) return;
+    if (l.hold > (l.kick ? -0.35 : -0.25) && all.some((o) => o.by && !o.up))
+      return;
     l.hold = 0;
     rise(l);
     if (l.kick) l.kick();
@@ -1025,7 +1054,7 @@ function drive(dt) {
       l.inv = l.perm = undefined;
       Object.assign(l, route(l.A, B));
     }
-    S.f += q;
+    S.f += q * FAST;
     if (S.f >= FALL) {
       if (clock - goalAt < 0.32) S.f = FALL - 1e-5;
       else gather(l);
@@ -1064,7 +1093,8 @@ function gather(l) {
       crew.land(m);
       m.job = crew.walk(m, ...crew.home(m), { pace: 5 });
     }
-  l.hold = crew.loads.size ? 0.6 : 1e-4;
+  // On the way to another topic nobody waits for the robots: whoever is not there in time leaves its block to the others.
+  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : 0.42;
 }
 // The rest of the rubble lifts, while the robots carry theirs out of the way. They put them in last.
 function rise(l) {
@@ -1405,13 +1435,10 @@ function kick() {
   return true;
 }
 // One look at the part the new words are about.
-let turned_ = -9;
 function light(s, k) {
-  turned_ = time;
-  const tags = M.tags[FIGS[S.T - 7]],
-    lit = s.lit[k];
-  if (still || !lit || !tags || S.leg || S.T !== goal.T) return;
-  const own = ids.filter((i) => lit.includes(tags[i]));
+  const lit = s.lit[k];
+  if (still || !lit || S.leg || S.T !== goal.T) return;
+  const own = [...lit.has];
   animate(
     own.map((i) => fx[i]),
     {
@@ -1523,6 +1550,7 @@ function enter(s, k = 0, late = false) {
     if (k === here_) links[k].setAttribute("aria-current", "true");
     else links[k].removeAttribute("aria-current");
   $("part").textContent = links[here_]?.textContent ?? "";
+  marks(s, k, here_);
   dust.material.color.set(c.g).multiplyScalar(lum(c.g) < 0.2 ? 1.6 : 0.8);
   if (old?.c !== c) {
     animate(sun, { color: c.l[0], intensity: c.l[1], duration: dur });
@@ -1559,6 +1587,83 @@ function enter(s, k = 0, late = false) {
   if (still) apart.v = s.apart;
   else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
     animate(apart, { v: s.apart, duration: 900, ease: "outBack(1.2)" });
+}
+// The topics of a chapter, with the sections that belong to each. All names are words of the page.
+const TOPICS = {
+  work: [
+    ["Architecture", "work", "existing", "architecture"],
+    ["AI & apps", "ai", "ai-work"],
+    ["Security", "security"],
+    ["Delivery", "delivery"],
+    ["Leadership", "leadership", "lead-work"],
+  ],
+  history: [
+    ["Work history", "history"],
+    ["Technical foundations", "credentials"],
+  ],
+  skills: secs
+    .filter((s) => /^(skills|toolkit)/.test(s.el.id))
+    .map((s) => [
+      s.i && s.el.id === "skills"
+        ? "Tools I work with"
+        : s.head.textContent.trim().replace(/\s+/g, " ").replace(/\.$/, ""),
+      s.el.id,
+    ]),
+  approach: [
+    ["About me", "approach", "person"],
+    ["Photography", "away"],
+    ["Video games", "games"],
+    ["Cars", "cars"],
+  ],
+};
+let marked = "";
+// A small block for every topic of this chapter. The present one is filled, says its name and shows its steps.
+function marks(s, k, chapter) {
+  const box = $("marks"),
+    list = TOPICS[chapter];
+  box.hidden = !list;
+  if (!list) {
+    marked = "";
+    return;
+  }
+  if (marked !== chapter) {
+    marked = chapter;
+    box.replaceChildren(
+      ...list.map(([name, id]) => {
+        const a = document.createElement("a"),
+          t = document.createElement("span");
+        a.href = "#" + id;
+        t.textContent = name;
+        a.append(document.createElement("i"), t);
+        return a;
+      }),
+    );
+    box.classList.toggle("many", list.length > 5);
+  }
+  list.forEach(([, ...ids], n) => {
+    const a = box.children[n],
+      on = ids.includes(s.el.id);
+    if (on) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+    a.querySelector("b")?.remove();
+    if (!on) return;
+    const own = ids.map((id) => secs.find((q) => q.el.id === id)),
+      all = own.reduce((m, q) => m + q.n, 0);
+    if (all < 2) return;
+    const b = document.createElement("b");
+    b.setAttribute("aria-hidden", "true");
+    b.append(...Array.from({ length: all }, () => document.createElement("i")));
+    b.dataset.from = own.slice(0, own.indexOf(s)).reduce((m, q) => m + q.n, 0);
+    a.append(b);
+  });
+  ticks(k);
+}
+function ticks(k) {
+  const b = $("marks").querySelector("b");
+  if (b)
+    [...b.children].forEach((e, n) =>
+      e.classList.toggle("on", n <= +b.dataset.from + k),
+    );
 }
 const PART = {
   architecture: "work",
@@ -1719,9 +1824,10 @@ function frameFor(s, turn = null, tip = s.tip ?? s.c.p, room = s.room ?? 1) {
     if (s.look === "lock") t -= (0.95 * H) / (FOV * v.d);
     // The robots need some floor in front of the build.
     if (s.group < 0) {
-      const [, q] = toPx(
-        v3.set(mid[0] + Math.sin(y) * 5.6, 0, mid[2] + Math.cos(y) * 5.6),
-      );
+      const near = stack ? 4.4 : 5.6,
+        [, q] = toPx(
+          v3.set(mid[0] + Math.sin(y) * near, 0, mid[2] + Math.cos(y) * near),
+        );
       b = Math.max(b, q);
     }
     v.d *= Math.max((R - l) / (fw * W), (b - t) / (fh * H));
@@ -1825,7 +1931,12 @@ function survey() {
     W,
     H,
     [
-      [l.x - l.w / 2, l.foot - l.h - l.fit.rise, l.x + l.w / 2, l.foot],
+      [
+        l.x - l.w / 2 - l.out,
+        l.foot - l.h - l.fit.rise,
+        l.x + l.w / 2 + l.out,
+        l.foot,
+      ],
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -1835,7 +1946,7 @@ function survey() {
     ],
     posesFor(s),
     // On the first screen the scroll hint has the bottom edge to itself.
-    [70, H - safe + (s.i ? 6 : 48)],
+    [70, H - safe + (!s.i ? 48 : stack ? 34 : 6)],
   );
 }
 crew.cell = (x, z) =>
@@ -1845,6 +1956,7 @@ crew.cell = (x, z) =>
 const py_ = new Float32Array(64),
   vel = new Float32Array(64),
   hits = [],
+  CHALK = lin("#efe9dd"),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
   KEY = lin("#2b2b3a");
@@ -1873,7 +1985,9 @@ const m4 = new T.Matrix4(),
   one = new T.Vector3(1, 1, 1),
   lr = new T.Ray(),
   hitp = new T.Vector3();
-const topbar = [...document.querySelectorAll("header>a,#menu,#part,#panel")];
+const topbar = [
+  ...document.querySelectorAll("header>a,#menu,#part,#panel,#marks"),
+];
 function mask(areas) {
   mist = areas;
   const k = r.getPixelRatio(),
@@ -1964,7 +2078,9 @@ function lengths() {
     s.chapter = chapter;
     s.steps = Array.from({ length: s.n }, (_, k) => {
       const from = y;
-      y += (!i ? FIRST : !k && fresh ? BUILD : STEP) * H;
+      const large =
+        !k && fresh && !(old?.look === "tools" && s.look === "tools");
+      y += (!i ? FIRST : large ? BUILD : STEP) * H;
       const b = { s, k, n: beats.length, from, to: y };
       beats.push(b);
       return b;
@@ -2050,6 +2166,7 @@ function draw(t) {
     sign.step(k);
     survey();
     light(s, k);
+    ticks(k);
   }
   if (changed) {
     enter(s, k);
@@ -2202,20 +2319,33 @@ function draw(t) {
         else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
       }
       if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
-      // The part the words are about keeps its colour, and the others step back.
-      const off =
-        !lit || lit.includes(tg)
-          ? 0
-          : fig === "spiral"
-            ? 0.62
-            : // Elsewhere only for a moment: a whole build in washed-out colours looks dirty, not quiet.
-              0.6 * cl(1.6 - (time - turned_) / 0.5);
+      // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
+      const mine = lit?.has.has(i),
+        busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
+        off =
+          !lit || mine || busy_
+            ? 0
+            : fig !== "spiral"
+              ? 0.8
+              : lit.hue
+                ? 0.45
+                : 0.62;
       dim[i] += (off - dim[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
+      tone[i] +=
+        (+!!(mine && lit.hue) - tone[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
+      if (tone[i] > 0.004 && lit?.hue) {
+        hue = lit.hue.map(
+          (v, a) => (hue ?? A[i])[a] * (1 - tone[i]) + v * tone[i],
+        );
+        g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
+      }
       if (dim[i] > 0.004) {
-        const f = U.uFl.value;
-        hue = [f.x, f.y, f.z].map(
+        const f = U.uFl.value,
+          to_ = fig === "spiral" ? [f.x, f.y, f.z] : CHALK;
+        hue = to_.map(
           (v, a) => (hue ?? A[i])[a] + (v - (hue ?? A[i])[a]) * dim[i],
         );
+        g *= 1 - dim[i];
       }
     } else dim[i] = 0;
     if (i === hot || i === fromList) g += 0.55;
@@ -2300,6 +2430,7 @@ function draw(t) {
       ? "pointer"
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
+  signpost(rest && s.T === 6 && !s.alone && s.group < 0);
   if (hot >= 0) {
     const h = `<b>${name[hot]}</b>${M.names[grid[hot]].name}`;
     if ($("tag").dataset.h !== h) {
@@ -2311,6 +2442,58 @@ function draw(t) {
   }
   r.render(scene, cam);
   window.ready = true;
+}
+
+// All seven pieces side by side, each with its name. The name leads to its list.
+const signs7 = secs
+  .filter((s) => s.group >= 0)
+  .map((s) => {
+    const a = document.createElement("a");
+    a.href = "#" + s.el.id;
+    // The menu says the same for the keyboard and for screen readers.
+    a.tabIndex = -1;
+    a.textContent = s.head.textContent.trim().replace(/\s+/g, " ");
+    a.style.background = TRIM[s.group] ?? CREAM;
+    a.style.color = reads(TRIM[s.group] ?? CREAM);
+    $("names").append(a);
+    return { a, own: ids.filter((i) => grid[i] === s.group), w: 0, h: 0 };
+  });
+let posted = false;
+function signpost(on) {
+  if (on !== posted) $("names").classList.toggle("on", (posted = on));
+  if (!on) return;
+  const put = [];
+  for (const n of signs7) {
+    if (!n.w) [n.w, n.h] = [n.a.offsetWidth, n.a.offsetHeight];
+    let l = 1e9,
+      R = -1e9,
+      t = 1e9;
+    for (const i of n.own) {
+      const [x, y] = toPx(
+        v3.set(data[i * 4], data[i * 4 + 1] + 0.5, data[i * 4 + 2]),
+      );
+      l = Math.min(l, x);
+      R = Math.max(R, x);
+      t = Math.min(t, y);
+    }
+    put.push({
+      n,
+      x: cl((l + R) / 2 - n.w / 2, 8, W - n.w - 8),
+      y: t - n.h - 10,
+    });
+  }
+  // Names that would cover each other: the one in front moves down.
+  put.sort((a, b) => a.y - b.y);
+  put.forEach((p, k) => {
+    for (const q of put.slice(0, k))
+      if (
+        p.x < q.x + q.n.w + 4 &&
+        q.x < p.x + p.n.w + 4 &&
+        p.y < q.y + q.n.h + 4
+      )
+        p.y = q.y + q.n.h + 4;
+    p.n.a.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  });
 }
 
 // ---- Hands on
@@ -2640,6 +2823,7 @@ function mode() {
     gk = "";
     tint.content = paper;
     for (const k in links) links[k].removeAttribute("aria-current");
+    $("marks").hidden = true;
     if (live) settleDown();
     live = false;
     for (const s of secs) {
@@ -2681,6 +2865,7 @@ function mode() {
     S.T = goal.T = s.T;
     aside.v = +s.alone;
     crew.arrive();
+    crew.place();
     last = performance.now();
     finish();
     cancelAnimationFrame(loop);
@@ -2841,5 +3026,10 @@ document.fonts.ready.then(() => {
       again();
   });
   for (const s of secs) for (const b of s.bits) grown.observe(b.el);
-  if (!still) animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
+  if (!still) {
+    animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
+    // At the very start the blocks are still apart, and close to the cube.
+    if (live && S.T === 0 && !goal.s.i && !goal.s.apart)
+      animate(apart, { v: [0.42, 0], duration: 1500, ease: "inOut(3)" });
+  }
 });
