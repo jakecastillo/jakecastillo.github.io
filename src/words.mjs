@@ -132,14 +132,12 @@ export class Sign {
     this.g = new T.Group();
     this.g.visible = false;
     this.type = new T.Group();
-    this.frame = new T.Group();
-    this.g.add(this.type, this.frame);
+    this.g.add(this.type);
     this.front = new T.MeshStandardMaterial({
       roughness: 1,
       envMapIntensity: 0,
     });
     this.side = new T.MeshStandardMaterial({ roughness: 0.6 });
-    this.wood = new T.MeshStandardMaterial({ roughness: 0.8 });
     this.trim = new T.MeshStandardMaterial({
       roughness: 1,
       envMapIntensity: 0,
@@ -147,8 +145,6 @@ export class Sign {
     this.strip = this.part(this.g, this.trim);
     // One small board for each fact, hinged at its top edge.
     this.slabs = [];
-    this.bars = [this.wood, this.wood].map((m) => this.part(this.frame, m));
-    this.letters = [];
     this.show = 0;
     this.hold = 0;
     this.lay = null;
@@ -180,7 +176,6 @@ export class Sign {
     const lit = this.lit;
     lit(this.front, lay.ink, lay.night ? 0.9 : 0.5);
     lit(this.trim, lay.trim, lay.night ? 0.8 : 0.55);
-    this.wood.color.set(lay.wood);
     this.long = lay.w + 2 * lay.out + lay.bay;
     this.strip.scale.set(this.long, lay.fit.rise, THICK);
     this.strip.position.set(
@@ -195,6 +190,7 @@ export class Sign {
     });
     // When the page opens its words are there from the first picture on.
     for (const b of lay.bits) b.v = +first;
+    lay.small = +(k > 0);
     this.step(k, true);
     this.type.clear();
     this.letters = [];
@@ -287,18 +283,6 @@ export class Sign {
       if (this.still) b.v = 1;
     }
   }
-  // Posts carry the plank, down to the floor.
-  posts(up) {
-    if (!this.lay) return;
-    const { w, h, legs, out } = this.lay;
-    [0, 1].forEach((k) => {
-      const b = this.bars[k];
-      b.visible = !!legs && this.show > 0.4;
-      b.scale.set(8, up + h, 8);
-      // The landing sticks out over the post like a diving board.
-      b.position.set((k ? 1 : -1) * (w / 2 + out - 4), (h - up) / 2, -8);
-    });
-  }
   leave() {
     if (!this.live) return;
     this.live = false;
@@ -321,12 +305,11 @@ export class Sign {
       },
     });
   }
-  // Where the sign stands: "at" is its foot, "up" how far the board hangs above the floor, "scale" the size of one pixel there.
-  stand({ at, yaw, lean, scale, up }) {
+  // Where the sign stands: "at" is its foot, "scale" the size of one pixel there.
+  stand({ at, yaw, lean, scale }) {
     this.g.position.copy(at);
     this.g.rotation.set(-lean, yaw, 0, "YXZ");
     this.g.scale.setScalar(scale);
-    this.posts(up / scale);
     this.g.updateMatrixWorld();
   }
   world(x, y, z = 0) {
@@ -341,6 +324,20 @@ export class Sign {
     }
     this.hold = Math.max(0, this.hold - dt);
     this.swap = Math.max(0, this.swap - dt);
+    const { lay } = this,
+      size_ = +(this.k > 0) - lay.small;
+    lay.small =
+      this.still || Math.abs(size_) < 0.002
+        ? +(this.k > 0)
+        : lay.small + size_ * (1 - Math.exp(-dt * 12));
+    {
+      // It shrinks towards the place where its last line begins.
+      const k = 1 - (1 - lay.less) * lay.small,
+        x = -lay.w / 2 + (lay.pad || 0),
+        y = lay.h + lay.fit.rise;
+      this.type.scale.set(k, k, 1);
+      this.type.position.set(x * (1 - k), y * (1 - k), 0);
+    }
     const near = this.still ? 1 : 1 - Math.exp(-dt * 16),
       go = (b, up, down) => {
         const want =
@@ -380,7 +377,7 @@ export class Sign {
     });
     for (const b of this.lay.bits) {
       // Words on a board wait until it hangs, but not longer.
-      if (b.board && !b.board.quiet && b.on && b.board.v < 0.4) b.v = 0;
+      if (b.board && !b.board.quiet && b.on && b.board.v < 0.12) b.v = 0;
       else go(b, 0.13, 0.06);
     }
     for (const l of this.letters) {
@@ -392,7 +389,11 @@ export class Sign {
       );
       l.m.rotation.set(l.lean, 0, l.tilt);
       l.m.scale.setScalar(Math.max(0.0001, l.size) * this.lay.fit.size);
-      l.m.visible = l.size > 0.01;
+      // While they fall they come out from under the menu, not in front of it.
+      l.m.visible =
+        l.size > 0.01 &&
+        (l.dy < 1 ||
+          lay.foot - l.y - l.dy - l.size * lay.fit.size * 0.74 > lay.head);
     }
     const want = this.live && !this.hold ? 1 : 0;
     this.show = this.still
@@ -427,12 +428,7 @@ export class Sign {
           left + Math.max(...lay.fit.w),
           top - lay.fit.rise,
         ],
-        [
-          left - lay.out,
-          top - lay.fit.rise,
-          left + lay.w + lay.out,
-          lay.legs ? lay.foot : top,
-        ],
+        [left - lay.out, top - lay.fit.rise, left + lay.w + lay.out, top],
       ],
       under = at.filter((p) => p.y >= 0);
     if (under.length)
@@ -446,12 +442,20 @@ export class Sign {
   }
   // Where a robot of this width in pixels can stand on the plank: "from" is where it gets on, clear of all words, and "x" is next to the letters. "side" is where the letters are, seen from there.
   perch(need) {
-    const { w, fit, h, out, bay, inner } = this.lay,
-      { end, row } = { ...this.rows.at(-1), row: this.rows.length - 1 },
+    const { w, fit, h, out, bay, inner, less } = this.lay,
       y = h + fit.rise,
+      // As the heading stands in this step.
+      k = this.k > 0 ? less : 1,
+      x0 = -w / 2,
+      rows = this.rows.map((q) => ({
+        y: y + (q.y - y) * k,
+        end: x0 + (q.end - x0) * k,
+      })),
+      { end } = rows.at(-1),
+      row = rows.length - 1,
       // Longer lines above are in the way of its head.
       right = Math.max(
-        ...this.rows.filter((q) => q.y < y + need * 1.35).map((q) => q.end),
+        ...rows.filter((q) => q.y < y + need * 1.35).map((q) => q.end),
         end,
       );
     if (bay) {

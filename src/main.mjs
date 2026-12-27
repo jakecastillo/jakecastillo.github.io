@@ -389,7 +389,8 @@ function timing(s, way) {
 }
 // Where each piece stands in each step, from the top of the words down.
 function stackUp(s, h) {
-  const flow = [];
+  const flow = [],
+    depth = [];
   let deep = 0;
   for (let k = 0; k < s.n; k++) {
     const at = [];
@@ -417,7 +418,7 @@ function stackUp(s, h) {
         at.push((open = { of: b.board, x: 0, y, h: 0 }));
         y += air(b.board);
       } else if (b.board) y += 2;
-      else y += was ? (b.head ? 18 : b.go ? 6 : 10) : 14;
+      else y += was ? (b.head ? 18 : b.go ? 12 : 10) : 14;
       const tall = (s.focus && b.board?.turn === k && h.big.get(b)) || h.get(b);
       at.push({ of: b, x: b.board ? PAD : 0, y, h: tall });
       y += tall;
@@ -425,9 +426,10 @@ function stackUp(s, h) {
     }
     shut();
     deep = Math.max(deep, y);
+    depth.push(y);
     flow.push(at);
   }
-  return { flow, deep };
+  return { flow, deep, depth };
 }
 // Measures every sign for this screen. Returns false when some message cannot fit, and the page then stays plain.
 function measure() {
@@ -446,7 +448,7 @@ function measure() {
   crew.small = small;
   // From 1600 px on, the words grow with the window too.
   const roomy = cl((W - 1600) / 960),
-    top = small ? 60 : 92,
+    top = small ? 60 : H > 760 ? 106 : 92,
     side = small ? 16 : cl(W * 0.045, 28, 84),
     col = small
       ? W - side * 2
@@ -530,7 +532,7 @@ function measure() {
           if (found || !timing(s, way)) continue;
           const h = heights(rem),
             tall = label ? h.get(label) + 8 : 0,
-            { flow, deep } = stackUp(s, h),
+            { flow, deep, depth } = stackUp(s, h),
             room = stack ? safe - top - safe * share : safe - top - 40,
             f = fit(
               s.parts,
@@ -554,12 +556,12 @@ function measure() {
           f.rise =
             tall +
             (/[gjpqy,]/.test(last) ? f.size * 0.21 : tall ? 4 : f.size * 0.12);
-          found = { rem, way, flow, deep, f, h };
+          found = { rem, way, flow, depth, f, h };
         }
       if (found) break;
     }
     if (!found) return false;
-    const { rem, way, flow, deep, f, h } = found;
+    const { rem, way, flow, depth, f, h } = found;
     timing(s, way);
     heights(rem);
     s.copy.style.fontSize = `calc(var(--fs) * ${rem})`;
@@ -574,10 +576,28 @@ function measure() {
           : s.look === "tools"
             ? WHITE
             : CREAM),
-      total = deep + headHeight(f);
+      // A heading of several lines has been read after the first step. Then it gets small, and what it said last is large.
+      less =
+        s.n > 1 && f.lines.length > 1 && !hero
+          ? Math.max(0.6, Math.min(1, 25 / f.size))
+          : 1,
+      // On phones the words move up into the room it leaves.
+      shift = stack ? (headHeight(f) - f.rise) * (1 - less) : 0,
+      total =
+        headHeight(f) +
+        Math.max(...depth.map((d, k) => (k ? d - shift : d)), 0);
     s.lay = {
       w,
-      h: deep,
+      h: total - headHeight(f),
+      less,
+      shift,
+      // The lower edge of the menu.
+      head: small ? 0 : 50,
+      // 0: the heading in full, 1: small.
+      small: 0,
+      get foot() {
+        return this.base - this.shift * this.small;
+      },
       fit: f,
       total,
       bits: s.bits,
@@ -588,16 +608,6 @@ function measure() {
       ink: dark ? "#fffaf0" : INK,
       side: mix(s.c.g, dark ? "#ffffff" : "#000000", dark ? 0.3 : 0.45),
       night: s.look === "arcade",
-      // On phones nothing may stand between the words and the build.
-      // Where nothing is being built the plank floats.
-      legs: stack
-        ? null
-        : {
-            cloud: "posts",
-            robot: "posts",
-            lock: "posts",
-            gate: "posts",
-          }[s.look],
       // How far the plank and its posts reach past the words.
       out: small ? side : 26,
       // A landing at the end of the plank next to the build. Robots get on there.
@@ -605,7 +615,6 @@ function measure() {
       inner: s.c.right ? -1 : 1,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 26 : 260,
-      wood: dark ? mix(s.c.g, "#000000", 0.55) : "#3a3a46",
       trim,
     };
     for (const b of s.bits) b.tall = [h.get(b), h.big.get(b)];
@@ -643,7 +652,7 @@ function measure() {
         y1 = safe - 34;
       s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
-      l.foot = top + l.total;
+      l.base = top + l.total;
     } else {
       const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
         left = !s.c.right,
@@ -656,7 +665,7 @@ function measure() {
         (safe - 224) / H,
       ];
       l.x = left ? side + l.w / 2 : W - side - l.w / 2;
-      l.foot = Math.min(safe - 28, (safe + top + l.total) / 2 + 6);
+      l.base = Math.min(safe - 28, (safe + top + l.total) / 2 + 6);
     }
   }
   return true;
@@ -1625,7 +1634,7 @@ function enter(s, k = 0) {
   crew.offSign(sign);
   sign.leave();
   sign = signs[signs.indexOf(sign) ^ 1];
-  sign.set(s.lay, old ? 120 : 0, k, !old);
+  sign.set(s.lay, old ? 160 : 0, k, !old);
   old?.el.classList.remove("on");
   s.el.classList.add("on");
   const near = secs
@@ -2116,6 +2125,8 @@ function survey() {
     b = goal.b ?? s.steps[0],
     turn = still ? 0 : turnAt(c, (b.from + b.to) / 2);
   pose(goalV, turn);
+  const seen_ = s.lay.small;
+  s.lay.small = +(b.k > 0);
   // The same object for as long as the words are the same: robots remember it.
   crew.sign = Object.assign(
     crew.sign ?? {},
@@ -2153,6 +2164,7 @@ function survey() {
     // On the first screen the scroll hint has the bottom edge to itself.
     [70, H - safe + (!s.i ? (stack ? 48 : 76 + bar) : bar || 6)],
   );
+  s.lay.small = seen_;
 }
 crew.cell = (x, z) =>
   Math.max(0, Math.min(60, Math.round((x + 15) * 2))) +
@@ -2515,6 +2527,8 @@ function draw(t) {
   goal.b = at;
   $("cue").classList.toggle("on", s.i === 0 && scrollY < H * 0.2);
   if (step) {
+    // Nobody stands next to a heading that changes its size.
+    if (s.lay.less < 1 && !k !== !sign.k) crew.offSign(sign);
     sign.step(k);
     survey();
     light(s, k);
@@ -2821,15 +2835,36 @@ function draw(t) {
       ? "pointer"
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
+  $("tag").classList.toggle("tied", hot >= 0 && hot === shown);
   signpost(rest && s.T === 6 && !s.alone && s.group < 0);
   if (hot >= 0) {
     const h = `<b>${name[hot]}</b>${M.names[grid[hot]].name}`;
     if ($("tag").dataset.h !== h) {
       $("tag").dataset.h = h;
       $("tag").innerHTML = h;
+      const c = TRIM[grid[hot]];
+      $("tag").style.background = c;
+      $("tag").style.color = reads(c);
+      $("tag").tall = $("tag").offsetHeight;
+      $("tag").wide = $("tag").offsetWidth;
     }
-    $("tag").style.transform =
-      `translate(${Math.min(mx_ + 18, W - 260)}px,${Math.max(8, my_ - 70)}px)`;
+    const { tall, wide } = $("tag");
+    if (hot === shown) {
+      // Above the whole piece, with a line down to its block, so it covers none of the piece.
+      let high = my_;
+      for (let i = 0; i < 64; i++)
+        if (grid[i] === grid[hot]) {
+          const [, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
+          high = Math.min(high, y - (0.62 * H) / (FOV * V.d));
+        }
+      const y = Math.max(small ? sign.lay.foot + 6 : 96, high - tall - 14),
+        x = cl(mx_ - wide / 2, 8, W - wide - 8);
+      $("tag").style.setProperty("--line", `${Math.max(0, my_ - y - tall)}px`);
+      $("tag").style.setProperty("--at", `${mx_ - x}px`);
+      $("tag").style.transform = `translate(${x}px,${y}px)`;
+    } else
+      $("tag").style.transform =
+        `translate(${Math.min(mx_ + 18, W - wide - 8)}px,${Math.max(8, my_ - 70)}px)`;
   }
   r.render(scene, cam);
   window.ready = true;

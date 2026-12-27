@@ -236,6 +236,7 @@ h3 {
   list-style: none;
 }
 .live #top .who b {
+  text-wrap: balance;
   font-size: 2.05em;
   line-height: 1.2;
   font-weight: 750;
@@ -417,10 +418,14 @@ html.live {
   margin: 0 -10px;
   padding-inline: 10px;
 }
-.live #panel nav a.done:not([aria-current]) {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
+.live #panel nav a.done:not([aria-current])::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  bottom: 5px;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
 }
 .live #panel nav a:hover:not([aria-current]) {
   text-decoration: underline;
@@ -524,6 +529,15 @@ html.live {
     top: calc(100svh - 84px);
   }
 }
+/* On phones it has the free end of that bar. */
+@media (max-width: 760px) {
+  .live #cue {
+    z-index: 7;
+    right: auto;
+    left: 16px;
+    top: calc(100svh - 34px);
+  }
+}
 .live #cue.on {
   opacity: 1;
 }
@@ -533,14 +547,23 @@ html.live {
   z-index: 6;
   left: 0;
   top: 0;
-  padding: 8px 13px;
-  background: #14141a;
-  color: #fff;
+  padding: 6px 11px;
+  border: 2px solid #14141a;
   font-size: 15px;
   line-height: 1.3;
   pointer-events: none;
   opacity: 0;
   white-space: nowrap;
+}
+/* The line from a name to the block it belongs to. */
+.live #tag.tied::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--at) - 3px);
+  top: calc(100% + 2px);
+  width: 2px;
+  height: var(--line);
+  background: #14141a;
 }
 #names {
   display: none;
