@@ -608,7 +608,7 @@ function measure() {
       wood: dark ? mix(s.c.g, "#000000", 0.55) : "#3a3a46",
       trim,
     };
-    for (const b of s.bits) b.tall = h.get(b);
+    for (const b of s.bits) b.tall = [h.get(b), h.big.get(b)];
     // Facts lie flat in a lighter shade of the ground until it is their turn.
     for (const b of s.boards) {
       // Only the present fact has a board. The others are written on the ground.
@@ -3457,7 +3457,13 @@ document.fonts.ready.then(() => {
     if (
       live &&
       secs.some((s) =>
-        s.bits.some((b) => Math.abs(b.el.offsetHeight - b.tall) > 2),
+        s.bits.some(
+          (b) =>
+            // The fact that has its moment is taller by design.
+            Math.abs(
+              b.el.offsetHeight - b.tall[+b.el.classList.contains("big")],
+            ) > 2,
+        ),
       )
     )
       again();

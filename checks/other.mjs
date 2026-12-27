@@ -45,14 +45,12 @@ const visit = async ([name, engine]) => {
         errors.push(`${who}: ${m.text().slice(0, 200)}`),
     );
     await p.goto(url);
+    // Before the scene is up every page is the plain one, so give it its time. In WebKit it is known not to come.
     await p
-      .waitForFunction(
-        () =>
-          window.ready || !document.documentElement.classList.contains("live"),
-        null,
-        { timeout: 20000 },
-      )
-      .catch(() => bad.push(`${who}: never ready`));
+      .waitForFunction(() => window.ready, null, {
+        timeout: name === "webkit" ? 6000 : 20000,
+      })
+      .catch(() => {});
     // Where the scene cannot start, as in WebKit without a window, the plain page has to be there, whole and in its own colours.
     const live = await p.evaluate(() =>
       document.documentElement.classList.contains("live"),

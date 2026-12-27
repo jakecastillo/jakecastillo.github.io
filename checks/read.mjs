@@ -124,8 +124,11 @@ await together(
           );
         });
         for (let n = 1; n < (await p.evaluate((i) => test.steps(i), i)); n++) {
+          const was = await p.evaluateHandle(() => test.sign().letters);
           await p.evaluate(([i, n]) => test.go(i, n), [i, n]);
           await p.waitForTimeout(650);
+          if (!(await p.evaluate((was) => test.sign().letters === was, was)))
+            bad.push(`${screen} ${i}, step ${n}: the heading is set again`);
           await look(p, `${screen} ${i}, step ${n}`);
         }
         if (head < 3) bad.push(`${screen} ${i}: heading ${head.toFixed(2)}`);
