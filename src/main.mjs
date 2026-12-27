@@ -1949,6 +1949,8 @@ function frameFor(
     }
     // The shackle rises before the lock shuts.
     if (s.look === "lock") t -= (0.95 * H) / (FOV * v.d);
+    // Room for the name of a tool above the pieces.
+    if (s.groups.length) t -= small ? 44 : 72;
     // The robots need some floor in front of the build.
     {
       const near = stack ? 4.4 : 5.6,
@@ -1990,7 +1992,7 @@ function frameFor(
           return toPx(v3)[1] - (0.6 * H) / (FOV * far);
         }),
       );
-      v.cy += Math.max(0, 92 - high) / H;
+      v.cy += Math.max(0, (s.groups.length ? 178 : 92) - high) / H;
     }
   }
   return v;
@@ -2745,7 +2747,8 @@ function draw(t) {
   $("tag").classList.toggle("tied", hot >= 0 && hot === shown);
   signpost(!rest ? [] : (notes.get(s) ?? []).filter((n) => n.when.includes(k)));
   if (hot >= 0) {
-    const h = `<b>${name[hot]}</b>${M.names[grid[hot]].name}`;
+    // On a phone the group is in the heading right above.
+    const h = `<b>${name[hot]}</b>${small && hot === shown ? "" : M.names[grid[hot]].name}`;
     if ($("tag").dataset.h !== h) {
       $("tag").dataset.h = h;
       $("tag").innerHTML = h;
@@ -2757,14 +2760,14 @@ function draw(t) {
     }
     const { tall, wide } = $("tag");
     if (hot === shown) {
-      // Above the whole piece, with a line down to its block, so it covers none of the piece.
+      // Above everything that stands there, with a line down to its block, so it covers no other.
       let high = my_;
       for (let i = 0; i < 64; i++)
-        if (grid[i] === grid[hot]) {
+        if (!gone[i]) {
           const [, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
           high = Math.min(high, y - (0.62 * H) / (FOV * V.d));
         }
-      const y = Math.max(small ? sign.lay.foot + 6 : 96, high - tall - 14),
+      const y = Math.max(small ? sign.lay.foot + 6 : 106, high - tall - 14),
         x = cl(mx_ - wide / 2, 8, W - wide - 8);
       $("tag").style.setProperty("--line", `${Math.max(0, my_ - y - tall)}px`);
       $("tag").style.setProperty("--at", `${mx_ - x}px`);

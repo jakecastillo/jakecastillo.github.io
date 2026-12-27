@@ -211,7 +211,9 @@ export class Crew {
         s = b - t,
         e = s * 0.45;
       let cost = 0;
-      if (a < e || a > W - e || b > H - keep[1] || t < keep[0]) cost = 5;
+      // With both arms, and at the size they are shown, they are wider than their body.
+      const side = s * 0.68 * this.big;
+      if (a < side || a > W - side || b > H - keep[1] || t < keep[0]) cost = 5;
       // Nobody walks in front of the words, nor behind them: they are painted on nothing but the ground.
       for (const w of words)
         if (
@@ -1031,6 +1033,8 @@ export class Crew {
       }
       m.squash = 1;
     }
+    // Square to its place before it goes in, even if the last frame came late.
+    load.q = load.turn;
     for (let t = 0; t < 0.12; t += yield)
       load.p = gate.map((v, i) => v + (load.home[i] - v) * (t / 0.12));
     this.drop(load);
