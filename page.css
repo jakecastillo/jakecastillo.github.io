@@ -263,7 +263,7 @@ h3 {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 16px;
-  align-items: end;
+  align-items: center;
 }
 #copy {
   border: 0;
@@ -698,6 +698,9 @@ html.live {
     linear-gradient(#14141a 0 0) 0 50% / 100% 2px no-repeat;
   transform-origin: 0 50%;
   transform: rotate(var(--way));
+}
+.live #names .loose::before {
+  opacity: 0;
 }
 #names a:hover {
   text-decoration: underline;

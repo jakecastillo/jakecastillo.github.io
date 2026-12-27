@@ -2883,6 +2883,24 @@ const notes = new Map(
     ]),
 );
 let posted = [];
+// The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
+const sideAt = (i, side) => {
+  const p = new T.Vector3();
+  p.setComponent(side >> 1, side & 1 ? 0.5 : -0.5)
+    .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
+    .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3)));
+  return toPx(p);
+};
+// Whether this side can really be seen: nothing stands in front of it, and it is not turned away.
+const seen = (i, side) => {
+  const n = new T.Vector3()
+      .setComponent(side >> 1, side & 1 ? 1 : -1)
+      .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4)),
+    c = new T.Vector3(...data.slice(i * 4, i * 4 + 3)).addScaledVector(n, 0.5);
+  if (n.dot(c.subVectors(cam.position, c).normalize()) < 0.12) return false;
+  const [x, y] = sideAt(i, side);
+  return x > 4 && x < W - 4 && y > 4 && y < H - 4 && pick(x, y) === i;
+};
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
@@ -2922,6 +2940,11 @@ function signpost(now) {
       ],
     ],
     over = stack ? 52 : 100,
+    // Every block on the screen, so that names stand beside the build and not on it.
+    cubes = Array.from({ length: 64 }, (_, i) => {
+      const [x, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
+      return [x, y, (0.6 * H) / (FOV * V.d)];
+    }),
     // Room for the line between a name and its part.
     far = stack ? 16 : 24;
   for (const p of put) {
@@ -2936,13 +2959,25 @@ function signpost(now) {
         [R - w, b + far],
         [l - w - far, (t + b - h) / 2],
         [R + far, (t + b - h) / 2],
+        // Further out, where the build is in the way.
+        [p.mid - w / 2, t - h - far * 3],
+        [p.mid - w / 2, b + far * 3],
+        [l - w - far, t - h - far],
+        [R + far, t - h - far],
+        [l - w - far, b + far],
+        [R + far, b + far],
       ];
     let least = 1e9,
       best = at[0];
     at.forEach(([x, y], k) => {
       x = cl(x, 8, W - w - 8);
       y = cl(y, over, H - h - (bar || 10) - 6);
-      let q = k * 40 + (p.n.k === k ? -160 : 0);
+      let q = k * 40 + (p.n.k === k ? -400 : 0);
+      for (const [a, c, e] of cubes)
+        q +=
+          0.4 *
+          Math.max(0, Math.min(x + w, a + e) - Math.max(x, a - e)) *
+          Math.max(0, Math.min(y + h, c + e) - Math.max(y, c - e));
       for (const [a, c, d, f] of [...put.map((o) => o.box), ...taken])
         q +=
           Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
@@ -2956,17 +2991,24 @@ function signpost(now) {
     p.n.k = k;
     taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
     p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    // The line ends on the nearest block that belongs to the name.
-    let near = 1e9,
-      to = null;
-    for (const i of p.n.own) {
-      const [a, b] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3))),
-        d = Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
-      if (d < near) {
-        near = d;
-        to = [a - x - w / 2, b - y - h / 2];
-      }
+    // The line ends on the nearest side of its part that can be seen, and stays there while it can.
+    if (!p.n.end || !seen(...p.n.end)) {
+      let near = 1e9;
+      p.n.end = null;
+      for (const i of p.n.own)
+        for (let side = 0; side < 6; side++) {
+          const [a, b] = sideAt(i, side),
+            d = Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
+          if (d < near && seen(i, side)) {
+            near = d;
+            p.n.end = [i, side];
+          }
+        }
     }
+    // Hidden altogether for a moment: no line rather than a wrong one.
+    p.n.a.classList.toggle("loose", !p.n.end);
+    const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
+      to = [tip[0] - x - w / 2, tip[1] - y - h / 2];
     p.n.a.style.setProperty("--long", `${Math.hypot(...to).toFixed(1)}px`);
     p.n.a.style.setProperty(
       "--way",
@@ -3512,6 +3554,13 @@ window.test = {
   },
   // Everything the words of the section on screen cover, as [left, top, right, bottom].
   words: () => sign.print(),
+  // The names on the build: what they say, where they stand, and whether their line ends on the right part.
+  names: () =>
+    posted.map((n) => ({
+      text: n.a.textContent,
+      box: n.a.getBoundingClientRect().toJSON(),
+      right: !!n.end && seen(...n.end),
+    })),
   // Whether those words can be read yet.
   shown: () =>
     goal.b === here() &&
