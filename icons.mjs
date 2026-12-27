@@ -2,6 +2,7 @@
 // They become one sheet of symbols in the page. The scene draws the same symbols on the blocks.
 import { readFileSync } from "node:fs";
 import * as simple from "simple-icons";
+import { idOf } from "./src/iconid.mjs";
 
 const file = (path) => new URL(`node_modules/${path}`, import.meta.url),
   logos = new Map(
@@ -99,14 +100,6 @@ function draw(source) {
   if (!d) throw new Error(`${name} has no shape`);
   return { box, d };
 }
-export const idOf = (name) =>
-  "i-" +
-  name
-    .toLowerCase()
-    .replaceAll("#", "sharp")
-    .replaceAll("+", "p")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 const used = new Map();
 // An icon for the page. The words next to it say what it is, so it is silent for screen readers.
 export function icon(name, className = "icon") {

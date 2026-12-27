@@ -2,7 +2,16 @@ import { menu, trouble } from "./page.mjs";
 import * as T from "three";
 import { animate, createTimeline, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
-import { poseAt, legAt, directLeg, working, FALL, cl, sm } from "./motion.mjs";
+import {
+  poseAt,
+  legAt,
+  directLeg,
+  working,
+  FALL,
+  cl,
+  sm,
+  out,
+} from "./motion.mjs";
 import M from "./data/motion.json";
 import ROUTES from "./data/direct.json";
 import {
@@ -2332,7 +2341,16 @@ const ropes = new T.Group();
 ropes.visible = false;
 scene.add(ropes);
 // What some parts do while the words are about them: the crane lowers its load and lifts it again, the robot waves, and the last piece is tried in its place.
-const sort = { all: 0, halves: 0, core: 0, floors: 0 },
+// Once the cube is rebuilt at the end, other blocks lie in the places of the first one. They take over what belongs there.
+const SEAT = ids.map((i) => {
+  const p = poseAt(M, WHOLE, i)[0];
+  return ids.reduce((a, b) => {
+    const far = (j) => Math.hypot(...M.home[j].map((v, n) => v - p[n]));
+    return far(b) < far(a) ? b : a;
+  });
+});
+const plates = { v: 0 },
+  sort = { all: 0, halves: 0, core: 0, floors: 0 },
   acts = new Float32Array(64),
   HOOK = ids.find((i) => M.tags.crane[i] === "hook"),
   LOOSE = M.legs.at(-1).loose,
@@ -2646,6 +2664,12 @@ function draw(t) {
   sort.all = still
     ? sorting
     : sort.all + (sorting - sort.all) * (1 - Math.exp(-dt * 5));
+  // As long as the blocks are a cube they show which tools they are.
+  const cube_ = (t) => t <= 6 || t >= WHOLE,
+    tools_ = +(!l && cube_(S.T) && cube_(goal.T));
+  plates.v = still
+    ? tools_
+    : cl(plates.v + (tools_ > plates.v ? dt / 0.9 : -dt / 0.3));
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2805,6 +2829,9 @@ function draw(t) {
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
+    // The logos of the tools, one block after the other.
+    data[769 + o] = S.T >= ALMOST ? SEAT[i] : i;
+    data[768 + o] = out(cl(plates.v * 1.6 - (i % 9) * 0.075));
   }
   tex.needsUpdate = true;
   if (hits.length) {

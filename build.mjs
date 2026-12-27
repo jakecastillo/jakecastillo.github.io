@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { icon, sheet } from "./icons.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const { outputFiles } = await build({
@@ -37,7 +38,7 @@ const tools = [...motion.slides.map((s) => s.k), motion.last]
       .map((w) => `<span>${escape(w.join(" "))}</span>`)
       .join(" ");
     const list = items
-      .map((t) => `<li data-t="${escape(t)}">${escape(t)}</li>`)
+      .map((t) => `<li data-t="${escape(t)}">${icon(t)}${escape(t)}</li>`)
       .join("");
     return `<section id="skills-${were[k]}" data-b="cube" data-tone="tools" data-g="${i}"${i === motion.slides.length ? ' data-alone=""' : ""}><div class="in"><h2>${head}</h2><div class="copy"><ul class="tools" role="list">${list}</ul></div></div></section>`;
   })
@@ -53,7 +54,11 @@ const fills = {
   __FACE__: await inline("../../public/portrait/jake-320.webp", "image/webp"),
   __JS__: script,
 };
-let page = await text("index.html");
+// {icon:name} in the page becomes that icon. All of them together are one sheet of symbols.
+let page = (await text("index.html")).replace(/\{icon:([\w-]+)\}/g, (_, n) =>
+  icon(n),
+);
+fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   const [before, after, more] = page.split(mark);
   if (after === undefined || more !== undefined)

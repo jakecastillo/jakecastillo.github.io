@@ -1,7 +1,8 @@
 // The renderer, the light, the shared shaders and the round floor.
 import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { parts, FQ } from "./blocks.mjs";
+import { parts, FQ, name } from "./blocks.mjs";
+import { idOf } from "./iconid.mjs";
 // ---- Drawing
 export const r = new T.WebGLRenderer({
   canvas: document.getElementById("c"),
@@ -86,8 +87,8 @@ Object.assign(sun.shadow.camera, {
   far: 80,
 });
 scene.add(sun, sun.target);
-export const data = new Float32Array(64 * 3 * 4),
-  tex = new T.DataTexture(data, 64, 3, T.RGBAFormat, T.FloatType),
+export const data = new Float32Array(64 * 4 * 4),
+  tex = new T.DataTexture(data, 64, 4, T.RGBAFormat, T.FloatType),
   U = {
     uD: { value: tex },
     uT: { value: 0 },
@@ -214,6 +215,97 @@ for (const k in parts) {
   m.castShadow = m.receiveShadow = true;
   m.customDepthMaterial = dep;
   scene.add(m);
+}
+// Every block is a tool: a plate with its logo can come forward on five of its sides. The fourth row of the data says how far.
+const CELL = 256,
+  logos = () => {
+    const c = document.createElement("canvas"),
+      x = c.getContext("2d");
+    c.width = c.height = CELL * 8;
+    name.forEach((n, i) => {
+      const s = document.getElementById(idOf(n));
+      if (!s) return;
+      const { x: l, y: t, width: w, height: h } = s.viewBox.baseVal,
+        k = (CELL * 0.72) / Math.max(w, h);
+      x.save();
+      x.translate(((i % 8) + 0.5) * CELL, (Math.floor(i / 8) + 0.5) * CELL);
+      x.scale(k, k);
+      x.translate(-l - w / 2, -t - h / 2);
+      x.fill(new Path2D(s.querySelector("path").getAttribute("d")));
+      x.restore();
+    });
+    const m = new T.CanvasTexture(c);
+    m.anisotropy = 8;
+    m.generateMipmaps = true;
+    m.minFilter = T.LinearMipmapLinearFilter;
+    return m;
+  };
+{
+  const g = new T.InstancedBufferGeometry(),
+    box = new T.BoxGeometry(1, 1, 1),
+    all = name.flatMap((_, b) => [0, 1, 2, 4, 5].map((f) => ({ b, f }))),
+    A = (n, s, f) =>
+      g.setAttribute(
+        n,
+        new T.InstancedBufferAttribute(new Float32Array(all.flatMap(f)), s),
+      );
+  g.index = box.index;
+  g.setAttribute("position", box.attributes.position);
+  g.setAttribute("normal", box.attributes.normal);
+  A("aPos", 3, () => [0, 0.07, 0]);
+  A("aScl", 3, () => [0.8, 0.13, 0.8]);
+  A("aFQ", 4, ({ f }) => FQ[f]);
+  // The colour of the block, a little lighter than its frame.
+  A("aCol", 4, () => [1.12, 0, 0, 0]);
+  A("aAn", 4, () => [0, 0, 0, 0]);
+  A("aMis", 4, ({ b }) => [b, 0, 0.6, 0]);
+  // Which way is right and which is up on this side, seen from outside.
+  A("aWay", 4, ({ f }) => {
+    const q = new T.Quaternion(...FQ[f]),
+      out = new T.Vector3(0, 1, 0).applyQuaternion(q),
+      up =
+        Math.abs(out.y) > 0.5
+          ? new T.Vector3(0, 0, -1)
+          : new T.Vector3(0, 1, 0),
+      right = up.clone().cross(out),
+      back = q.invert();
+    right.applyQuaternion(back);
+    up.applyQuaternion(back);
+    return [right.x, right.z, up.x, up.z];
+  });
+  g.instanceCount = all.length;
+  const m = inject(new T.MeshStandardMaterial({ metalness: 0 })),
+    blocks_ = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => {
+    blocks_(s);
+    s.uniforms.uLogo = { value: logos() };
+    s.vertexShader = s.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec4 aWay;varying vec3 vL;",
+      )
+      .replace(
+        "vec3 transformed=blk(position,false);",
+        "float on=texelFetch(uD,ivec2(int(aMis.x+.5),3),0).x;vec3 flat_=position;flat_.y=(flat_.y+.5)*on-.5;flat_.xz*=on;vec3 transformed=on<.01?vec3(0.,-9.,0.):blk(flat_,false);vL=vec3(dot(aWay.xy,position.xz),dot(aWay.zw,position.xz),texelFetch(uD,ivec2(int(aMis.x+.5),3),0).y);",
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vL;uniform sampler2D uLogo;",
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>",
+      )
+      .replace(
+        "diffuseColor.rgb=vC*",
+        "vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/8.;float ink=texture2D(uLogo,vec2(at.x,1.-at.y)).a;diffuseColor.rgb=mix(vC,vec3(.011,.011,.021),ink)*",
+      );
+  };
+  const mesh = new T.Mesh(g, m);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
 }
 const plane = new T.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
   shade = new T.Mesh(

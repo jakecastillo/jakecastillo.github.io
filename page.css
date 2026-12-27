@@ -340,6 +340,15 @@ html:not(.live) .fact {
   cursor: pointer;
 }
 
+/* Icons take the colour and the size of the words they stand with. */
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.5em;
+  vertical-align: -0.22em;
+  fill: currentColor;
+}
+
 /* Without the scene: a plain page */
 canvas,
 #tag {
