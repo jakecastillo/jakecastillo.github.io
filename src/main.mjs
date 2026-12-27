@@ -274,7 +274,7 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
     turn: y === undefined ? undefined : +y,
     tip: p === undefined ? undefined : +p,
     apart: +(x || 0),
-    // What the opening cube shows here: "halves", hardware below and software above, or "one" block first and then the whole.
+    // How the opening cube comes apart here: "halves", hardware below and software above, "core", what is inside and what surrounds it, or "floors", one block first and then the plan it belongs to.
     see,
     // The last piece has the stage to itself.
     alone: el.dataset.alone !== undefined,
@@ -378,6 +378,11 @@ function timing(s, way) {
       s.lit[b.turn] = {
         // What has its turn together is lit together.
         has: new Set([...(s.lit[b.turn]?.has ?? []), ...b.lit]),
+        // and each part keeps the colour of its own board.
+        each: new Map([
+          ...(s.lit[b.turn]?.each ?? []),
+          ...(b.entry ? [] : [...b.lit].map((i) => [i, lin(b.hot)])),
+        ]),
         hue: b.entry ? null : lin(b.hot),
       };
   return true;
@@ -584,7 +589,7 @@ function measure() {
       side: mix(s.c.g, dark ? "#ffffff" : "#000000", dark ? 0.3 : 0.45),
       night: s.look === "arcade",
       // On phones nothing may stand between the words and the build.
-      // Where nothing is being built the plank floats. Under the crane it hangs from ropes, like any load there.
+      // Where nothing is being built the plank floats.
       legs: stack
         ? null
         : {
@@ -592,7 +597,6 @@ function measure() {
             robot: "posts",
             lock: "posts",
             gate: "posts",
-            crane: "ropes",
           }[s.look],
       // How far the plank and its posts reach past the words.
       out: small ? side : 26,
@@ -663,7 +667,16 @@ const S = { T: 0, f: 0, leg: null },
   goal = { T: 0, s: null, b: null },
   fx = ids.map(() => ({ sq: 1, gl: 0 })),
   pop = { v: 0 },
-  apart = { v: 0, halves: false },
+  // How far the opening cube is open, in each of its ways.
+  apart = {
+    all: 0,
+    halves: 0,
+    core: 0,
+    floors: 0,
+    get v() {
+      return Math.max(this.all, this.halves, this.core, this.floors);
+    },
+  },
   // How far the other pieces have stepped back from the last one.
   aside = { v: 0 },
   // What the scroll position turns directly: the stage, and how far through its chapter the visitor is.
@@ -881,7 +894,7 @@ function stand() {
     }
   if (apart.v > 0.001) {
     ms = 240;
-    animate(apart, { v: 0, duration: 230, ease: "inQuad" });
+    animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
   }
   ms = Math.max(ms, crew.recall());
   return ms;
@@ -916,20 +929,28 @@ const posesAt = (T, v) => {
   return all;
 };
 // Opens the cube: every block away from every other, or the upper half from the lower one.
-const spread = (p, v, halves) => {
-  if (halves) {
-    if (p[1] > 2) p[1] += v * 4.4;
-    return;
-  }
-  p[0] *= 1 + v;
-  p[1] = (p[1] - 0.5) * (1 + v) + 0.5;
-  p[2] *= 1 + v;
+// Every way only takes blocks further from each other, so while one follows another nothing can touch.
+const spread = (p, { all, halves, core, floors }) => {
+  const [x, y, z] = p,
+    // The eight blocks in the middle rise with the shell around them, but stay together.
+    inner = Math.max(Math.abs(x), Math.abs(y - 2), Math.abs(z)) < 1;
+  p[0] += x * (all + (inner ? 0 : core));
+  p[2] += z * (all + (inner ? 0 : core));
+  p[1] +=
+    (y - 0.5) * (all + floors) +
+    (inner ? 1.5 : y - 0.5) * core +
+    (y > 2 ? halves * 4.4 : 0);
+};
+// The amounts for a section, or for the closed cube.
+const openAs = (s) => {
+  const to = { all: 0, halves: 0, core: 0, floors: 0 };
+  if (s?.apart) to[s.see || "all"] = s.apart;
+  return to;
 };
 // What the robots have to walk around in a section: an opened cube takes more room.
 const posesFor = (s) => {
-  const all = posesAt(Math.round(s.T), +s.alone),
-    k = 1 + (s.apart || 0);
-  if (k > 1) for (const [p] of all) spread(p, k - 1, s.see === "halves");
+  const all = posesAt(Math.round(s.T), +s.alone);
+  if (s.apart) for (const [p] of all) spread(p, openAs(s));
   return all;
 };
 function route(A, B) {
@@ -1554,12 +1575,7 @@ function finish() {
   crew.hands = !!s.apart;
   crew.settle(posesFor(s), sign, fig);
   if (still) return;
-  if (s.apart)
-    animate(Object.assign(apart, { halves: s.see === "halves" }), {
-      v: s.apart,
-      duration: 900,
-      ease: "outBack(1.2)",
-    });
+  if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
   if (c.k && c.k[1]) animate(lamp, { intensity: c.k[1], duration: 700 });
   if (t < 7) {
     wave("center", 0.3, 26);
@@ -1609,7 +1625,7 @@ function enter(s, k = 0) {
   crew.offSign(sign);
   sign.leave();
   sign = signs[signs.indexOf(sign) ^ 1];
-  sign.set(s.lay, old ? 120 : 0, k);
+  sign.set(s.lay, old ? 120 : 0, k, !old);
   old?.el.classList.remove("on");
   s.el.classList.add("on");
   const near = secs
@@ -1655,13 +1671,9 @@ function enter(s, k = 0) {
   }
   crew.hands = !!s.apart;
   if (s.apart) crew.recall();
-  if (still) Object.assign(apart, { v: s.apart, halves: s.see === "halves" });
+  if (still) Object.assign(apart, openAs(s));
   else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
-    animate(Object.assign(apart, { halves: s.see === "halves" }), {
-      v: s.apart,
-      duration: 900,
-      ease: "outBack(1.2)",
-    });
+    animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
 }
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
@@ -2156,6 +2168,16 @@ const py_ = new Float32Array(64),
     hue: lin("#2b2b3a"),
     rest: lin("#7cc4ec"),
   },
+  // What is inside, among all that surrounds it.
+  CORE = {
+    has: new Set(
+      ids.filter((i) => {
+        const [x, y, z] = poseAt(M, 0, i)[0];
+        return Math.max(Math.abs(x), Math.abs(y - 2), Math.abs(z)) < 1;
+      }),
+    ),
+    hue: lin("#ffc233"),
+  },
   // First the one block somebody writes, then the whole it belongs to.
   ONE = {
     has: new Set(
@@ -2272,7 +2294,13 @@ function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (fig === "crane" && (tag === "hook" || tag === "load"))
     p[1] -= 0.8 * swing() * k;
-  else if (fig === "almost" && LOOSE[i])
+  else if (fig === "spiral" && goal.s.el.id === "credentials") {
+    // Steps that were earned come out of the stair.
+    const r = Math.hypot(p[0], p[2]) || 1,
+      by = 1.3 * k;
+    p[0] += (p[0] / r) * by;
+    p[2] += (p[2] / r) * by;
+  } else if (fig === "almost" && LOOSE[i])
     for (let a = 0; a < 3; a++) p[a] -= M.key[a] * M.gap * 0.86 * swing() * k;
   else if (fig === "robot" && tag === "arm" && p[0] > 0) {
     // Around the shoulder, away from the head.
@@ -2545,12 +2573,14 @@ function draw(t) {
   const lit =
     s.see === "halves"
       ? HALVES
-      : s.see === "one"
-        ? !still && time - entered < 2.2
-          ? ONE
-          : null
-        : // In the toolkit it is one of the seven pieces.
-          (PIECES[s.group] ?? s.lit[k]);
+      : s.see === "core"
+        ? CORE
+        : s.see === "floors"
+          ? !still && time - entered < 2.2
+            ? ONE
+            : null
+          : // In the toolkit it is one of the seven pieces.
+            (PIECES[s.group] ?? s.lit[k]);
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2573,7 +2603,7 @@ function draw(t) {
         : p0.slice();
     if (aside.v && !l) stepBack(pp, i, S.T, aside.v);
     if (apart.v && S.T < 0.01) {
-      spread(pp, apart.v, apart.halves);
+      spread(pp, apart);
     }
     {
       const part = fig && !still && lit?.has.has(i) ? 1 : 0;
@@ -2686,7 +2716,9 @@ function draw(t) {
       if (tone[i] > 0.004 || dim[i] > 0.004)
         hue ??= [0, 1, 2].map((a) => A[i][a] + (to[a] - A[i][a]) * k);
       if (tone[i] > 0.004 && now?.hue) {
-        hue = now.hue.map((v, a) => hue[a] * (1 - tone[i]) + v * tone[i]);
+        hue = (now.each?.get(i) ?? now.hue).map(
+          (v, a) => hue[a] * (1 - tone[i]) + v * tone[i],
+        );
         g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
         if (fig && !still) {
           const lift_ = signal(M.tags[fig][i], pp, i) * tone[i];
@@ -3187,7 +3219,8 @@ function settleDown() {
   S.leg = null;
   S.f = 0;
   for (const f of fx) f.sq = 1;
-  lift.v = drop.v = pop.v = apart.v = 0;
+  lift.v = drop.v = pop.v = 0;
+  Object.assign(apart, openAs(null));
   for (const m of crew.all) {
     crew.stop(m);
     m.load = null;
@@ -3434,8 +3467,8 @@ document.fonts.ready.then(() => {
     animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
     // At the very start the blocks are still apart, and close to the cube.
     if (live && S.T === 0 && !goal.s.i && !goal.s.apart)
-      animate(Object.assign(apart, { halves: false }), {
-        v: [0.42, 0],
+      animate(apart, {
+        all: [0.42, 0],
         duration: 1500,
         ease: "inOut(3)",
       });

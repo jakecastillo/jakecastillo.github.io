@@ -1759,7 +1759,7 @@ export class Crew {
   idle() {
     const t = this.time();
     if (this.move || !this.ready) return;
-    // Whoever stands in front of the words does not wait for a turn.
+    // Whoever stands in front of the words or outside the picture does not wait for a turn.
     if (
       this.all.some(
         (m) =>
@@ -1768,7 +1768,7 @@ export class Crew {
           !m.load &&
           !m.on &&
           !m.hidden &&
-          this.veil[cellOf(m.x, m.z)] > 6 &&
+          this.veil[cellOf(m.x, m.z)] > 4 &&
           m.tried !== this.sign,
       )
     )

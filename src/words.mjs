@@ -169,7 +169,7 @@ export class Sign {
     return (this.slabs[n] = { g, face, m: this.part(g, face) });
   }
   // lay: {w, h, fit, bits, boards, flow, ink, side, wood, trim}. h is the room kept for the words, w its width; flow says for each step what stands where.
-  set(lay, wait = 0, k = 0) {
+  set(lay, wait = 0, k = 0, first = false) {
     // Whatever this sign showed before is over, however far it was.
     for (const b of this.lay?.bits ?? []) if (b.now) park(b);
     this.lay = lay;
@@ -193,7 +193,8 @@ export class Sign {
       this.slab(n);
       b.v = 0;
     });
-    for (const b of lay.bits) b.v = 0;
+    // When the page opens its words are there from the first picture on.
+    for (const b of lay.bits) b.v = +first;
     this.step(k, true);
     this.type.clear();
     this.letters = [];
@@ -233,7 +234,7 @@ export class Sign {
         x += advance(ch) * size;
       }
     });
-    this.show = +this.still;
+    this.show = +(this.still || first);
     if (this.still) return;
     this.letters.forEach((l) => {
       l.dy = lay.fall;
@@ -256,6 +257,8 @@ export class Sign {
   step(k, now = false) {
     const { bits, boards, flow } = this.lay;
     this.k = k;
+    // What goes is gone before anything new comes in its place.
+    this.swap = now || this.still ? 0 : 0.07;
     boards.forEach((b, n) => {
       const on = b.turn === k;
       this.lit(
@@ -291,15 +294,6 @@ export class Sign {
     [0, 1].forEach((k) => {
       const b = this.bars[k];
       b.visible = !!legs && this.show > 0.4;
-      if (legs === "ropes") {
-        b.scale.set(5, 3000, 5);
-        b.position.set(
-          (k ? 1 : -1) * (w / 2 + out - 4),
-          h + this.lay.fit.rise + 1500,
-          -8,
-        );
-        return;
-      }
       b.scale.set(8, up + h, 8);
       // The landing sticks out over the post like a diving board.
       b.position.set((k ? 1 : -1) * (w / 2 + out - 4), (h - up) / 2, -8);
@@ -346,9 +340,11 @@ export class Sign {
       return;
     }
     this.hold = Math.max(0, this.hold - dt);
+    this.swap = Math.max(0, this.swap - dt);
     const near = this.still ? 1 : 1 - Math.exp(-dt * 16),
       go = (b, up, down) => {
-        const want = b.on && !this.hold && this.live;
+        const want =
+          b.on && !this.hold && this.live && !(this.swap && !b.v && b.el);
         b.v = this.still
           ? +b.on
           : Math.max(0, Math.min(1, b.v + (want ? dt / up : -dt / down)));
@@ -435,7 +431,7 @@ export class Sign {
           left - lay.out,
           top - lay.fit.rise,
           left + lay.w + lay.out,
-          lay.legs === "posts" ? lay.foot : top,
+          lay.legs ? lay.foot : top,
         ],
       ],
       under = at.filter((p) => p.y >= 0);

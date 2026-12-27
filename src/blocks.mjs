@@ -119,16 +119,23 @@ let monthly = 1;
 // The colour of one part of a build.
 export const paintOf = (build, part) =>
   build === "almost" ? GROUPS[part] : paint[build][part][0];
-// The blocks a fact is about: parts of the build by name, or "@2023-8" for the step of the stair that stands for that month.
+// The blocks a fact is about: parts of the build by name, or "@2023-8" for the step of the stair that stands for that month. Two things in one step share it: "@2023-8/0" and "@2023-9/1".
 export const partsOf = (build, names) =>
   new Set(
     ids.filter((i) =>
       names.some((n) => {
         if (n[0] !== "@") return String(M.tags[build][i]) === n;
-        const [y, m] = n.slice(1).split("-").map(Number),
-          // Seven months of internships in 2020, and from 2021 on without a gap.
-          past = y < 2021 ? 6.5 : 7 + (y - 2021) * 12 + m - 0.5;
-        return stair[i] === Math.floor(past * monthly);
+        const [y, m, half] = n.slice(1).split(/[-/]/).map(Number),
+          // Seven months of internships in 2020, then from 2021 on without a gap. December 2020 is the first step after them.
+          step =
+            y < 2021
+              ? Math.ceil(7 * monthly)
+              : Math.floor((7 + (y - 2021) * 12 + m - 0.5) * monthly);
+        return (
+          stair[i] === step &&
+          (half === undefined ||
+            ids.filter((j) => stair[j] === step)[half] === i)
+        );
       }),
     ),
   );

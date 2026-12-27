@@ -278,21 +278,26 @@ const jobs = {
         ),
       "switching to less motion does not take effect in the same place",
     );
-    // The cube of section 2 is pulled apart, also without a journey to it, and closed in its neighbours.
+    // The cube of the overview is pulled apart, also without a journey to it, each time in its own way, and closed before and after.
     for (const [i, open_] of [
-      ["about", false],
-      ["background", true],
-      ["experience", false],
+      ["top", false],
+      ["about", "core"],
+      ["background", "halves"],
+      ["experience", "floors"],
       ["security", false],
-      ["background", true],
-      ["about", false],
+      ["background", "halves"],
+      ["top", false],
     ]) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForFunction((i) => test.id() === i, i);
       need(
         await p
           .waitForFunction(
-            ([i, open_]) => test.id() === i && test.apart.v > 0.01 === open_,
+            ([i, open_]) =>
+              test.id() === i &&
+              ["all", "halves", "core", "floors"].every(
+                (way) => test.apart[way] > 0.01 === (way === open_),
+              ),
             [i, open_],
             { timeout: 3000 },
           )
