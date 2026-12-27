@@ -207,6 +207,24 @@ export const FIG = {
             : b,
   ),
 };
+// Two banks that are simply there, a deck between two gates, and a middle that nothing holds up from below.
+FIG.bridge = [
+  ...[-5.5, 4.5].flatMap((x) => box(x, 0, -0.5, 2, 2, 2, "bank")),
+  ...box(-5.5, 2.02, -0.5, 12, 1, 2, "deck").map((b) => ({
+    ...b,
+    t:
+      Math.abs(b.p[0]) < 2
+        ? "span"
+        : Math.abs(b.p[0]) === 3.5
+          ? "swap"
+          : "deck",
+  })),
+  ...[-2.5, 2.5].flatMap((x) => [
+    ...[-1.56, 1.56].flatMap((z) => box(x, 0, z, 1, 5, 1, "tower")),
+    ...box(x, 5.02, -0.51, 1, 1, 1, "tower"),
+    ...box(x, 5.02, 0.51, 1, 1, 1, "tower"),
+  ]),
+];
 const [LK, LD] = P.seq[0],
   key = DIR[LD],
   gap = 3;

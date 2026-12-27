@@ -299,7 +299,7 @@ const CELL = 256,
       )
       .replace(
         "diffuseColor.rgb=vC*",
-        "vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/8.;float ink=texture2D(uLogo,vec2(at.x,1.-at.y)).a;diffuseColor.rgb=mix(vC,vec3(.011,.011,.021),ink)*",
+        "vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/8.;float ink=vL.z<-.5?0.:texture2D(uLogo,vec2(at.x,1.-at.y)).a*clamp((fract(vL.z)-.05)/.9,0.,1.);diffuseColor.rgb=mix(vC,vec3(.011,.011,.021),ink)*",
       );
   };
   const mesh = new T.Mesh(g, m);

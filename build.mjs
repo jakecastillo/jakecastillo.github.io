@@ -29,7 +29,14 @@ const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const tools = [2, 3, 4, 0, 5, 6, 1]
   .map((k) => {
     const { name, items } = motion.names[k];
-    return `<p class="row g${k}"><b>${escape(name)}</b> ${items.map((t) => `<span data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
+    // In four columns. Long names take two, and the name of the group stands next to all lines.
+    const long = (t) => t.length > 13;
+    let at = 0;
+    for (const t of items) {
+      if (long(t) && at % 4 === 3) at++;
+      at += long(t) ? 2 : 1;
+    }
+    return `<p class="row g${k}" style="--n:${Math.ceil(at / 4)}"><b>${escape(name)}</b> ${items.map((t) => `<span${long(t) ? ' class="long"' : ""} data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
   })
   .join("");
 const face = async (path, weight) =>
@@ -48,7 +55,7 @@ const pics = {
   "skills-delivery": ["cube", { yaw: 0.5, stage: 2 }],
   "skills-security": ["cube", { yaw: 0.5, stage: 1 }],
   "skills-ai": ["cube", { yaw: 0.5 }],
-  approach: ["almost", { yaw: 0.7, tip: 0.32 }],
+  approach: ["bridge", { yaw: 0.5, tip: 0.26 }],
   away: ["camera", { yaw: 0.25, tip: 0.14 }],
   games: ["arcade", { yaw: -0.35, tip: 0.16 }],
   cars: ["car", { yaw: 0.9, tip: 0.2 }],

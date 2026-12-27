@@ -136,9 +136,11 @@ function assign(A, B) {
 }
 
 size(0.49);
-const pairs = [];
-for (const A of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-  for (const B of [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+const pairs = [],
+  // The closed cube at both ends of the toolkit, then every build. Nobody starts from the last one: it only becomes the finished cube.
+  stops = [0, ...Array.from({ length: M.legs.length + 1 }, (_, i) => i + 6)];
+for (const A of stops.slice(0, -1))
+  for (const B of stops)
     if (A !== B && !(A >= 6 && B === A + 1) && A + B !== 6) pairs.push([A, B]);
 const out = {};
 let worst = 0,

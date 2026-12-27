@@ -549,6 +549,15 @@ export class Crew {
   open(c, wide) {
     return !(wide ? this.fat : this.solid)[c];
   }
+  // Would a robot here stand behind the name of a part?
+  named(x, z) {
+    if (!this.names?.length) return false;
+    const [a, b] = this.project(this.v.set(x, 0.55, z)),
+      e = this.size(x, z) * 0.6;
+    return this.names.some(
+      (n) => a > n[0] - e && a < n[2] + e && b > n[1] - e && b < n[3] + e,
+    );
+  }
   // A good place to stand: in full view, off the words, clear of the others and near "x, z".
   spot(m, x, z, far = 0.35) {
     let best = -1,
@@ -557,6 +566,7 @@ export class Crew {
       if (this.solid[c] || this.veil[c] > 0.5) continue;
       const a = X(c),
         b = Z(c);
+      if (this.named(a, b)) continue;
       let q = Math.hypot(a - x, b - z) * far * 3;
       if (q >= cost) continue;
       const [sx, sy] = this.project(this.v.set(a, 0.5, b));
@@ -1783,10 +1793,14 @@ export class Crew {
       (m) => !m.job && !m.busy && !m.load && !m.on && !m.hidden,
     );
     if (!free.length) return;
-    const seen = (m) => this.veil[cellOf(m.x, m.z)] <= 0.5,
+    const seen = (m) =>
+        this.veil[cellOf(m.x, m.z)] <= 0.5 &&
+        // Out from behind a name, but only once: some builds leave no better place.
+        (m.shy === this.sign || !this.named(m.x, m.z)),
       lost = free.find((m) => !seen(m));
     if (lost) {
       const s = this.home(lost);
+      lost.shy = this.sign;
       lost.dest = s;
       // If it is still there after a try on foot, no way leads out: under the floor, then.
       lost.job =

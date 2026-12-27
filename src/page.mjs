@@ -61,6 +61,34 @@ $("copy").onclick = async () => {
   setTimeout(() => $("say").classList.remove("on"), 2600);
 };
 
+// The text page: the menu marks the chapter on screen. The scene does this itself.
+const chapters = [...$("panel").querySelectorAll('nav a[href^="#"]')].map(
+  (a) => [a, $(a.hash.slice(1))],
+);
+export const whereabouts = () => {
+  if (root.classList.contains("live")) return;
+  const end = scrollY + innerHeight >= root.scrollHeight - 4,
+    here = chapters
+      .filter(
+        ([, s]) => end || s.getBoundingClientRect().top < innerHeight * 0.4,
+      )
+      .at(-1);
+  for (const c of chapters)
+    if (c === here) c[0].setAttribute("aria-current", "true");
+    else c[0].removeAttribute("aria-current");
+};
+let due = 0;
+for (const e of ["scroll", "resize"])
+  addEventListener(
+    e,
+    () => {
+      cancelAnimationFrame(due);
+      due = requestAnimationFrame(whereabouts);
+    },
+    { passive: true },
+  );
+whereabouts();
+
 // Dates that would go stale if they were typed in.
 {
   const now = new Date(),

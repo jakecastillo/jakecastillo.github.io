@@ -94,6 +94,13 @@ export const paint = {
     lamp: ["#ffe9a8", 0.9],
     tail: ["#c92a1c", 0.5],
   },
+  bridge: {
+    bank: ["#8583b8", 0],
+    deck: ["#f2ece0", 0],
+    span: ["#ffc233", 0],
+    swap: ["#1f9a86", 0],
+    tower: ["#f4532e", 0],
+  },
 };
 // The stair of the career climbs from the first job at the bottom to the present one. Longer jobs have more steps, but none has so few that it could be missed. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
 const stair = [],
@@ -178,5 +185,6 @@ export const FIGS = [
   "camera",
   "arcade",
   "car",
+  "bridge",
   "almost",
 ];

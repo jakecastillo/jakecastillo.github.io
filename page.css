@@ -170,6 +170,15 @@ header #marks a {
   border-width: 1px;
 }
 
+/* An entry that is closed opens at a click. */
+.live .fact h3 {
+  cursor: pointer;
+}
+.live .fact h3:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Words */
 h1,
 h2 {
@@ -324,7 +333,7 @@ h3 {
 }
 .row {
   font-size: 0.8em;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .row b {
   background: var(--c);
@@ -334,6 +343,30 @@ h3 {
 .row span {
   white-space: nowrap;
   margin-right: 0.45em;
+}
+/* In the scene: the group on the left, its tools in columns next to it. Long names take two. */
+.live .row {
+  display: grid;
+  grid-template-columns: 9.6em repeat(4, minmax(0, 1fr));
+  gap: 1px 0.5em;
+}
+.live .row b {
+  grid-row: 1 / span var(--n);
+  margin: 0;
+  padding: 0.1em 0.5em;
+  line-height: 1.25;
+  color: #14141a;
+}
+.live .row span {
+  margin: 0;
+}
+.live .row .long {
+  grid-column: span 2;
+}
+@media (min-width: 761px) {
+  .live .more {
+    display: none;
+  }
 }
 .g0 {
   --c: #fffdf8;
@@ -517,6 +550,9 @@ html.live {
 .live .bit.now {
   position: fixed;
 }
+.live .copy li {
+  list-style: none;
+}
 .live .label {
   white-space: nowrap;
 }
@@ -526,10 +562,26 @@ html.live {
   white-space: nowrap;
   font-size: 1rem;
 }
+#fill {
+  display: none;
+}
+.live #fill {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  height: 4px;
+  background: currentColor;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .live:not(.still) .hint,
 .live .hint:not(.tap) {
   display: block;
-  font-weight: 700;
+  font-size: 0.86em;
+  font-weight: 500;
 }
 .live #cue {
   display: block;
@@ -627,6 +679,23 @@ html.live {
 #names a.on {
   pointer-events: auto;
 }
+/* The line from a name to its part, with a dot at the end. */
+.live #names .on::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: var(--long);
+  height: 8px;
+  margin-top: -4px;
+  background:
+    radial-gradient(circle at 100% 50%, #14141a 0 4px, transparent 4.5px) 100%
+      0 / 8px 8px no-repeat,
+    linear-gradient(#14141a 0 0) 0 50% / 100% 2px no-repeat;
+  transform-origin: 0 50%;
+  transform: rotate(var(--way));
+}
 #names a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -649,6 +718,7 @@ html.live {
   position: fixed;
   z-index: 8;
   left: 50%;
+  top: auto;
   bottom: 24px;
   width: auto;
   height: auto;

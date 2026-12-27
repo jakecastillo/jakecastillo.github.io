@@ -107,8 +107,10 @@ html:not(.live):not(.boot) {
   li.fact {
     margin-top: 0;
     margin-bottom: var(--edge);
-    font-weight: 600;
     line-height: 1.4;
+  }
+  .fact h3 + .bit {
+    font-weight: 500;
   }
   .fact .when {
     margin-top: 0.25em;
@@ -211,8 +213,13 @@ html:not(.live):not(.boot) {
       height: 2.1em;
       margin-bottom: 0.45em;
     }
+    /* Two chapters behind one door: each link for itself. */
+    h3 a:not(:only-child) {
+      display: inline-block;
+      margin-right: 0.6em;
+    }
     /* The whole door leads to its chapter. */
-    h3 a::after {
+    h3 a:only-child::after {
       content: "";
       position: absolute;
       inset: 0;

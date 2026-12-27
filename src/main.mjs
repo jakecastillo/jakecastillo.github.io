@@ -1,4 +1,4 @@
-import { menu, trouble } from "./page.mjs";
+import { menu, trouble, whereabouts } from "./page.mjs";
 import * as T from "three";
 import { animate, createTimeline, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
@@ -127,15 +127,16 @@ const WHITE = "#fffdf8",
       y: -0.16,
       p: 0.13,
       l: ["#fff4e4", 2.5, 0.62],
-      // It climbs across the whole screen, from below the words to the other side.
+      // It climbs across the whole screen, from below the words to the other side. An upright screen sees it more from the front, so it is larger there.
+      steep: -0.86,
       wide: true,
     },
-    almost: {
+    bridge: {
       g: "#b2e695",
       f: "#c7eeb0",
-      R: 9.4,
-      y: 0.7,
-      p: 0.32,
+      R: 10.4,
+      y: 0.5,
+      p: 0.24,
       l: ["#fff4e4", 2.5, 0.62],
     },
     camera: {
@@ -336,12 +337,13 @@ function timing(s, way) {
     entries = boards.some((b) => b.entry),
     facts = bits.filter((b) => b.board && !b.board.entry && b.given),
     early = way === "all" || way === "keep",
-    // Where nothing but the heading would stand first, the facts are there at once.
-    bare = +(!entries && !bits.some((b) => !b.given && !b.title && !b.label)),
+    // Where nothing but the heading would stand first, the facts are there at once, and the first entry is open.
+    bare = +!bits.some((b) => !b.given && !b.title && !b.label),
     first = bits.find((b) => b.given && !b.go)?.given - bare;
   if (way === "keep" && facts.length < 2) return false;
   if (/list|rows|lone/.test(way) && !entries) return false;
   s.slim = way === "rows";
+  s.bare = bare;
   s.focus = (way === "focus" || way === "one") && facts.length > 1;
   if (way === "focus" && (!s.focus || entries)) return false;
   if (way === "one" && entries) return false;
@@ -349,7 +351,7 @@ function timing(s, way) {
   for (const b of boards) b.turn = -1;
   for (const b of bits) {
     const g = Math.max(0, b.given - bare),
-      own = Math.max(0, g - 1),
+      own = Math.max(0, bare && entries ? g : g - 1),
       entry = b.board?.entry,
       fact = facts.includes(b);
     b.at = early ? (b.only || b.late ? own : 0) : g;
@@ -360,8 +362,8 @@ function timing(s, way) {
     }
     if (way === "keep" && fact) b.at = b.to_ = own;
     if ((way === "list" || way === "rows") && !b.only) b.at = 0;
-    if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given;
-    if (way === "lone" && entry) b.at = b.to_ = entry.given;
+    if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given - bare;
+    if (way === "lone" && entry) b.at = b.to_ = entry.given - bare;
     if (/swap|focus/.test(way) && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
     if (!early && !g && !b.board && !b.title && !b.label && !b.spare)
@@ -404,7 +406,8 @@ function stackUp(s, h) {
       open = null,
       was = null;
     // The margin inside a board. A closed row needs less.
-    const air = (b) => (s.slim && b.entry && k !== b.entry.given ? 6 : 11),
+    const air = (b) =>
+        s.slim && b.entry && k !== b.entry.given - s.bare ? 6 : 11,
       shut = () => {
         if (!open) return;
         y += air(open.of);
@@ -470,7 +473,9 @@ function measure() {
     const hero = s.i === 0,
       dark = lum(s.c.g) < 0.2,
       w = Math.round(
-        hero && !stack ? cl(W * 0.42, 330, 640 + roomy * 160) : col,
+        !stack && (hero || s.el.id === "toolkit")
+          ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
+          : col,
       ),
       label = s.bits.find((b) => b.label),
       most = small
@@ -510,7 +515,10 @@ function measure() {
       new Set(
         s.boards.filter((b) => !b.entry && b.lit).map((b) => b.el.dataset.at),
       ).size > 1;
-    for (const brief of s.bits.some((b) => b.spare) ? [false, true] : [false]) {
+    // On a phone the list would be too small to read. There the steps before name every tool.
+    for (const brief of s.bits.some((b) => b.spare) && !stack
+      ? [false, true]
+      : [stack]) {
       if (found) break;
       s.brief = brief;
       for (const [share, least, ways, rems] of stack
@@ -597,10 +605,7 @@ function measure() {
             ? WHITE
             : CREAM),
       // A heading of several lines has been read after the first step. Then it gets small, and what it said last is large.
-      less =
-        s.n > 1 && f.lines.length > 1 && !hero
-          ? Math.max(0.6, Math.min(1, 25 / f.size))
-          : 1,
+      less = 1,
       // On phones the words move up into the room it leaves.
       shift = stack ? (headHeight(f) - f.rise) * (1 - less) : 0,
       total =
@@ -902,7 +907,7 @@ const LEG = 2400,
     );
   },
   haste = (l) =>
-    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.55 : 1,
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.7 : 1.2,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -962,8 +967,6 @@ const spread = (p, { all, floors }) => {
   p[2] += z * all;
   p[1] += (y - 0.5) * (all + floors);
 };
-// How far the blocks move apart where constraints are told from assumptions.
-const SORT = 0.16;
 // The amounts for a section, or for the closed cube.
 const openAs = (s) => {
   const to = { all: 0, floors: 0 };
@@ -981,9 +984,6 @@ const posesFor = (s) => {
       if (waits(i, s.T)) for (const a of [0, 2]) p[a] *= 5;
     });
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
-  // This one opens at its first step, and the camera keeps the room for that.
-  if (s.el.id === "approach")
-    for (const [p] of all) spread(p, { ...openAs(null), all: SORT });
   return all;
 };
 function route(A, B) {
@@ -1207,7 +1207,13 @@ function gather(l) {
       m.job = crew.walk(m, ...crew.home(m), { pace: 5 });
     }
   // On the way to another topic nobody waits for the robots: whoever is not there in time leaves its block to the others.
-  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : haste(l) > 1 ? 0.06 : 0.16;
+  l.hold = !crew.loads.size
+    ? 1e-4
+    : l.kick
+      ? 0.6
+      : haste(l) > 1.5
+        ? 0.06
+        : 0.16;
 }
 // The rest of the rubble lifts, while the robots carry theirs out of the way. They put them in last.
 function rise(l) {
@@ -1702,7 +1708,7 @@ function enter(s, k = 0) {
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
   work: [
-    ["What I do", "work"],
+    ["Overview", "work"],
     ["Architecture", "architecture"],
     ["Applications & AI", "ai-work"],
     ["Delivery", "delivery"],
@@ -1813,6 +1819,19 @@ function progress() {
   shown_ = all;
   document.querySelector("header").style.setProperty("--far", all);
 }
+// Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
+let filled = "";
+function fill({ s, k, from, to }) {
+  const b = s.boards.find((q) => q.entry && q.on && q.entry.at === k),
+    l = s.lay;
+  let is = "";
+  // On the last step it stays full.
+  if (b && b.entry.v > 0.9 && s.n > 1) {
+    const u = cl((scrollY - from) / (to - from), 0, 1);
+    is = `opacity:1;color:${b.inks[1]};width:${l.w}px;transform:translate(${(l.x - l.w / 2).toFixed(1)}px,${(l.foot - l.h + b.y + b.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
+  }
+  if (is !== filled) $("fill").style.cssText = filled = is;
+}
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
 let gk = "";
 const tint = document.querySelector("meta[name=theme-color]"),
@@ -1921,7 +1940,7 @@ function frameFor(
       const v = show.map((p) => p[a]);
       return (Math.min(...v) + Math.max(...v)) / 2;
     });
-  let y = turn ?? s.turn ?? s.c.y;
+  let y = turn ?? s.turn ?? (stack ? s.c.steep : null) ?? s.c.y;
   if (turn === null) y += Math.round((V.y - y) / 6.2832) * 6.2832;
   const v = {
     y,
@@ -2000,7 +2019,8 @@ function frameFor(
 // While one part is meant, the camera leans towards it, as far as the whole build stays in the picture and off the words.
 function lean(s, k, v) {
   const part = s.T > 6 && s.lit?.[k]?.has;
-  if (!part?.size || part.size > 48) return v;
+  // The shackle needs the room above it.
+  if (!part?.size || part.size > 48 || s.look === "lock") return v;
   const all = posesFor(s).map(([p]) => p),
     own = all.filter((_, i) => part.has(i)),
     c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
@@ -2202,11 +2222,15 @@ const SEAT = ids.map((i) => {
     return far(b) < far(a) ? b : a;
   });
 });
-const plates = { v: 0 },
-  sort = { all: 0, floors: 0 },
+const plates = { v: 0, ink: 1 },
+  // Parts that are not being talked about have covers over their machines. So the shape is calm, and what is explained opens. Screens, lenses and lamps are never covered, and here and there one block stays open.
+  covers = new Float32Array(64),
+  BARE = new Set([
+    ...["eye", "chest", "key", "light", "monitor", "item"],
+    ...["lens", "button", "screen", "sign", "lamp", "tail", "wheel", "stick"],
+  ]),
   acts = new Float32Array(64),
   HOOK = ids.find((i) => M.tags.crane[i] === "hook"),
-  LOOSE = M.legs.at(-1).loose,
   // The foot of the crane, once around.
   ROUND = ids
     .filter((i) => M.tags.crane[i] === "base")
@@ -2227,9 +2251,14 @@ function act(fig, i, p, q, k) {
     // What was earned comes out of the stair, towards the visitor.
     p[2] += 1.5 * k;
     p[1] += 0.25 * k;
-  } else if (fig === "almost" && LOOSE[i])
-    for (let a = 0; a < 3; a++) p[a] -= M.key[a] * M.gap * 0.86 * swing() * k;
-  else if (fig === "robot" && tag === "arm" && p[0] > 0) {
+  } else if (tag === "span") {
+    // The middle is loaded and gives way a little.
+    p[1] -= 0.26 * swing() * k;
+  } else if (tag === "swap") {
+    // One section after the other is lifted out and put back, and the bridge stands.
+    const at = Math.sin(time * 1.1 + (p[0] > 0 ? 0 : Math.PI));
+    p[1] += 1.5 * Math.max(0, at) ** 2 * k;
+  } else if (fig === "robot" && tag === "arm" && p[0] > 0) {
     // Around the shoulder, away from the head.
     const a = -0.32 * swing() * k,
       x = p[0] - 2.9,
@@ -2350,7 +2379,7 @@ function lengths() {
     s.top = y;
     if (!old || old.look !== s.look || (fresh && s.look !== "tools")) {
       if (chapter) chapter.to = y;
-      chapter = { from: y, n: 0 };
+      chapter = { from: y, n: 0, wide: s.c.wide };
     }
     chapter.n += s.n;
     s.chapter = chapter;
@@ -2395,8 +2424,11 @@ function here() {
   return beats[n];
 }
 // How far through its build the page is, from 0 to 1, and the turn of the stage that goes with it.
-const TURN = 0.14;
-const turnAt = (c, y) => ((y - (c.from + c.to) / 2) / H) * TURN;
+const TURN = 0.19,
+  // What fills the whole width would leave the screen.
+  WIDE = 0.11;
+const turnAt = (c, y) =>
+  ((y - (c.from + c.to) / 2) / H) * (c.wide ? WIDE : TURN);
 function grip() {
   const c = goal.s.chapter,
     y = cl(scrollY, c.from, c.to);
@@ -2466,6 +2498,7 @@ function draw(t) {
     Object.assign(hand, g_);
   }
   progress();
+  fill(at);
   const near = still ? 1 : 1 - Math.exp(-dt / 0.08),
     moved_ = (g_.u - hand.u) * near;
   hand.u += moved_;
@@ -2494,16 +2527,16 @@ function draw(t) {
   // In the toolkit it is what the cube consists of so far.
   const lit = JOB.get(s) ?? s.lit[k];
   // To tell what is given from what is only assumed, the blocks move apart.
-  const sorting = fig === "almost" && s.el.id === "approach" && !k ? SORT : 0;
-  sort.all = still
-    ? sorting
-    : sort.all + (sorting - sort.all) * (1 - Math.exp(-dt * 5));
   // As long as the blocks are a cube they show which tools they are.
   const cube_ = (t) => t <= 6 || t >= WHOLE,
     tools_ = +(!l && cube_(S.T) && cube_(goal.T));
   plates.v = still
     ? tools_
     : cl(plates.v + (tools_ > plates.v ? dt / 0.9 : -dt / 0.3));
+  // Where the floors of the cube stand for something else, the logos fade.
+  plates.ink +=
+    (+(goal.s.see !== "floors") - plates.ink) *
+    (still ? 1 : 1 - Math.exp(-dt * 7));
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2527,7 +2560,6 @@ function draw(t) {
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
-    if (sort.all > 0.001) spread(pp, sort);
     {
       const part = fig && !still && lit?.has.has(i) ? 1 : 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
@@ -2663,8 +2695,22 @@ function draw(t) {
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
     // The logos of the tools, one block after the other.
-    data[769 + o] = S.T >= ALMOST ? SEAT[i] : i;
-    data[768 + o] = out(cl(plates.v * 1.6 - (i % 9) * 0.075));
+    const logo = out(cl(plates.v * 1.6 - (i % 9) * 0.075)),
+      cover = +!(
+        !fig ||
+        l ||
+        lit?.has.has(i) ||
+        BARE.has(M.tags[fig][i]) ||
+        (i * 11) % 9 === 0
+      );
+    covers[i] +=
+      (cover - covers[i]) * (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
+    // The whole number says which logo, the rest how strong it is.
+    data[769 + o] =
+      logo > 0.01
+        ? (S.T >= ALMOST ? SEAT[i] : i) + 0.05 + 0.9 * plates.ink
+        : -1;
+    data[768 + o] = Math.max(logo, covers[i] < 0.02 ? 0 : covers[i]);
   }
   tex.needsUpdate = true;
   if (hits.length) {
@@ -2740,7 +2786,9 @@ function draw(t) {
   } else if (tapped.until > clock) [mx_, my_] = tapped.at;
   else [mx_, my_] = [mx, my];
   $("c").style.cursor =
-    pal || (over >= 0 && !tools) || (mx >= 0 && letterAt(mx, my))
+    pal ||
+    (over >= 0 && !tools) ||
+    (mx >= 0 && (letterAt(mx, my) || entryAt(mx, my)))
       ? "pointer"
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
@@ -2842,6 +2890,7 @@ function signpost(now) {
     for (const n of now) n.a.classList.add("on");
     posted = now;
   }
+  crew.names = [];
   if (!now.length) return;
   const put = [];
   for (const n of now) {
@@ -2860,7 +2909,7 @@ function signpost(now) {
       b = Math.max(b, y);
     }
     const e = (0.5 * H) / (FOV * V.d);
-    put.push({ n, box: [l - e, t, R + e, b + 2.2 * e], mid: (l + R) / 2 });
+    put.push({ n, box: [l - e, t, R + e, b + 2.2 * e], mid: (l + R) / 2, e });
   }
   // Above its piece, or below, or beside it: wherever it covers least of the other pieces and names.
   const l_ = goal.s.lay,
@@ -2872,19 +2921,21 @@ function signpost(now) {
         l_.foot + 8,
       ],
     ],
-    over = stack ? 52 : 94;
+    over = stack ? 52 : 100,
+    // Room for the line between a name and its part.
+    far = stack ? 16 : 24;
   for (const p of put) {
     const { w, h } = p.n,
       [l, t, R, b] = p.box,
       at = [
-        [p.mid - w / 2, t - h - 8],
-        [p.mid - w / 2, b + 8],
-        [l, t - h - 8],
-        [R - w, t - h - 8],
-        [l, b + 8],
-        [R - w, b + 8],
-        [l - w - 6, (t + b - h) / 2],
-        [R + 6, (t + b - h) / 2],
+        [p.mid - w / 2, t - h - far],
+        [p.mid - w / 2, b + far],
+        [l, t - h - far],
+        [R - w, t - h - far],
+        [l, b + far],
+        [R - w, b + far],
+        [l - w - far, (t + b - h) / 2],
+        [R + far, (t + b - h) / 2],
       ];
     let least = 1e9,
       best = at[0];
@@ -2905,10 +2956,68 @@ function signpost(now) {
     p.n.k = k;
     taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
     p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    // The line ends on the nearest block that belongs to the name.
+    let near = 1e9,
+      to = null;
+    for (const i of p.n.own) {
+      const [a, b] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3))),
+        d = Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
+      if (d < near) {
+        near = d;
+        to = [a - x - w / 2, b - y - h / 2];
+      }
+    }
+    p.n.a.style.setProperty("--long", `${Math.hypot(...to).toFixed(1)}px`);
+    p.n.a.style.setProperty(
+      "--way",
+      `${Math.atan2(to[1], to[0]).toFixed(3)}rad`,
+    );
   }
+  crew.names = taken.slice(1);
 }
 
 // ---- Hands on
+// The closed entry of a list at this place on the screen. A click opens it.
+const entryAt = (x, y) => {
+  const l = goal.s?.lay;
+  if (!l || x < l.x - l.w / 2 - 4 || x > l.x + l.w / 2 + 4) return null;
+  const top = l.foot - l.h;
+  return (
+    goal.s.boards.find(
+      (b) =>
+        b.entry &&
+        b.on &&
+        b.entry.at !== goal.b.k &&
+        y > top + b.y &&
+        y < top + b.y + b.h,
+    ) ?? null
+  );
+};
+const openEntry = (b) => jump({ i: goal.s.i, k: b.entry.at });
+// One key, one step. The browser's own page length would skip some.
+addEventListener("keydown", (e) => {
+  const way =
+    e.key === "PageDown" || (e.key === " " && !e.shiftKey)
+      ? 1
+      : e.key === "PageUp" || e.key === " "
+        ? -1
+        : 0;
+  if (
+    !way ||
+    !live ||
+    e.defaultPrevented ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    (e.key === " " && e.target.closest?.("a, button"))
+  )
+    return;
+  const to = beats[here().n + way];
+  if (!to && way > 0) return;
+  e.preventDefault();
+  if (to) jump({ i: to.s.i, k: to.k });
+  else scrollTo(0, 0);
+});
 $("push").onclick = () => {
   if (kicked || kick()) return;
   // Not up yet: the letters nod, and it falls as soon as it stands.
@@ -2946,6 +3055,11 @@ addEventListener("pointerup", (e) => {
   if (!down) return;
   down = null;
   if (moved > 8) return;
+  const entry = entryAt(e.clientX, e.clientY);
+  if (entry) {
+    openEntry(entry);
+    return;
+  }
   const pal = crewAt(e.clientX, e.clientY);
   if (pal) {
     crew.greet(pal);
@@ -2997,6 +3111,12 @@ for (const li of document.querySelectorAll("[data-t]")) {
   li.onpointerenter = () => (fromList = name.indexOf(li.dataset.t));
   li.onpointerleave = () => (fromList = -1);
 }
+for (const s of secs)
+  for (const b of s.boards)
+    b.el.addEventListener("click", (e) => {
+      if (live && b.entry && b.entry.at !== goal.b.k && !e.target.closest("a"))
+        openEntry(b);
+    });
 const bitOf = (e) => secs.flatMap((s) => s.bits).find((b) => b.el.contains(e));
 // Moving through the links with the keyboard brings their section along.
 document.querySelector("main").addEventListener("focusin", (e) => {
@@ -3259,6 +3379,7 @@ function mode() {
       }
     }
     if (mark.i || mark.k || begun) jump(mark);
+    whereabouts();
     wide = root.clientWidth;
     begun = true;
     return;
