@@ -43,13 +43,21 @@
         <h1><span>Jake Castillo,</span> <span>Software Engineer</span></h1>
         <div class="copy">
           <p class="lead">
-            I build cloud applications and the pipelines that check and ship
-            them.
+            I build cloud applications and the pipelines that check, secure and
+            ship them.
           </p>
           <p class="who">
-            {icon:map-pin}Honolulu, Hawaiʻi. In engineering
-            <span class="one">since 2020,</span>
-            <span class="one">now in DevSecOps.</span>
+            <img
+              class="face"
+              src="__FACE__"
+              alt=""
+              width="60"
+              height="60"
+            /><span
+              ><span class="one">Honolulu, Hawaiʻi.</span>
+              <span class="one">DevSecOps today,</span>
+              <span class="one">in engineering since 2020.</span></span
+            >
           </p>
           <p class="go">
             <a class="main" href="#work">See what I do</a>
@@ -117,8 +125,8 @@
       id="architecture"
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0,2|rack|existing applications;0|down|services and data models;1|cloud|cloud infrastructure;2|up|third-party services"
-      data-signs="0|rack|app-window,app-window,app-window,app-window;0|down|database,gear-six,database,gear-six;2|up|plugs-connected,plugs-connected,plugs-connected;2|rack|app-window,app-window,app-window"
+      data-notes="0|cloud|cloud infrastructure;1|up|third-party services;2|rack|existing applications;2|down|services and data models"
+      data-signs="1|up|plugs-connected,plugs-connected,plugs-connected;2|rack|app-window,app-window,app-window,app-window;2|down|database,gear-six,database,gear-six"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -128,25 +136,25 @@
         <div class="copy">
           <p class="label">{icon:cloud}With AWS, Terraform and Kubernetes</p>
           <ul>
-            <li class="fact" data-at="1" data-paint="cloud down">
-              <h3>Services and data models</h3>
-              <p class="bit" data-at="1" data-only data-lit="rack down">
-                I start with what has to keep working, and build services and
-                data models around it.
-              </p>
-            </li>
             <li class="fact" data-at="1" data-paint="cloud cloud">
               <h3>Cloud infrastructure</h3>
-              <p class="bit" data-at="2" data-only data-lit="cloud">
-                I start from the requirements of the application and design the
-                cloud around them.
+              <p class="bit" data-at="1" data-only data-lit="cloud">
+                The application’s requirements come first. I design the cloud
+                around them.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="cloud up">
               <h3>Integrations with outside services</h3>
-              <p class="bit" data-at="3" data-only data-lit="up rack">
+              <p class="bit" data-at="2" data-only data-lit="up">
                 I connect existing applications with third-party services and
-                coordinate the work with outside vendors.
+                coordinate the work with their vendors.
+              </p>
+            </li>
+            <li class="fact" data-at="1" data-paint="cloud down">
+              <h3>Services and data models</h3>
+              <p class="bit" data-at="3" data-only data-lit="rack down">
+                What already runs has to keep working. I build new services and
+                data models around it.
               </p>
             </li>
           </ul>
@@ -178,22 +186,21 @@
                 data-only
                 data-lit="screen bar1 bar2 bar3"
               >
-                I build them so that the people who use them can get at the
-                information they need.
+                I build them around the information people come for.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop drive">
               <h3>APIs and data flows</h3>
               <p class="bit" data-at="2" data-only data-lit="drive file files">
-                I develop APIs, including storing and delivering files, and the
-                data flows applications rely on.
+                My APIs store and deliver files, and move the data applications
+                rely on.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop ring">
               <h3>AI with results people can inspect</h3>
               <p class="bit" data-at="3" data-only data-lit="ring handle ai">
-                I build the application around the AI part, and evaluation
-                tooling so people can inspect its results.
+                I build the application around the AI, and the evaluation tools
+                that let people check its results.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop stop">
@@ -212,7 +219,7 @@
       id="delivery"
       data-b="gate"
       data-tools="post beam:GitHub Actions,Docker,Helm;desk monitor:k6"
-      data-notes="0,1,2|@first|a repository change;0,1,2|post beam|checks;0,1,2|@last|a running application;2|desk monitor|load and cost"
+      data-notes="0|@first|a repository change;0|@last|a running application;1|post beam|checks;2|desk monitor|load and cost"
       data-signs="0,1,2|@first|git-commit,git-commit;0,1,2|@last|app-window,app-window;1|post beam|check,scan,database,check;0,1,2|light|check|all;2|desk monitor|gauge,coins"
     >
       <span class="was" id="delivery-detail"></span>
@@ -226,22 +233,22 @@
             <li class="fact" data-at="1" data-paint="gate belt">
               <h3>Automation that projects can share</h3>
               <p class="bit" data-at="1" data-only data-lit="belt item">
-                I build automation that takes a change from the repository to a
-                running application.
+                It takes a change from the repository all the way to a running
+                application.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="gate post">
               <h3>Pipelines that verify end to end</h3>
               <p class="bit" data-at="2" data-only data-lit="post beam light">
-                I build pipelines that analyze the code, run database migrations
-                and check the whole application.
+                Mine analyze the code, run the database migrations, then check
+                the whole application.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="gate monitor">
               <h3>Load-testing and cost tools</h3>
               <p class="bit" data-at="3" data-only data-lit="desk monitor">
-                I build them, and use the performance data to improve
-                maintenance routines.
+                I build tools that measure load and cost. The data shows where
+                maintenance can improve.
               </p>
             </li>
           </ul>
@@ -263,16 +270,16 @@
             <li class="fact" data-at="1" data-paint="lock shackle">
               <h3>Shared security checks</h3>
               <p class="bit" data-at="1" data-only data-lit="shackle">
-                I write them to adapt to repository changes and to different
-                languages.
+                I write checks that adapt when a repository changes, and that
+                work across languages.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lock body">
               <h3>Security that stays practical</h3>
               <p class="bit" data-at="2" data-only data-lit="body key">
-                I bring security feedback into everyday development, while
-                there’s still time to act on it. It has to work for the people
-                who build the software.
+                Developers get security feedback every day, while there’s still
+                time to act on it. It has to work for the people who build the
+                software.
               </p>
             </li>
           </ul>
@@ -299,15 +306,15 @@
             <li class="fact" data-at="1" data-paint="lighthouse glow">
               <h3>Requirements turned into guidance</h3>
               <p class="bit" data-at="1" data-only data-lit="glow ray">
-                The development team gets implementation guidance it can build
+                I turn requirements into guidance a development team can build
                 from.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lighthouse bandB">
               <h3>Code review and documentation</h3>
               <p class="bit" data-at="2" data-only data-lit="bandA bandB">
-                I stayed hands-on: I upheld implementation standards through
-                code review and owned the technical documentation.
+                I stayed hands-on: I reviewed code against our standards and
+                owned the technical documentation.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lighthouse boatA">
@@ -354,7 +361,9 @@
           <div class="fact" id="engineer" data-at="1" data-paint="stairs s2">
             <h3>
               Software Engineer
-              <span class="yr" aria-hidden="true">2021–2025</span>
+              <span class="yr" aria-hidden="true"
+                ><i>DataHouse, </i>2021–2025</span
+              >
             </h3>
             <p class="when">DataHouse, January 2021 to October 2025</p>
             <p class="bit" data-at="2" data-only data-lit="s2">
@@ -365,7 +374,8 @@
           </div>
           <div class="fact" id="beginning" data-at="1" data-paint="stairs s1">
             <h3>
-              Summer Intern <span class="yr" aria-hidden="true">2020</span>
+              Summer Intern
+              <span class="yr" aria-hidden="true"><i>DataHouse, </i>2020</span>
             </h3>
             <p class="when">DataHouse, July to August 2020</p>
             <p class="bit" data-at="3" data-only data-lit="s1">
@@ -374,7 +384,10 @@
             </p>
           </div>
           <div class="fact" data-at="1" data-paint="stairs s0">
-            <h3>CIMP Intern <span class="yr" aria-hidden="true">2020</span></h3>
+            <h3>
+              CIMP Intern
+              <span class="yr" aria-hidden="true"><i>DataHouse, </i>2020</span>
+            </h3>
             <p class="when">DataHouse, January to May 2020</p>
             <p class="bit" data-at="4" data-only data-lit="s0">
               My first engineering role, in DataHouse’s mentorship program. I
@@ -608,7 +621,7 @@
     <section
       id="approach"
       data-b="bridge"
-      data-notes="0|bank|the constraints;1|span|the riskiest part;2|swap|easy to change"
+      data-notes="0|bank|the constraints;1|span|the riskiest part;2|swap|the reason, written down"
       data-signs="0|bank|ruler,ruler;1|span|warning,flask,warning;2|swap|file-text,file-text"
     >
       <span class="was" id="person"></span>
@@ -639,7 +652,7 @@
         </div>
       </div>
     </section>
-    <section id="away" data-b="camera" data-notes="0|lens|Fujifilm X100VI">
+    <section id="away" data-b="camera">
       <div class="in">
         <h2><span>Photography</span></h2>
         <div class="copy">
@@ -677,7 +690,7 @@
         </div>
       </div>
     </section>
-    <section id="cars" data-b="car" data-notes="0|cabin|GR86">
+    <section id="cars" data-b="car">
       <div class="in">
         <h2><span>Cars</span></h2>
         <div class="copy">

@@ -62,6 +62,10 @@ header :focus-visible {
   background: #14141a;
   color: #fff;
 }
+/* Only a place to go on from. */
+:is(h1, h2):focus {
+  outline: none;
+}
 .skip:focus {
   top: 12px;
 }
@@ -138,8 +142,8 @@ html:not(.live) #snd {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 15px;
-  max-width: min(66vw, 960px);
-  font-size: 0.89em;
+  max-width: min(72vw, 1040px);
+  font-size: 0.97em;
 }
 #marks[hidden] {
   display: none;
@@ -147,6 +151,7 @@ html:not(.live) #snd {
 header #marks a {
   display: flex;
   align-items: center;
+  position: relative;
   gap: 7px;
   padding: 7px 0;
   text-decoration: none;
@@ -157,8 +162,7 @@ header #marks a {
   border: 2px solid;
 }
 #marks a[aria-current] > i,
-#marks a:hover > i,
-#marks b .on {
+#marks a:hover > i {
   background: currentColor;
 }
 #marks .of > i {
@@ -166,19 +170,23 @@ header #marks a {
   height: 13px;
   border-color: #14141a;
 }
-#marks [aria-current] > span {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 6px;
-}
+/* The line under the present topic has a piece for each of its steps, so nothing in the row moves. */
 #marks b {
+  position: absolute;
+  inset: auto 0 1px;
   display: flex;
-  gap: 3px;
+  gap: 4px;
 }
 #marks b i {
-  width: 8px;
-  height: 8px;
-  border-width: 1.5px;
+  flex: 1;
+  width: auto;
+  height: 4px;
+  border: 0;
+  background: currentColor;
+  opacity: 0.35;
+}
+#marks b .on {
+  opacity: 1;
 }
 /* The next chapter comes last. */
 header #marks .then i {
@@ -278,6 +286,17 @@ h3 {
   padding: 10px 16px;
   text-decoration: none;
 }
+/* A small portrait beside the place on the first screen. */
+.who:has(.face) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.copy img.face {
+  width: 60px;
+  height: 60px;
+}
 .me {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -357,8 +376,9 @@ h3 {
 .kit p b {
   font-weight: 500;
 }
+/* Stays together as long as it fits. */
 .one {
-  white-space: nowrap;
+  display: inline-block;
 }
 .mouse,
 .finger {
@@ -670,7 +690,8 @@ html.live {
   position: fixed;
   z-index: 3;
   right: clamp(28px, 4.5vw, 84px);
-  top: calc(100svh - 56px);
+  top: calc(100svh - 58px);
+  font-size: 1.12em;
   font-weight: 650;
   opacity: 0;
   transition: opacity 0.25s;
@@ -715,10 +736,19 @@ html.live {
 .yr {
   display: none;
 }
-.live .fact:not(.here) .yr {
+.live .slim .fact:not(.here) .yr {
   display: inline;
   float: right;
   font-weight: 500;
+}
+.yr i {
+  font-style: normal;
+}
+/* A phone has room for the years only. */
+@media (max-width: 760px) {
+  .yr i {
+    display: none;
+  }
 }
 .live #tag {
   display: block;
@@ -1014,6 +1044,14 @@ html.live {
   }
   .live header #marks a:last-child {
     margin-right: auto;
+  }
+}
+@media (max-width: 1100px) {
+  .live #marks b {
+    inset: auto 10px 7px;
+  }
+  .live #marks {
+    font-size: 0.89em;
   }
 }
 /* On a phone only what fits in full: the present topic and the next one. What does not fit wraps out of sight. All topics are in the menu. */

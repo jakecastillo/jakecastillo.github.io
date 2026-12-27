@@ -92,6 +92,11 @@ function robots(scene) {
     hatch.position.y = -0.004;
     hatch.scale.set(0.01, 0.02, 0.01);
     hatch.visible = false;
+    // A rim, so that it reads as a way under the floor and not as a hole in the picture.
+    const rim = new T.Mesh(disc, new T.MeshBasicMaterial({ color: "#fffaf0" }));
+    rim.scale.set(1.2, 0.9, 1.2);
+    rim.position.y = -0.1;
+    hatch.add(rim);
     scene.add(g, hatch);
     const kit = {},
       wear = (names, f) => {
@@ -1629,8 +1634,16 @@ export class Crew {
       m.hidden = false;
       animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
     }
-    if (!m.hidden && (m.on || m.y > 0.02)) m.down = { t: 0, y: m.y };
+    if (!m.hidden && (m.on || m.y > 0.02))
+      m.down = { t: 0, y: m.y, ...this.beyond(m) };
     m.on = m.home = m.rides = null;
+  }
+  // Whoever would fall through the words on its way down jumps clear of them instead.
+  beyond(m) {
+    if (this.still || !this.project || !this.solid || this.clears(m.x, m.z))
+      return null;
+    const to = this.spot(m, m.x, m.z);
+    return to && { from: [m.x, m.z], to };
   }
   // The words change while the build stays: whatever was planned for the old view is off.
   clear() {
@@ -1678,13 +1691,19 @@ export class Crew {
     return this.clears(x, z) && !this.fat?.[cellOf(x, z)];
   }
   *slam(m) {
-    const a = m.y;
+    const a = m.y,
+      { from, to } = m.down ?? {};
     m.down = null;
     m.want = Math.atan2(-m.x, -m.z);
     // Where a jump would end up in front of the words, stamping has to do.
     const high = this.clears(m.x, m.z) ? 1.15 : 0.12;
     for (let t = 0; t < 1; t += (yield) / 0.3) {
       const k = Math.min(1, t);
+      if (to) {
+        const w = 1 - (1 - k) ** 2.4;
+        m.x = from[0] + (to[0] - from[0]) * w;
+        m.z = from[1] + (to[1] - from[1]) * w;
+      }
       m.y = a * (1 - k) + high * 4 * k * (1 - k);
       m.reach = k < 0.7 ? 1 : 0;
       m.squash = 1 + 0.2 * Math.sin(Math.PI * k);
@@ -1868,8 +1887,15 @@ export class Crew {
       }
       if (m.down) {
         const d = m.down;
-        d.t = Math.min(1, d.t + dt / 0.36);
+        d.t = Math.min(1, d.t + dt / (d.to ? 0.46 : 0.36));
         m.y = d.y * (1 - d.t * d.t);
+        if (d.to) {
+          // Sideways first, then down.
+          const k = 1 - (1 - d.t) ** 2.4;
+          m.x = d.from[0] + (d.to[0] - d.from[0]) * k;
+          m.z = d.from[1] + (d.to[1] - d.from[1]) * k;
+          m.y += 1.6 * d.t * (1 - d.t);
+        }
         if (d.t === 1) {
           m.down = null;
           m.y = 0;

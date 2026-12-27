@@ -139,10 +139,11 @@ for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))
     for (const n of part.split("|")[2].split(",")) if (n.trim()) icon(n.trim());
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
-  const [before, after, more] = page.split(mark);
-  if (after === undefined || more !== undefined)
-    throw new Error(`${mark} must appear once in index.html`);
-  page = before + value + after;
+  // The portrait stands at the opening and beside the address.
+  const parts = page.split(mark);
+  if (parts.length !== (mark === "__FACE__" ? 3 : 2))
+    throw new Error(`${mark}: found ${parts.length - 1} times in index.html`);
+  page = parts.join(value);
 }
 await mkdir(at("dist"), { recursive: true });
 await writeFile(at("dist/index.html"), page);

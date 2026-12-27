@@ -4,12 +4,20 @@ import M from "./data/motion.json" with { type: "json" };
 export { M };
 const grid = M.grid,
   ids = [...Array(64).keys()];
-// The tools a sentence is about come first in their group, and get the blocks with the most sides to be seen.
-const cnt = Array(7).fill(0),
-  seen = (i) => {
-    const [x, y, z] = poseAt(M, 0, i)[0];
-    return (Math.abs(x) > 1) + (y > 3) + (Math.abs(z) > 1);
-  };
+// How much of each block can be seen, measured on both screens where its piece of the toolkit is shown.
+const SEEN = [
+    0, 0, 0, 262, 26, 195, 15, 277, 14, 600, 617, 915, 200, 794, 835, 1095, 0,
+    0, 0, 274, 22, 194, 216, 508, 795, 0, 253, 437, 1004, 209, 470, 680, 1, 15,
+    0, 271, 231, 742, 221, 723, 0, 390, 300, 468, 214, 873, 1169, 734, 849,
+    1091, 814, 973, 1245, 735, 1082, 1504, 723, 749, 1398, 1408, 949, 1029,
+    1127, 1697,
+  ],
+  // The tools the lists name first get the blocks that can be seen best.
+  MAIN = new Set(
+    "React,Next.js,Tailwind CSS,Node.js,TypeScript,Python,SQL,PostgreSQL,Prisma,AWS,EKS,Lambda,S3,Docker,Kubernetes,Helm,Terraform,GitHub Actions".split(
+      ",",
+    ),
+  );
 // Signs that parts of a build carry while the words are about them. They share a sheet with the logos and come after them.
 export const SIGNS = [
   ...new Set(
@@ -27,8 +35,14 @@ export const SIGNS = [
 ];
 export const name = [],
   order = [...M.slides.map((s) => s.k), M.last];
-for (const i of [...ids].sort((a, b) => seen(b) - seen(a)))
-  name[i] = M.names[grid[i]].items[cnt[grid[i]]++];
+M.names.forEach(({ items }, g) => {
+  const best = ids
+    .filter((i) => grid[i] === g)
+    .sort((a, b) => SEEN[b] - SEEN[a]);
+  [...items]
+    .sort((a, b) => MAIN.has(b) - MAIN.has(a))
+    .forEach((n, k) => (name[best[k]] = n));
+});
 // ---- Colour: every build is painted for what it is, on its own ground.
 export const GROUPS = [
   "#f2ece0",
@@ -137,17 +151,17 @@ export const paint = {
     letter: ["#fffdf8", 0.12],
   },
 };
-// The stair of the career climbs from the first job at the bottom to the present one. Longer jobs have more steps, but none has so few that it could be missed. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
+// The stair of the career climbs from the first job at the bottom to the present one. One step is about five months, and every job has at least one. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
 const stair = [],
   JOBS = [];
 {
   const now = new Date();
   let half = 0;
   for (const [from, long, room] of [
-    [0, 5, 4],
-    [6, 2, 4],
-    [12, 57, 16],
-    [69, Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8), 8],
+    [0, 5, 2],
+    [6, 2, 2],
+    [12, 57, 22],
+    [69, Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8), 6],
   ]) {
     JOBS.push({ from, long, half, room });
     half += room;

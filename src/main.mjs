@@ -176,9 +176,9 @@ const WHITE = "#fffdf8",
     table: {
       g: "#2440e0",
       f: "#3350ef",
-      R: 9,
-      y: 0.5,
-      p: 0.26,
+      R: 8.8,
+      y: 0.2,
+      p: 0.36,
       l: ["#ffc890", 2.7, 0.5],
     },
   };
@@ -345,6 +345,8 @@ function timing(s, way) {
   if (way === "keep" && facts.length < 2) return false;
   if (/list|rows|lone/.test(way) && !entries) return false;
   s.slim = way === "rows";
+  // Only rows without a second line need the short form of employer and years.
+  s.el.classList.toggle("slim", s.slim);
   s.bare = bare;
   s.focus = (way === "focus" || way === "one") && facts.length > 1;
   if (way === "focus" && (!s.focus || entries)) return false;
@@ -908,7 +910,7 @@ const LEG = 2400,
     );
   },
   haste = (l) =>
-    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.9 : 1.6,
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 2.3 : 1.75,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -1747,7 +1749,6 @@ function marks(s, k, chapter) {
     else a.removeAttribute("aria-current");
     a.querySelector("b")?.remove();
     if (!on) return;
-    if (s.n < 2) return;
     const b = document.createElement("b");
     b.setAttribute("aria-hidden", "true");
     b.append(...Array.from({ length: s.n }, () => document.createElement("i")));
@@ -2122,22 +2123,30 @@ const py_ = new Float32Array(64),
     down: [0, -1, 0],
     rack: [0, 1, 0],
     cloud: [1, 0, 0],
-    deck: [1, 0, 0],
     keys: [1, 0, 0],
     deck: [1, 0, 0],
     drive: [0, 1, 0],
     ring: [1, 1, 0],
     ray: [1, 0, 0],
-    bandA: "check",
-    bandB: "check",
+    bandA: [0, 1, 0],
+    bandB: [0, 1, 0],
   },
-  signal = (tag, p, i) => {
-    const way = RUN[tag];
-    if (!way) return 0;
-    if (way === "bars") return 0.5 * Math.sin(time * 1.6 + i * 2.1) ** 2;
-    if (way === "check") return i % 7 === Math.floor(time * 2) % 7 ? 0.5 : 0;
-    const at = way[0] * p[0] + way[1] * p[1];
-    return 0.55 * Math.max(0, Math.sin(at * 0.85 - time * 2.6)) ** 5;
+  // A light runs through the part once, as far as the step has come.
+  runs = { of: null, at: new Float32Array(64) },
+  signal = (tag, now, i) => {
+    if (runs.of !== now) {
+      runs.of = now;
+      const far = [...now.has].map((j) => {
+          const [p] = poseAt(M, goal.T, j),
+            way = RUN[M.tags[FIGS[goal.T - 7]]?.[j]] ?? [1, 0.3];
+          return [way[0] * p[0] + way[1] * p[1], j];
+        }),
+        lo = Math.min(...far.map(([v]) => v)),
+        hi = Math.max(...far.map(([v]) => v));
+      for (const [v, j] of far) runs.at[j] = (v - lo) / Math.max(0.01, hi - lo);
+    }
+    const off_ = (runs.at[i] - prog.v) / 0.17;
+    return 0.5 * Math.exp(-off_ * off_) * Math.sin(Math.PI * prog.v) ** 0.5;
   },
   JOB = new Map(
     secs
@@ -2155,14 +2164,16 @@ let was = 0,
   alarmed = 0,
   fromList = -1;
 const plates = { v: 0, ink: 1 },
-  // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Lenses, lamps and wheels are never covered.
+  // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Only the lens of the camera is never covered.
   covers = new Float32Array(64),
   tagged = new Float32Array(64),
-  BARE = new Set([...["lens", "lamp", "tail", "wheel"]]),
+  BARE = new Set(["lens"]),
   acts = new Float32Array(64),
   UP = new T.Vector3(0, 1, 0),
   turn = new T.Quaternion(),
-  swing = () => 0.5 - 0.5 * Math.cos(time * 1.15);
+  prog = { v: 0 },
+  // Parts move with the scroll, and hardly at all by themselves.
+  swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
 // Where such parts get to. Robots have to leave room there for the blocks they carry.
 const swept = (s) => {
   const fig = FIGS[s.T - 7],
@@ -2191,7 +2202,7 @@ function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (tag === "file") {
     // A file goes from the store to the application, over the edge and down, and back.
-    const u = 0.5 - 0.5 * Math.cos(time * 0.9),
+    const u = swing(),
       over = cl(u / 0.4),
       down = cl((u - 0.4) / 0.6);
     p[0] += 1.9 * over * k;
@@ -2202,10 +2213,10 @@ function act(fig, i, p, q, k) {
     p[2] += 0.3 * swing() * k;
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
-    p[2] += 0.35 * Math.max(0, Math.sin(time * 1.6)) * k;
+    p[2] += 0.35 * swing() * k;
   } else if (tag === "ray") {
     // The light turns over the sea and back.
-    const a = 0.34 * Math.sin(time * 0.8) * k,
+    const a = (0.68 * swing() - 0.34) * k,
       [x, , z] = p;
     p[0] = x * Math.cos(a) + z * Math.sin(a);
     p[2] = z * Math.cos(a) - x * Math.sin(a);
@@ -2217,7 +2228,7 @@ function act(fig, i, p, q, k) {
     p[1] += 0.07 * (1 + Math.sin(time * 1.7 + (second ? 2 : 0))) * k;
   } else if (tag === "chairR") {
     // The seat for the visitor is offered.
-    p[0] += Math.min(1, 1.6 * swing()) * k;
+    p[0] += swing() * k;
   } else if (fig === "stairs" && goal.s.el.id === "credentials") {
     // What was earned comes out of the stair, towards the visitor.
     p[2] += 1.5 * k;
@@ -2227,7 +2238,7 @@ function act(fig, i, p, q, k) {
     p[1] -= 0.26 * swing() * k;
   } else if (tag === "swap") {
     // One section after the other is lifted out and put back, and the bridge stands.
-    const at = Math.sin(time * 1.1 + (p[0] > 0 ? 0 : Math.PI));
+    const at = Math.sin(Math.PI * cl(swing() * 2 - (p[0] > 0 ? 0 : 1)));
     p[1] += 1.5 * Math.max(0, at) ** 2 * k;
   }
 }
@@ -2444,6 +2455,13 @@ function draw(t) {
   }
   if (changed) {
     enter(s, k);
+    // The keyboard goes on from what is on screen, not from a button left behind in another section.
+    const left = document.activeElement?.closest?.("main section");
+    if (left && left !== s.el) {
+      const h = s.el.querySelector("h1,h2");
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
     survey();
     if (s.T !== goal.T) travel(s.T);
     else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
@@ -2461,8 +2479,12 @@ function draw(t) {
   }
   progress();
   fill(at);
+  // How far this step has come. The part the words are about follows it.
   const near = still ? 1 : 1 - Math.exp(-dt / 0.08),
-    moved_ = (g_.u - hand.u) * near;
+    u_ = at.to > at.from ? cl((scrollY - at.from) / (at.to - at.from)) : 1;
+  if (step || changed) prog.v = still ? u_ : 0;
+  prog.v += (u_ - prog.v) * near;
+  const moved_ = (g_.u - hand.u) * near;
   hand.u += moved_;
   hand.y += (g_.y - hand.y) * near;
   if (still) hand.y = 0;
@@ -2571,6 +2593,18 @@ function draw(t) {
       pp[2] *= far;
       data[o + 3] *= 1 - 0.34 * ajar;
     }
+    if (l && !still) {
+      // On its way past the words a block gets small, so nothing flies behind them.
+      const [x_, y_] = toPx(v3.set(pp[0], pp[1], pp[2])),
+        e_ = (0.62 * H) / (FOV * V.d);
+      for (const [a, b, c, d] of mist) {
+        const gap = Math.hypot(
+          Math.max(0, a - x_, x_ - c),
+          Math.max(0, b - y_, y_ - d),
+        );
+        data[o + 3] *= cl((gap - e_ * 0.35) / (e_ * 1.5));
+      }
+    }
     if (stood && !M.work[stood]) pp[1] += drop.v;
     if (stood === "lock" && M.tags.lock[i] === "shackle") pp[1] += lift.v;
     data[o] = pp[0];
@@ -2641,7 +2675,7 @@ function draw(t) {
       }
       if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
     }
-    // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
+    // The part the words are about has the colour of their board. The others step back a little and keep their colour.
     {
       const now =
           fig || ((s.groups.length || (s.see && S.T < 0.01)) && !l)
@@ -2658,14 +2692,7 @@ function draw(t) {
               ? 0.85
               : s.groups.length || racks
                 ? 0.72
-                : // Without its dark screen a laptop would not be one.
-                  fig === "laptop"
-                  ? 0.3
-                  : fig !== "stairs"
-                    ? 0.55
-                    : now.hue
-                      ? 0.45
-                      : 0.62,
+                : 0.36,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
@@ -2679,7 +2706,7 @@ function draw(t) {
         if (fig && !still) {
           // Under a sign it stays calm.
           const lift_ =
-            signal(M.tags[fig][i], pp, i) * tone[i] * (1 - drawn[i]);
+            signal(M.tags[fig][i], now, i) * tone[i] * (1 - drawn[i]);
           hue = hue.map((v) =>
             lift_ > 0 ? v + (1 - v) * lift_ : v * (1 + lift_),
           );
@@ -2689,7 +2716,13 @@ function draw(t) {
       if (dim[i] > 0.004) {
         const h = U.uFl.value,
           to_ = now?.rest ?? (fig === "stairs" ? [h.x, h.y, h.z] : CHALK);
-        hue = to_.map((v, a) => hue[a] + (v - hue[a]) * dim[i]);
+        // Mixed as the eye sees it, so that dark blocks do not turn grey at once.
+        hue = to_.map(
+          (v, a) =>
+            (Math.sqrt(Math.max(0, hue[a])) * (1 - dim[i]) +
+              Math.sqrt(v) * dim[i]) **
+            2,
+        );
         g *= 1 - dim[i];
       }
     }
@@ -2859,14 +2892,19 @@ function draw(t) {
     }
     const { tall, wide } = $("tag");
     if (hot === shown) {
-      // Above everything that stands there, with a line down to its block, so it covers no other.
-      let high = my_;
-      for (let i = 0; i < 64; i++)
-        if (!gone[i]) {
-          const [, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
-          high = Math.min(high, y - (0.62 * H) / (FOV * V.d));
-        }
-      const y = Math.max(small ? sign.lay.foot + 6 : 106, high - tall - 14),
+      // Right above its block, with a short line to a side that can be seen. Which one, is looked up now and then.
+      if (tour.on !== shown || clock > (tour.look ?? 0)) {
+        tour.on = shown;
+        tour.look = clock + 0.4;
+        tour.side = [0, 1, 3, 4, 5]
+          .filter((n) => seen(shown, n))
+          .sort((a, b) => sideAt(shown, b)[1] - sideAt(shown, a)[1])[0];
+      }
+      if (tour.side !== undefined) [mx_, my_] = sideAt(shown, tour.side);
+      const y = Math.max(
+          small ? sign.lay.foot + 6 : 106,
+          my_ - tall - (0.95 * H) / (FOV * V.d),
+        ),
         x = cl(mx_ - wide / 2, 8, W - wide - 8);
       $("tag").style.setProperty("--line", `${Math.max(0, my_ - y - tall)}px`);
       $("tag").style.setProperty("--at", `${mx_ - x}px`);
@@ -3141,8 +3179,12 @@ function signpost(now) {
       .toLowerCase();
     now = now.filter((n) => n.a.textContent.trim().toLowerCase() !== open);
   }
-  // On a phone two names are enough, first those of the parts in question. The career keeps its dates.
-  if (stack && now.length > 2 && goal.s.look !== "stairs")
+  // On a phone two names are enough, first those of the parts in question. In the career only the open job has its dates there.
+  if (stack && goal.s.el.id === "history")
+    now = now.filter((n) =>
+      n.own.some((i) => goal.s.lit[goal.b.k]?.has.has(i)),
+    );
+  if (stack && now.length > 2)
     now = now
       .map((n) => [
         n,
@@ -3227,6 +3269,17 @@ function signpost(now) {
         [a - w / 2, c + d + far * 3],
       );
     }
+    // A name in the way of a robot looks for another place, once in a while.
+    if (!p.n.near || time > p.n.turn) {
+      p.n.turn = time + 0.9;
+      p.n.near = crew.all
+        .filter((m) => !m.hidden)
+        .map((m) => {
+          const [x, y] = toPx(v3.set(m.x, m.y + 0.45, m.z)),
+            e = (0.62 * crew.big * H) / (FOV * V.d) / 1.6;
+          return [x - e, y - e * 1.2, x + e, y + e * 1.1];
+        });
+    }
     let least = 1e9,
       best = at[0];
     at.forEach(([x, y], k) => {
@@ -3256,6 +3309,11 @@ function signpost(now) {
         q +=
           // Nothing is worth covering the words, or another name.
           (n < taken.length ? 20 : 1) *
+          Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
+          Math.max(0, Math.min(y + h, f) - Math.max(y, c));
+      for (const [a, c, d, f] of p.n.near)
+        q +=
+          0.8 *
           Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
           Math.max(0, Math.min(y + h, f) - Math.max(y, c));
       if (q < least) {
@@ -3814,6 +3872,7 @@ $("c").addEventListener("webglcontextrestored", () => {
 });
 window.test = {
   S,
+  pick,
   grid,
   goal,
   data,
