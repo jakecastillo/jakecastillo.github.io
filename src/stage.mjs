@@ -1,7 +1,7 @@
 // The renderer, the light, the shared shaders and the round floor.
 import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { parts, FQ, name } from "./blocks.mjs";
+import { parts, FQ, name, SIGNS } from "./blocks.mjs";
 import { idOf } from "./iconid.mjs";
 // ---- Drawing
 export const r = new T.WebGLRenderer({
@@ -218,11 +218,14 @@ for (const k in parts) {
 }
 // Every block is a tool: a plate with its logo can come forward on five of its sides. The fourth row of the data says how far.
 const CELL = 256,
+  // Eight rows of tools, and the signs below them.
+  ROWS = 8 + Math.ceil(SIGNS.length / 8),
   logos = () => {
     const c = document.createElement("canvas"),
       x = c.getContext("2d");
-    c.width = c.height = CELL * 8;
-    name.forEach((n, i) => {
+    c.width = CELL * 8;
+    c.height = CELL * ROWS;
+    [...name, ...SIGNS].forEach((n, i) => {
       const s = document.getElementById(idOf(n));
       if (!s) return;
       const { x: l, y: t, width: w, height: h } = s.viewBox.baseVal,
@@ -299,7 +302,8 @@ const CELL = 256,
       )
       .replace(
         "diffuseColor.rgb=vC*",
-        "vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/8.;float ink=vL.z<-.5?0.:texture2D(uLogo,vec2(at.x,1.-at.y)).a*clamp((fract(vL.z)-.05)/.9,0.,1.);diffuseColor.rgb=mix(vC,vec3(.011,.011,.021),ink)*",
+        // The sign is dark, and light on a dark block.
+        `vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/vec2(8.,${ROWS.toFixed(1)});float ink=vL.z<-.5?0.:texture2D(uLogo,vec2(at.x,1.-at.y)).a*clamp((fract(vL.z)-.05)/.9,0.,1.);diffuseColor.rgb=mix(vC,dot(vC,vec3(.21,.72,.07))<.12?vec3(.95,.93,.88):vec3(.011,.011,.021),ink)*`,
       );
   };
   const mesh = new T.Mesh(g, m);

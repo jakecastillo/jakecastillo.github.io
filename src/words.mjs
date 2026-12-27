@@ -137,7 +137,8 @@ export class Sign {
       roughness: 1,
       envMapIntensity: 0,
     });
-    this.side = new T.MeshStandardMaterial({ roughness: 0.6 });
+    // One flat colour without light or shadow: like this it is a clean edge and not a blur.
+    this.side = new T.MeshBasicMaterial();
     this.trim = new T.MeshStandardMaterial({
       roughness: 1,
       envMapIntensity: 0,

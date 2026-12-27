@@ -6,6 +6,7 @@ import { poseAt, legAt, directLeg, working, FALL, cl, out } from "./motion.mjs";
 import ROUTES from "./data/direct.json";
 import {
   name,
+  SIGNS,
   order,
   FIGS,
   GROUPS,
@@ -621,7 +622,7 @@ function measure() {
       flow,
       top,
       ink: dark ? "#fffaf0" : INK,
-      side: mix(s.c.g, dark ? "#ffffff" : "#000000", dark ? 0.3 : 0.45),
+      side: mix(s.c.g, "#000000", dark ? 0.5 : 0.34),
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
       out: small ? side : 26,
@@ -750,7 +751,7 @@ $("snd").onclick = () => {
   sound = !sound;
   ac ||= new AudioContext();
   ac.resume();
-  $("snd").setAttribute("aria-pressed", sound);
+  $("snd").textContent = sound ? "Sound on" : "Sound off";
   if (sound) knock(1);
 };
 function knock(v = 1, p = 1) {
@@ -1053,7 +1054,7 @@ function next() {
     const d = Math.abs(t - a);
     slide(
       t,
-      d <= 1.01 ? Math.max(420, 1500 * d) : Math.min(2400, 900 + 420 * d),
+      d <= 1.01 ? Math.max(420, 1050 * d) : Math.min(1900, 500 + 330 * d),
       d <= 1.01 ? "linear" : "inOut(1.5)",
     );
     return;
@@ -1064,7 +1065,7 @@ function next() {
     return;
   }
   if (a >= ALMOST && t >= ALMOST) {
-    slide(t, 1500 * Math.abs(t - a) + 200, "inOut(1.6)");
+    slide(t, 950 * Math.abs(t - a) + 150, "inOut(1.6)");
     return;
   }
   if (a > ALMOST && a < WHOLE) {
@@ -1715,12 +1716,12 @@ const TOPICS = {
     ["Credentials", "credentials"],
   ],
   skills: [
-    ["Build", "skills"],
-    ["Run", "skills-cloud"],
-    ["Prove", "skills-delivery"],
-    ["Secure", "skills-security"],
-    ["AI", "skills-ai"],
-    ["All 64", "toolkit"],
+    ["Build it", "skills"],
+    ["Run it", "skills-cloud"],
+    ["Prove it", "skills-delivery"],
+    ["Secure it", "skills-security"],
+    ["Bring in AI", "skills-ai"],
+    ["The whole toolkit", "toolkit"],
   ],
   approach: [
     ["How I work", "approach"],
@@ -1759,6 +1760,15 @@ function marks(s, k, chapter) {
         return a;
       }),
     );
+    // Phones only have room for the present topic and the next one. After the last topic that is the next chapter.
+    const then = Object.values(links)[Object.keys(links).indexOf(chapter) + 1];
+    if (then) {
+      const a = document.createElement("a");
+      a.href = then.hash;
+      a.className = "then";
+      a.append(document.createElement("i"), then.textContent);
+      box.append(a);
+    }
   }
   list.forEach(([, ...ids], n) => {
     const a = box.children[n],
@@ -1810,13 +1820,13 @@ for (const [part, list] of Object.entries(TOPICS)) {
   const box = document.createElement("div");
   box.className = "subs";
   for (const [name, id] of list)
-    if (id !== part) {
+    // The first topic often has the name of its chapter, or says no more than that.
+    if (id !== part || !["Overview", links[part].textContent].includes(name)) {
       const a = document.createElement("a");
       a.href = "#" + id;
       a.textContent = name;
       box.append(a);
     }
-  // The first group of tools has the address of the chapter.
   links[part].after(box);
 }
 // How much of the page has been seen: one line for all of it.
@@ -2720,7 +2730,9 @@ function draw(t) {
         );
         g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
         if (fig && !still) {
-          const lift_ = signal(M.tags[fig][i], pp, i) * tone[i];
+          // Under a sign it stays calm.
+          const lift_ =
+            signal(M.tags[fig][i], pp, i) * tone[i] * (1 - drawn[i]);
           hue = hue.map((v) =>
             lift_ > 0 ? v + (1 - v) * lift_ : v * (1 + lift_),
           );
@@ -2734,6 +2746,8 @@ function draw(t) {
         g *= 1 - dim[i];
       }
     }
+    if (token[i] === CROSS && drawn[i] > 0.004)
+      hue = RED.map((v, a) => (hue?.[a] ?? v) * (1 - drawn[i]) + v * drawn[i]);
     // A tool stands there in the colour it has in the toolkit.
     if (tagged[i] > 0.004 && badge[i] >= 0) {
       const c = lin(TRIM[grid[badge[i]]]);
@@ -2744,6 +2758,16 @@ function draw(t) {
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
+    // A sign goes before the next one comes to the same block.
+    if (token[i] !== wish[i] && drawn[i] < 0.02) token[i] = wish[i];
+    drawn[i] = still
+      ? +(wish[i] >= 0)
+      : cl(
+          drawn[i] +
+            (token[i] === wish[i] && token[i] >= 0 ? dt / 0.25 : -dt / 0.12),
+          0,
+          1,
+        );
     // The logos of the tools, one block after the other.
     const logo = out(cl(plates.v * 1.6 - (i % 9) * 0.075)),
       cover = +!(
@@ -2753,12 +2777,13 @@ function draw(t) {
         BARE.has(M.tags[fig][i]) ||
         (i * 11) % 9 === 0
       );
-    const pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l);
+    const signed = +(wish[i] >= 0 && !l),
+      pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l && !signed);
     tagged[i] = still
       ? pinned
       : cl(tagged[i] + (pinned ? dt / 0.3 : -dt / 0.12), 0, 1);
     covers[i] +=
-      (Math.max(cover, pinned) - covers[i]) *
+      (Math.max(cover, pinned, signed) - covers[i]) *
       (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
@@ -2767,9 +2792,11 @@ function draw(t) {
           0.05 +
           // With one group open, only its logos stay strong. White blocks would not stand out otherwise.
           0.9 * plates.ink * (s.el.id === "toolkit" ? 1 - 1.15 * dim[i] : 1)
-        : fig && badge[i] >= 0
-          ? badge[i] + 0.05 + 0.9 * tagged[i]
-          : -1;
+        : fig && drawn[i] > 0.004 && token[i] >= 0
+          ? token[i] + 0.05 + 0.9 * drawn[i]
+          : fig && badge[i] >= 0
+            ? badge[i] + 0.05 + 0.9 * tagged[i]
+            : -1;
     data[768 + o] = Math.max(logo, covers[i] < 0.02 ? 0 : covers[i]);
   }
   tex.needsUpdate = true;
@@ -2858,6 +2885,7 @@ function draw(t) {
     badge.fill(-1);
     badges.s = null;
   }
+  mean(rest ? goal.b : null);
   signpost(!rest ? [] : (notes.get(s) ?? []).filter((n) => n.when.includes(k)));
   if (hot >= 0) {
     // On a phone the group is in the heading right above.
@@ -2980,43 +3008,90 @@ const crates = new Map(
       }),
     ]),
 );
+// The signs of a step: what its parts stand for, drawn on them. "all" puts one on every block, otherwise they go where they can be seen.
+const tokens = new Map(
+    secs
+      .filter((s) => s.el.dataset.signs)
+      .map((s) => [
+        s,
+        s.el.dataset.signs.split(";").map((t) => {
+          const [when, parts, list, all] = t.split("|").map((v) => v.trim()),
+            place = (i) => poseAt(M, s.T, i)[0];
+          return {
+            when: when.split(",").map(Number),
+            all: all === "all",
+            own: [...partsOf(s.el.dataset.b, parts.split(" "))].sort((a, b) => {
+              const [p, q] = [place(a), place(b)];
+              // Row by row from the top, each from left to right.
+              return Math.round(q[1] - p[1]) || p[0] - q[0];
+            }),
+            list: list.split(",").map((n) => 64 + SIGNS.indexOf(n.trim())),
+          };
+        }),
+      ]),
+  ),
+  CROSS = 64 + SIGNS.indexOf("x"),
+  // Which sign a block has, which it should have, and how far it is there.
+  token = new Int16Array(64).fill(-1),
+  wish = new Int16Array(64).fill(-1),
+  drawn = new Float32Array(64);
+let wished = null;
+function mean(b) {
+  if (wished === b) return;
+  wished = b;
+  wish.fill(-1);
+  for (const { when, all, own, list } of (b && tokens.get(b.s)) || []) {
+    if (!when.includes(b.k)) continue;
+    if (all) own.forEach((i, n) => (wish[i] = list[n % list.length]));
+    else
+      scatter(
+        own.filter((i) => badge[i] < 0 && wish[i] < 0),
+        list,
+        (i, n) => {
+          wish[i] = n;
+        },
+      );
+  }
+}
 const badge = new Int8Array(64).fill(-1),
   badges = { s: null };
 function pin(s) {
   if (badges.s === s) return;
   badges.s = s;
   badge.fill(-1);
-  for (const { own, list } of crates.get(s) ?? []) {
-    // As much of a block as possible in sight, and as far from the others as possible.
-    const open = own
+  for (const { own, list } of crates.get(s) ?? [])
+    scatter(own, list, (i, tool) => (badge[i] = tool));
+}
+// Puts each of a list on a block of its own: as much of it as possible in sight, and as far from the others as possible.
+function scatter(own, list, put) {
+  const used = new Set(),
+    open = own
       .map((i) => {
         let sides = 0;
         for (let n = 0; n < 6; n++) sides += n !== 3 && seen(i, n);
         return { i, sides, at: toPx(v3.set(...data.slice(i * 4, i * 4 + 3))) };
       })
       .filter((o) => o.sides);
-    const taken = [];
-    for (const tool of list) {
-      let best = null,
-        most = -1;
-      for (const o of open) {
-        if (badge[o.i] >= 0) continue;
-        const far = Math.min(
-            260,
-            ...taken.map((t) =>
-              Math.hypot(t.at[0] - o.at[0], t.at[1] - o.at[1]),
-            ),
-          ),
-          v = far + o.sides * 60;
-        if (v > most) {
-          most = v;
-          best = o;
-        }
+  const taken = [];
+  for (const tool of list) {
+    let best = null,
+      most = -1;
+    for (const o of open) {
+      if (used.has(o.i)) continue;
+      const far = Math.min(
+          260,
+          ...taken.map((t) => Math.hypot(t.at[0] - o.at[0], t.at[1] - o.at[1])),
+        ),
+        v = far + o.sides * 60;
+      if (v > most) {
+        most = v;
+        best = o;
       }
-      if (!best) break;
-      badge[best.i] = tool;
-      taken.push(best);
     }
+    if (!best) break;
+    used.add(best.i);
+    put(best.i, tool);
+    taken.push(best);
   }
 }
 // The group that is open in the list of all tools. The others step back in the cube.
@@ -3073,6 +3148,27 @@ function signpost(now) {
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
       : [];
   if (!now.length) return;
+  // On a phone a name would cover what it names, and the open entry says it already.
+  if (stack) {
+    const open = goal.s.boards
+      .find((b) => b.entry && b.entry.at === goal.b.k)
+      ?.el?.querySelector("h3")
+      ?.textContent.trim()
+      .toLowerCase();
+    now = now.filter((n) => n.a.textContent.trim().toLowerCase() !== open);
+  }
+  // On a phone two names are enough, first those of the parts in question. The career keeps its dates.
+  if (stack && now.length > 2 && goal.s.look !== "stairs")
+    now = now
+      .map((n) => [
+        n,
+        n.own.filter((i) => goal.s.lit[goal.b.k]?.has.has(i)).length /
+          n.own.length,
+      ])
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 2)
+      .map(([n]) => n);
+  for (const n of posted) n.a.classList.toggle("on", now.includes(n));
   const put = [];
   for (const n of now) {
     const short = [...n.own].every((i) => goal.s.lit[goal.b.k]?.has.has(i));
@@ -3135,19 +3231,47 @@ function signpost(now) {
         [l - w - far, b + far],
         [R + far, b + far],
       ];
+    // Right at the block it points at, where the others of its kind are far away.
+    if (p.n.end) {
+      const [a, c, d] = cubes[p.n.end[0]];
+      at.push(
+        [a - w / 2, c - d - h - far],
+        [a - w / 2, c + d + far],
+        [a - d - w - far, c - h / 2],
+        [a + d + far, c - h / 2],
+        [a - w / 2, c - d - h - far * 3],
+        [a - w / 2, c + d + far * 3],
+      );
+    }
     let least = 1e9,
       best = at[0];
     at.forEach(([x, y], k) => {
       x = cl(x, 8, W - w - 8);
       y = cl(y, over, H - h - (bar || 10) - 6);
-      let q = k * 40 + (p.n.k === k ? -400 : 0);
+      let q = Math.min(k, 9) * 40 + (p.n.k === k ? -400 : 0);
+      // A long line would run right through the build.
+      q +=
+        (stack ? 12 : 8) *
+        Math.max(
+          0,
+          Math.min(
+            ...(p.n.end ? [p.n.end[0]] : p.n.own).map((i) =>
+              Math.hypot(cubes[i][0] - x - w / 2, cubes[i][1] - y - h / 2),
+            ),
+          ) - (stack ? 70 : 130),
+        );
       for (const [a, c, e] of cubes)
         q +=
           0.4 *
           Math.max(0, Math.min(x + w, a + e) - Math.max(x, a - e)) *
           Math.max(0, Math.min(y + h, c + e) - Math.max(y, c - e));
-      for (const [a, c, d, f] of [...put.map((o) => o.box), ...taken])
+      for (const [n, [a, c, d, f]] of [
+        ...taken,
+        ...put.map((o) => o.box),
+      ].entries())
         q +=
+          // Nothing is worth covering the words, or another name.
+          (n < taken.length ? 20 : 1) *
           Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
           Math.max(0, Math.min(y + h, f) - Math.max(y, c));
       if (q < least) {
@@ -3160,13 +3284,19 @@ function signpost(now) {
     taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
     p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     // The line ends on the nearest side of its part that can be seen, and stays there while it can.
-    if (!p.n.end || !seen(...p.n.end)) {
-      let near = 1e9;
-      p.n.end = null;
+    // Now and then it looks whether another one is much nearer.
+    const kept = p.n.end && seen(...p.n.end);
+    if (!kept || time > (p.n.look ?? 0)) {
+      const long = ([i, side]) => {
+        const [a, b] = sideAt(i, side);
+        return Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
+      };
+      p.n.look = time + 0.8;
+      let near = kept ? long(p.n.end) * 0.6 : 1e9;
+      if (!kept) p.n.end = null;
       for (const i of p.n.own)
         for (let side = 0; side < 6; side++) {
-          const [a, b] = sideAt(i, side),
-            d = Math.hypot(a - x - w / 2, (b - y - h / 2) * 1.5);
+          const d = long([i, side]);
           if (d < near && seen(i, side)) {
             near = d;
             p.n.end = [i, side];
@@ -3734,11 +3864,13 @@ window.test = {
   words: () => sign.print(),
   // The names on the build: what they say, where they stand, and whether their line ends on the right part.
   names: () =>
-    posted.map((n) => ({
-      text: n.a.textContent,
-      box: n.a.getBoundingClientRect().toJSON(),
-      right: !!n.end && seen(...n.end),
-    })),
+    posted
+      .filter((n) => n.a.classList.contains("on"))
+      .map((n) => ({
+        text: n.a.textContent,
+        box: n.a.getBoundingClientRect().toJSON(),
+        right: !!n.end && seen(...n.end),
+      })),
   // Whether those words can be read yet.
   shown: () =>
     goal.b === here() &&

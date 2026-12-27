@@ -81,6 +81,9 @@ const TOOLS = {
 const WORDS = {
   github: "s:github",
   linkedin: "p:linkedin-logo",
+  // On blocks a plain tick reads better than one in a box.
+  check: "b:check",
+  x: "b:x",
 };
 function draw(source) {
   const [, kind, name] = source.match(/^(.):(.+)$/);
@@ -92,7 +95,9 @@ function draw(source) {
   const svg = readFileSync(
       kind === "d"
         ? file(`devicon/icons/${name}.svg`)
-        : file(`@phosphor-icons/core/assets/fill/${name}-fill.svg`),
+        : kind === "b"
+          ? file(`@phosphor-icons/core/assets/bold/${name}-bold.svg`)
+          : file(`@phosphor-icons/core/assets/fill/${name}-fill.svg`),
       "utf8",
     ),
     box = svg.match(/viewBox="([^"]+)"/)[1],

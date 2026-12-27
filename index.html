@@ -32,7 +32,7 @@
       <button id="plain" type="button" aria-pressed="false" hidden>
         Text only
       </button>
-      <button id="snd" type="button" aria-pressed="false" hidden>Sound</button>
+      <button id="snd" type="button" hidden>Sound off</button>
     </div>
     <nav id="marks" aria-label="In this chapter" hidden></nav>
   </header>
@@ -44,14 +44,13 @@
       <div class="in">
         <h1><span>Jake Castillo,</span> <span>Software Engineer</span></h1>
         <div class="copy">
-          <p class="who">
-            {icon:map-pin}Honolulu, Hawaiʻi. Engineering since
-            January&nbsp;2020.
-          </p>
           <p class="lead">
             I build cloud applications and the pipelines that check and ship
-            them. I work in DevSecOps now, after software engineering,
-            architecture and <span class="one">tech-lead</span> work.
+            them.
+          </p>
+          <p class="who">
+            {icon:map-pin}Now in DevSecOps, in Honolulu, Hawaiʻi. Engineering
+            <span class="one">since January 2020.</span>
           </p>
           <p class="hint">
             These 64 blocks are my tools. Scroll to see what they build.
@@ -122,6 +121,7 @@
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
       data-notes="0,2|rack|existing applications;0|down|services and data models;1|cloud|cloud infrastructure;2|up|third-party services"
+      data-signs="0|rack|app-window,app-window,app-window,app-window;0|down|database,gear-six,database,gear-six;2|up|plugs-connected,plugs-connected,plugs-connected;2|rack|app-window,app-window,app-window"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -141,7 +141,8 @@
             <li class="fact" data-at="1" data-paint="cloud cloud">
               <h3>Cloud infrastructure</h3>
               <p class="bit" data-at="2" data-only data-lit="cloud">
-                I design the cloud infrastructure the applications need.
+                I start from the requirements of the application and design the
+                cloud around them.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="cloud up">
@@ -160,6 +161,7 @@
       data-b="robot"
       data-tools="chest:React,Next.js;arm:Node.js,PostgreSQL"
       data-notes="0|belly|dashboard;1|hand|API;2|head eye|AI part;2|belly|results to inspect;3|leg|open source"
+      data-signs="0|belly|chart-bar,table,chart-line-up,chart-bar;1|arm|brackets-curly,file,arrows-left-right;2|belly|check,check,check,check,check,check,x,check,check,check,check,check|all;3|leg|github-logo,git-fork,github-logo,git-fork"
     >
       <span class="was" id="ai"></span><span class="was" id="applied-ai"></span
       ><span class="was" id="trust-record"></span
@@ -174,8 +176,7 @@
             <li class="fact" data-at="1" data-paint="robot chest">
               <h3>Dashboards and portals</h3>
               <p class="bit" data-at="1" data-only data-lit="belly">
-                I build dashboards and portals that make information accessible
-                to users.
+                They make information accessible to the people who use it.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="robot arm">
@@ -185,9 +186,9 @@
                 data flows applications rely on.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="robot head">
+            <li class="fact" data-at="1" data-paint="robot head" data-hue>
               <h3>AI with results people can inspect</h3>
-              <p class="bit" data-at="3" data-only data-lit="head eye">
+              <p class="bit" data-at="3" data-only data-lit="belly eye">
                 I build the application around the AI part, and evaluation
                 tooling so people can inspect its results.
               </p>
@@ -209,6 +210,7 @@
       data-b="gate"
       data-tools="post beam:GitHub Actions,Docker,Helm;desk monitor:k6"
       data-notes="0,1,2|@first|a repository change;0,1,2|post beam|checks;0,1,2|@last|a running application;2|desk monitor|load and cost"
+      data-signs="0,1,2|@first|git-commit,git-commit;0,1,2|@last|app-window,app-window;1|post beam|check,scan,database,check;2|desk monitor|gauge,coins"
     >
       <span class="was" id="delivery-detail"></span>
       <div class="in">
@@ -221,22 +223,22 @@
             <li class="fact" data-at="1" data-paint="gate belt">
               <h3>Automation that projects can share</h3>
               <p class="bit" data-at="1" data-only data-lit="belt item">
-                I build infrastructure and automation that can be used across
-                projects.
+                It covers the path from a repository change to a running
+                application.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="gate post">
               <h3>Pipelines that verify end to end</h3>
               <p class="bit" data-at="2" data-only data-lit="post beam light">
-                I ship application pipelines with code analysis, database
-                migrations and a check of the whole application.
+                They bring code analysis, database migrations and a check of the
+                whole application.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="gate monitor">
               <h3>Load-testing and cost tools</h3>
               <p class="bit" data-at="3" data-only data-lit="desk monitor">
-                I build load-testing and cost-management tools, and use
-                performance data to improve maintenance routines.
+                I build them, and use the performance data to improve
+                maintenance routines.
               </p>
             </li>
           </ul>
@@ -247,6 +249,7 @@
       id="security"
       data-b="lock"
       data-notes="0|shackle|shared checks;1|body|the secure path"
+      data-signs="0|shackle|check|all"
     >
       <span class="was" id="trust"></span>
       <div class="in">
@@ -257,8 +260,8 @@
             <li class="fact" data-at="1" data-paint="lock shackle">
               <h3>Shared security checks</h3>
               <p class="bit" data-at="1" data-only data-lit="shackle">
-                I write shared security checks that adapt to repository changes
-                and different languages.
+                I write them to adapt to repository changes and to different
+                languages.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lock body">
@@ -279,7 +282,8 @@
     <section
       id="lead-work"
       data-b="crane"
-      data-notes="0|load|requirements;0|jib|guidance;1|base|code review;1|weight|documentation;2|cab|guiding"
+      data-notes="0|load|requirements;0|jib|guidance;1|base|code review;1|weight|documentation;2|load|a shared service;2|cab|guiding"
+      data-signs="0|load|clipboard-text|all;0|jib|list-numbers,list-numbers,list-numbers;1|base|check|all;1|weight|file-text|all;2|cab|users|all;2|load|app-window|all"
     >
       <span class="was" id="leadership"></span
       ><span class="was" id="handoff"></span
@@ -292,8 +296,8 @@
             <li class="fact" data-at="1" data-paint="crane jib">
               <h3>Requirements turned into guidance</h3>
               <p class="bit" data-at="1" data-only data-lit="jib hook load">
-                I’ve turned requirements into implementation guidance the
-                development team can build from.
+                The development team gets implementation guidance it can build
+                from.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="crane base">
@@ -305,9 +309,9 @@
             </li>
             <li class="fact" data-at="1" data-paint="crane cab" data-hue>
               <h3>Guiding developers and releases</h3>
-              <p class="bit" data-at="3" data-only data-lit="mast cab peak">
-                I’ve guided other developers and managed releases of services
-                that several applications share.
+              <p class="bit" data-at="3" data-only data-lit="cab hook load">
+                I’ve managed releases of services that several applications
+                share.
               </p>
             </li>
           </ul>
@@ -367,7 +371,8 @@
     <section
       id="credentials"
       data-b="stairs"
-      data-notes="0|@2020-12|December 2020/Degree;0|@2023-8 @2023-9|August and September 2023/AWS certificates"
+      data-notes="0|@2020-12|December 2020/Degree;0|@2023-8/0 @2023-9/1|August and September 2023/AWS certificates"
+      data-signs="0|@2020-12|graduation-cap|all;0|@2023-8/0 @2023-9/1|certificate|all"
     >
       <div class="in">
         <h2><span>Credentials</span></h2>
@@ -587,6 +592,7 @@
       id="approach"
       data-b="bridge"
       data-notes="0|bank|the constraints;1|span|the riskiest part;2|swap|easy to change"
+      data-signs="0|bank|ruler,ruler;1|span|warning,flask,warning;2|swap|file-text,file-text"
     >
       <span class="was" id="person"></span>
       <div class="in">

@@ -165,7 +165,7 @@ const jobs = {
       "Back does nothing on the plain page",
     );
     for (const name of ["Career", "Contact"]) {
-      await p.locator("nav a", { hasText: name }).click();
+      await p.locator("#panel nav > a", { hasText: name }).click();
       await p.waitForTimeout(250);
     }
     await p.goBack();
@@ -471,7 +471,7 @@ const jobs = {
   async low() {
     const p = await open({ ...hand, viewport: { width: 740, height: 330 } });
     await p.tap("#menu");
-    await p.locator("nav a", { hasText: "Contact" }).tap();
+    await p.locator("#panel nav > a", { hasText: "Contact" }).tap();
     await p.waitForTimeout(300);
     need(
       await p.evaluate(() => {
@@ -528,10 +528,10 @@ const jobs = {
     await p.waitForTimeout(700);
     await p.tap("#menu");
     need(
-      await p.locator("nav a", { hasText: "Contact" }).isVisible(),
+      await p.locator("#panel nav > a", { hasText: "Contact" }).isVisible(),
       "without WebGL the phone menu is dead",
     );
-    await p.locator("nav a", { hasText: "Contact" }).tap();
+    await p.locator("#panel nav > a", { hasText: "Contact" }).tap();
     await p.waitForTimeout(200);
     need(
       await p.evaluate(() =>
@@ -548,7 +548,7 @@ const jobs = {
     ).newPage();
     await q.goto(url);
     need(
-      (await q.locator("nav a", { hasText: "Contact" }).isVisible()) &&
+      (await q.locator("#panel nav > a", { hasText: "Contact" }).isVisible()) &&
         (await q.locator("#menu").isHidden()) &&
         (await q.locator("#copy").isHidden()),
       "without JavaScript the phone page has no links or has dead buttons",

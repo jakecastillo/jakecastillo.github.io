@@ -273,7 +273,7 @@ const jobs = {
       ["Toolkit", "skills"],
       ["Career", "history"],
     ]) {
-      await p.locator("nav a", { hasText: text }).click();
+      await p.locator("#panel nav > a", { hasText: text }).click();
       await p.waitForTimeout(900);
       const [at, mark] = await p.evaluate(() => [
         test.goal.s.el.id,
@@ -365,6 +365,102 @@ const jobs = {
       "the keyboard never reaches the email address",
     );
   },
+  // The ring on the present chapter's tab has to stand out from every ground, in the pixels and not only in the styles.
+  async ring() {
+    const p = await open(desk),
+      grounds = new Set();
+    for (const i of await p.evaluate(() =>
+      [...document.querySelectorAll("main section")].map((e) => e.id),
+    )) {
+      await go(p, i);
+      await p.keyboard.press("Shift");
+      const at = await p.evaluate(() => {
+        const e =
+          document.querySelector("#panel nav a[aria-current]") ??
+          document.querySelector("#panel nav a");
+        e.focus({ preventScroll: true });
+        const r = e.getBoundingClientRect();
+        return { x: r.left - 9, y: r.top + r.height / 2 - 3, t: e.textContent };
+      });
+      const png = await p.screenshot({
+        clip: { x: at.x, y: at.y, width: 9, height: 6 },
+      });
+      const [best, ground] = await p.evaluate(async (png) => {
+        const im = await createImageBitmap(
+            await (await fetch("data:image/png;base64," + png)).blob(),
+          ),
+          g = new OffscreenCanvas(9, 6).getContext("2d");
+        g.drawImage(im, 0, 0, 9, 6);
+        const at = (x) => {
+          const f = (v) =>
+              (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+            d = g.getImageData(x, 3, 1, 1).data;
+          return [
+            0.2126 * f(d[0]) + 0.7152 * f(d[1]) + 0.0722 * f(d[2]),
+            [...d].slice(0, 3).join(),
+          ];
+        };
+        const [G, name] = at(0);
+        return [
+          Math.max(
+            ...[3, 4, 5].map((x) => {
+              const [v] = at(x);
+              return (Math.max(v, G) + 0.05) / (Math.min(v, G) + 0.05);
+            }),
+          ),
+          name,
+        ];
+      }, png.toString("base64"));
+      grounds.add(ground);
+      need(
+        best >= 3,
+        `the focus ring around "${at.t}" at ${i} is hard to see (contrast ${best.toFixed(1)})`,
+      );
+    }
+    console.log(`ring: looked at on ${grounds.size} grounds`);
+  },
+  // On the plain page every word has to be on the screen, however narrow it is. Sections cut off what sticks out, so the width of the page says nothing.
+  async narrow() {
+    for (const [width, size] of [
+      [320, 100],
+      [360, 100],
+      [393, 100],
+      [393, 200],
+      [1024, 100],
+    ]) {
+      const p = await open({ viewport: { width, height: 760 }, ...touch });
+      await p.addStyleTag({ content: `html{font-size:${size}%!important}` });
+      await p.evaluate(() => document.getElementById("plain").click());
+      await p.waitForTimeout(400);
+      const out = await p.evaluate(() => {
+        const w = document.createTreeWalker(
+            document.querySelector("main"),
+            NodeFilter.SHOW_TEXT,
+          ),
+          r = document.createRange(),
+          out = [];
+        while (w.nextNode()) {
+          const t = w.currentNode;
+          if (!t.data.trim() || t.parentElement.closest(".sr,script,style"))
+            continue;
+          if (!t.parentElement.checkVisibility({ visibilityProperty: true }))
+            continue;
+          r.selectNodeContents(t);
+          for (const b of r.getClientRects())
+            if (b.width > 1 && (b.right > innerWidth - 3 || b.left < 3)) {
+              out.push(`${t.data.trim().slice(0, 30)} (${b.right | 0} px)`);
+              break;
+            }
+        }
+        return out;
+      });
+      need(
+        !out.length,
+        `plain page, ${width} px at ${size} %: cut off: ${out.join("; ")}`,
+      );
+      await p.close();
+    }
+  },
   // The plain page backwards: nothing the keyboard reaches may hide under the bar.
   async back() {
     const p = await open({ viewport: { width: 1280, height: 720 } });
@@ -394,17 +490,17 @@ const jobs = {
     await p.tap("#menu");
     await p.waitForTimeout(350);
     need(
-      await p.locator("nav a", { hasText: "Contact" }).isVisible(),
+      await p.locator("#panel nav > a", { hasText: "Contact" }).isVisible(),
       "the menu does not open",
     );
-    await p.locator("nav a", { hasText: "Contact" }).tap();
+    await p.locator("#panel nav > a", { hasText: "Contact" }).tap();
     await p.waitForTimeout(900);
     need(
       (await p.evaluate(() => test.goal.s.el.id)) === "contact",
       "the menu does not lead to Contact",
     );
     need(
-      !(await p.locator("nav a", { hasText: "Contact" }).isVisible()),
+      !(await p.locator("#panel nav > a", { hasText: "Contact" }).isVisible()),
       "the menu stays open after a choice",
     );
     await go(p, "architecture");

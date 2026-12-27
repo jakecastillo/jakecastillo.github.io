@@ -10,6 +10,7 @@ const touch = { isMobile: true, hasTouch: true },
   b = await launch(),
   bad = new Set();
 let looks = 0;
+const none = {};
 const meet = (a, c) =>
   Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 2 &&
   Math.min(a[3], c[3]) - Math.max(a[1], c[1]) > 2;
@@ -27,11 +28,15 @@ await together(
     for (const [id, n] of stops) {
       await p.evaluate(([id, n]) => test.go(id, n), [id, n]);
       await p.waitForTimeout(120);
-      await p.waitForFunction(
-        () => test.settled() && test.names().length,
-        null,
-        { timeout: 15000 },
-      );
+      await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
+      // On narrow screens a name that repeats the open entry is left out, and then there may be none.
+      await p
+        .waitForFunction(() => test.names().length, null, { timeout: 1500 })
+        .catch(() => {
+          none[screen] = (none[screen] ?? 0) + 1;
+          if (screen === "desktop" || screen === "laptop" || none[screen] > 2)
+            bad.add(`${screen} ${id}, step ${n}: no names at all`);
+        });
       // The belt runs and the stage turns, so once is not enough.
       const wrong = {};
       for (let i = 0; i < 6; i++) {

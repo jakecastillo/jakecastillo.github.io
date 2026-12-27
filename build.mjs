@@ -109,11 +109,12 @@ const told = [];
 let page = (await text("index.html"))
   .replace(/\{icon:([\w-]+)\}/g, (_, n) => icon(n))
   // {tool:name} is a tool in a sentence, with its logo on the colour of its group.
-  .replace(/\{tool:([^}]+)\}/g, (_, raw) => {
+  .replace(/\{tool:([^}]+)\}(,?)/g, (_, raw, comma) => {
     const t = raw.replace(/\s+/g, " ");
     told.push(t);
     const k = motion.names.findIndex((g) => g.items.includes(t));
-    return `<span class="tool g${k}" data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`;
+    // The comma stays on the line of its tool.
+    return `<span class="item"><span class="tool g${k}" data-t="${escape(t)}">${icon(t)}${escape(t)}</span>${comma}</span>`;
   });
 for (const [id, [name, view]] of Object.entries(pics)) {
   const at_ =
@@ -132,6 +133,10 @@ for (const [id, [name, view]] of Object.entries(pics)) {
   if ([...told].sort().join() !== [...all].sort().join())
     throw new Error("every tool must appear once in the sentences");
 }
+// The signs on the parts of the builds: data-signs="step|parts|icon,icon".
+for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))
+  for (const part of all.replace(/\s+/g, " ").split(";"))
+    for (const n of part.split("|")[2].split(",")) icon(n.trim());
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   const [before, after, more] = page.split(mark);

@@ -20,6 +20,28 @@ html:not(.live):not(.boot) {
     scroll-margin-top: 48px;
     overflow: clip;
   }
+  /* Where the names of the tools do not fit next to what they are for, they go below it, and a long one may break. */
+  .kit p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6em;
+  }
+  .kit p > b {
+    flex: 0 0 6.6em;
+  }
+  .kit p > :not(b) {
+    flex: 1 1 15em;
+    min-width: 0;
+  }
+  /* The icon never stays behind on the line above, nor does the comma go to the next. */
+  .item {
+    display: inline-block;
+    max-width: 100%;
+  }
+  .tool {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   /* Whatever the keyboard reaches must not hide under the bar at the top. */
   main :is(a, button) {
     scroll-margin-top: 7rem;

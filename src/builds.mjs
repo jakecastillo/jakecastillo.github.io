@@ -10,6 +10,20 @@ const cnt = Array(7).fill(0),
     const [x, y, z] = poseAt(M, 0, i)[0];
     return (Math.abs(x) > 1) + (y > 3) + (Math.abs(z) > 1);
   };
+// Signs that parts of a build carry while the words are about them. They share a sheet with the logos and come after them.
+export const SIGNS = [
+  ...new Set(
+    [...(globalThis.document?.querySelectorAll("[data-signs]") ?? [])].flatMap(
+      (e) =>
+        e.dataset.signs.split(";").flatMap((t) =>
+          t
+            .split("|")[2]
+            .split(",")
+            .map((n) => n.trim()),
+        ),
+    ),
+  ),
+];
 export const name = [],
   order = [...M.slides.map((s) => s.k), M.last];
 for (const i of [...ids].sort((a, b) => seen(b) - seen(a)))
