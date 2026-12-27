@@ -57,6 +57,7 @@ const visit = async ([name, engine]) => {
     const live = await p.evaluate(() =>
       document.documentElement.classList.contains("live"),
     );
+    need(live || name === "webkit", `${who}: the scene does not start`);
     let fps = 0;
     for (const id of ["history", "security", "skills-cloud", "contact"]) {
       if (live) {

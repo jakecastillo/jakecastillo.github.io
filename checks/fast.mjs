@@ -41,9 +41,14 @@ const visit = async (screen, options, flings) => {
       .catch(() => bad.push(`${screen} ${name}: no words`));
     const words = Date.now() - t;
     await p
-      .waitForFunction(() => test.settled(), null, {
-        timeout: 15000,
-      })
+      .waitForFunction(
+        // Asked between two frames, the page may not have noticed the last scroll yet.
+        () => test.settled() && test.goal.s === test.here(),
+        null,
+        {
+          timeout: 15000,
+        },
+      )
       .catch(() => bad.push(`${screen} ${name}: never settled`));
     const built = Date.now() - t,
       [L, here] = await p.evaluate((a) => {
