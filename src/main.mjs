@@ -870,6 +870,15 @@ const LEG = 2400,
   FAST = 1.35,
   // From here on the rubble hardly moves any more.
   CALM = FALL * 0.84,
+  // Between two topics of one chapter everything goes quicker: the full collapse belongs to a new chapter.
+  chapterAt = (T) => {
+    const id = secs.find((s) => Math.round(s.T) === Math.round(T))?.el.id;
+    return Object.keys(TOPICS).find((c) =>
+      TOPICS[c].some((t) => t.indexOf(id) > 0),
+    );
+  },
+  haste = (l) =>
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.55 : 1,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -1106,7 +1115,7 @@ function next() {
     A: a,
     B: dest(a),
     rate: RISE,
-    wait: Math.max(hold / 1000, 0.16),
+    wait: Math.max(hold / 1000, 0.1),
     ...route(a, dest(a)),
   };
 }
@@ -1121,9 +1130,13 @@ function drive(dt) {
     // They already know what they will pick up, and jump clear in that direction.
     const wishes = [];
     for (const o of choose(l, ...ends(l), true)) wishes[o.m.n] = o.beside;
-    crew.plan(flight(l.L, 0, FALL), (LEG * FALL) / 1000 / (l.kick ? 1 : FAST), {
-      wishes,
-    });
+    crew.plan(
+      flight(l.L, 0, FALL),
+      (LEG * FALL) / 1000 / (l.kick ? 1 : FAST * haste(l)),
+      {
+        wishes,
+      },
+    );
     crew.track = () => S.f / FALL;
     if (l.kick) l.kick();
   }
@@ -1157,14 +1170,15 @@ function drive(dt) {
       l.inv = l.perm = undefined;
       Object.assign(l, route(l.A, B));
     }
-    S.f += q * (S.f > CALM ? 2.8 : FAST);
+    S.f += q * (S.f > CALM ? 2.8 : FAST) * haste(l);
     if (S.f >= FALL) {
       if (clock - goalAt < 0.32) S.f = FALL - 1e-5;
       else gather(l);
     }
   } /* still scrolling past sections: the rubble waits */
   else {
-    l.rate += ((B === l.B ? RISE : 2.3) - l.rate) * (1 - Math.exp(-dt * 8));
+    l.rate +=
+      ((B === l.B ? RISE * haste(l) : 2.6) - l.rate) * (1 - Math.exp(-dt * 8));
     S.f += q * l.rate;
     if (S.f >= 1) {
       S.T = l.B;
@@ -1197,7 +1211,7 @@ function gather(l) {
       m.job = crew.walk(m, ...crew.home(m), { pace: 5 });
     }
   // On the way to another topic nobody waits for the robots: whoever is not there in time leaves its block to the others.
-  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : 0.16;
+  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : haste(l) > 1 ? 0.06 : 0.16;
 }
 // The rest of the rubble lifts, while the robots carry theirs out of the way. They put them in last.
 function rise(l) {
@@ -1211,7 +1225,7 @@ function rise(l) {
       o.m.load = null;
     }
   // Whoever stands right under blocks that are about to lift tosses its own in among them.
-  const secs = l.kick ? 1.5 : (LEG * (1 - FALL)) / 1000 / RISE;
+  const secs = l.kick ? 1.5 : (LEG * (1 - FALL)) / 1000 / RISE / haste(l);
   for (const o of [...crew.loads.values()]) {
     if (o.gone) continue;
     const [x, y, z] = crew.over(o.m);
@@ -1264,7 +1278,7 @@ function choose(l, rubble, fate, early = false) {
     start = early
       ? []
       : Array.from({ length: 7 }, (_, k) =>
-          way(l)((k * 0.035 * 1000 * RISE) / LEG / (1 - FALL)),
+          way(l)((k * 0.035 * 1000 * RISE * haste(l)) / LEG / (1 - FALL)),
         ),
     solid = crew.floor(rubble, 0.64 + 0.42 * crew.big),
     fat = crew.floor(fate, 1.42, high + 1),
