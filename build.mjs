@@ -4,8 +4,10 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
+import { picture } from "./draw.mjs";
 import { icon, sheet } from "./icons.mjs";
+import { paintOf } from "./src/builds.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const { outputFiles } = await build({
@@ -23,30 +25,61 @@ const inline = async (path, type) =>
   `data:${type};base64,${(await readFile(at(path))).toString("base64")}`;
 const motion = JSON.parse(await text("src/data/motion.json"));
 const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-// What the groups are called in links to the site as it was before.
-const were = "cloud ai languages fullstack backend delivery security".split(
-  " ",
-);
-// One section per toolkit group, in the order the pieces leave the cube.
-const tools = [...motion.slides.map((s) => s.k), motion.last]
-  .map((k, i) => {
+// The list of all tools, one line for each group.
+const tools = [2, 3, 4, 0, 5, 6, 1]
+  .map((k) => {
     const { name, items } = motion.names[k];
-    const words = name.split(" ");
-    const cut = Math.ceil(words.length / 2);
-    const head = [words.slice(0, cut), words.slice(cut)]
-      .filter((w) => w.length)
-      .map((w) => `<span>${escape(w.join(" "))}</span>`)
-      .join(" ");
-    const list = items
-      .map((t) => `<li data-t="${escape(t)}">${icon(t)}${escape(t)}</li>`)
-      .join("");
-    return `<section id="skills-${were[k]}" data-b="cube" data-tone="tools" data-g="${i}"${i === motion.slides.length ? ' data-alone=""' : ""}><div class="in"><h2>${head}</h2><div class="copy"><ul class="tools" role="list">${list}</ul></div></div></section>`;
+    return `<p class="row g${k}"><b>${escape(name)}</b> ${items.map((t) => `<span data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
   })
-  .join("\n    ");
+  .join("");
 const face = async (path, weight) =>
   `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:swap}`;
+// The pictures of the page without the scene.
+const pics = {
+  top: ["cube", { yaw: 0.62, tip: 0.36 }],
+  architecture: ["cloud", { yaw: -0.5, tip: 0.2 }],
+  "ai-work": ["robot", { yaw: 0.42, tip: 0.17 }],
+  delivery: ["gate", { yaw: 0.98, tip: 0.4 }],
+  security: ["lock", { yaw: 0.42, tip: 0.2 }],
+  "lead-work": ["crane", { yaw: 0.36, tip: 0.18 }],
+  history: ["stairs", { yaw: -0.16, tip: 0.2 }],
+  skills: ["cube", { yaw: 0.5, stage: 4 }],
+  "skills-cloud": ["cube", { yaw: 0.5, stage: 3 }],
+  "skills-delivery": ["cube", { yaw: 0.5, stage: 2 }],
+  "skills-security": ["cube", { yaw: 0.5, stage: 1 }],
+  "skills-ai": ["cube", { yaw: 0.5 }],
+  approach: ["almost", { yaw: 0.7, tip: 0.32 }],
+  away: ["camera", { yaw: 0.25, tip: 0.14 }],
+  games: ["arcade", { yaw: -0.35, tip: 0.16 }],
+  cars: ["car", { yaw: 0.9, tip: 0.2 }],
+  contact: ["cube", { yaw: -0.6, tip: 0.36 }],
+};
+const luminance = (hex) =>
+  [1, 3, 5]
+    .map((n) => parseInt(hex.slice(n, n + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((s, v, n) => s + v * [0.2126, 0.7152, 0.0722][n], 0);
+// Plates have the colour of their part of the build, in the scene and here.
+const plates = (html) =>
+  [...new Set([...html.matchAll(/data-paint="([^"]+)"/g)].map((m) => m[1]))]
+    .map((p) => {
+      const c = paintOf(...p.split(" "));
+      return `[data-paint="${p}"]{--p:${c};--q:${luminance(c) > 0.18 ? "#14141a" : "#fffaf0"}}`;
+    })
+    .join("");
+const flat = async (css) =>
+  (
+    await transform(css, {
+      loader: "css",
+      minify: true,
+      target: ["chrome105", "safari15.4", "firefox110"],
+    })
+  ).code;
 const fills = {
-  __CSS__: await text("page.css"),
+  __CSS__:
+    (await text("page.css")) +
+    (await flat(await text("text.css"))) +
+    plates(await text("index.html")),
   __FONT__:
     (await face("src/data/text.woff2", "440 750")) +
     (await face("src/data/sign.woff2", "850")),
@@ -55,9 +88,33 @@ const fills = {
   __JS__: script,
 };
 // {icon:name} in the page becomes that icon. All of them together are one sheet of symbols.
-let page = (await text("index.html")).replace(/\{icon:([\w-]+)\}/g, (_, n) =>
-  icon(n),
-);
+const told = [];
+let page = (await text("index.html"))
+  .replace(/\{icon:([\w-]+)\}/g, (_, n) => icon(n))
+  // {tool:name} is a tool in a sentence, with its logo on the colour of its group.
+  .replace(/\{tool:([^}]+)\}/g, (_, raw) => {
+    const t = raw.replace(/\s+/g, " ");
+    told.push(t);
+    const k = motion.names.findIndex((g) => g.items.includes(t));
+    return `<span class="tool g${k}" data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`;
+  });
+for (const [id, [name, view]] of Object.entries(pics)) {
+  const at_ =
+      page.indexOf(`<section id="${id}"`) + 1 ||
+      page.search(new RegExp(`<section\\s+id="${id}"`)) + 1,
+    end = page.indexOf("</section>", at_),
+    last = page.lastIndexOf("</div>", end);
+  if (!at_) throw new Error(`no section ${id}`);
+  page =
+    page.slice(0, last) +
+    `<div class="pic" aria-hidden="true">${picture(name, view)}</div>` +
+    page.slice(last);
+}
+{
+  const all = motion.names.flatMap((g) => g.items);
+  if ([...told].sort().join() !== [...all].sort().join())
+    throw new Error("every tool must appear once in the sentences");
+}
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   const [before, after, more] = page.split(mark);

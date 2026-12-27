@@ -1,0 +1,504 @@
+/* The page without the scene: a poster in the scene's own colours. build.mjs flattens the nesting for older browsers. */
+html:not(.live):not(.boot) {
+  --ink: #14141a;
+  --cream: #fffaf0;
+  --side: clamp(16px, 4.5vw, 84px);
+  --edge: 5px;
+
+  header {
+    --t: var(--cream);
+    background: var(--ink);
+    color: var(--cream);
+  }
+  main {
+    font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.3rem);
+  }
+  section {
+    background: var(--b, #f2ece0);
+    color: var(--i, var(--ink));
+    padding: clamp(48px, 7vw, 112px) var(--side);
+    scroll-margin-top: 48px;
+    overflow: clip;
+  }
+  /* Whatever the keyboard reaches must not hide under the bar at the top. */
+  main :is(a, button) {
+    scroll-margin-top: 7rem;
+  }
+  .in {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(24px, 5vw, 96px);
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  h1,
+  h2 {
+    /* However large the visitor's own type is, the longest word has to fit. */
+    font-size: min(clamp(2.4rem, 6vw, 5.6rem), 11vw);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.42em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-size: min(clamp(2.7rem, 7.4vw, 7.2rem), 12.5vw);
+  }
+  h1 span {
+    display: block;
+  }
+  h3 {
+    font-size: 1.25em;
+    line-height: 1.2;
+  }
+  .pic {
+    display: block;
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+  .pic svg {
+    display: block;
+    width: 100%;
+    max-height: 34rem;
+    fill: var(--ink);
+    stroke: var(--ink);
+    stroke-width: 0.035;
+    stroke-linejoin: round;
+  }
+  .pic use {
+    stroke: none;
+  }
+  .copy > * + * {
+    margin-top: 0.8em;
+  }
+  .lead {
+    font-size: 1.22em;
+    max-width: 34em;
+  }
+  .label {
+    display: inline-block;
+    background: var(--cream);
+    color: var(--ink);
+    padding: 0.35em 0.7em;
+  }
+  .icon {
+    flex: none;
+  }
+
+  /* Every fact lies on a plate in the colour of its part of the build. */
+  ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .copy li + li {
+    margin-top: 0;
+  }
+  .fact {
+    background: var(--p, var(--cream));
+    color: var(--q, var(--ink));
+    border: 2px solid var(--ink);
+    box-shadow: 0 var(--edge) 0 var(--ink);
+    padding: 0.85em 1em;
+    margin-top: calc(12px + var(--edge));
+  }
+  li.fact {
+    margin-top: 0;
+    margin-bottom: var(--edge);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .fact .when {
+    margin-top: 0.25em;
+  }
+  .go {
+    gap: 12px 24px;
+    align-items: center;
+  }
+  .go .main {
+    background: var(--cream);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: 0 var(--edge) 0 var(--ink);
+    padding: 0.7em 1.2em;
+  }
+  .go .main:hover {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  /* One ground for each chapter, as in the scene. */
+  #top,
+  #contact {
+    --b: #2440e0;
+    --i: var(--cream);
+  }
+  #architecture {
+    --b: #ffbf2b;
+  }
+  #ai-work {
+    --b: #f6a9c4;
+  }
+  #delivery {
+    --b: #c9b8ff;
+  }
+  #security {
+    --b: #0e4d40;
+    --i: var(--cream);
+  }
+  #lead-work {
+    --b: #ef7a63;
+  }
+  #history,
+  #credentials {
+    --b: #8ccbeb;
+  }
+  #approach {
+    --b: #b2e695;
+  }
+  #away {
+    --b: #ff7a45;
+  }
+  #games {
+    --b: #1d1544;
+    --i: var(--cream);
+  }
+  #cars {
+    --b: #69d3c6;
+  }
+  #ai-work,
+  #lead-work,
+  #skills-cloud,
+  #skills-security {
+    .in {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    :is(h2, .copy) {
+      grid-column: 2;
+    }
+    .pic {
+      grid-column: 1;
+    }
+  }
+
+  /* What I do: four doors. */
+  #work {
+    --b: var(--ink);
+    --i: var(--cream);
+    .in {
+      display: block;
+    }
+    .copy {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+      gap: 16px;
+    }
+    .fact {
+      margin: 0;
+      padding: 1.2em;
+      border: 0;
+      box-shadow: none;
+      position: relative;
+    }
+    h3 {
+      font-size: 1.45em;
+    }
+    h3 .icon {
+      display: block;
+      width: 2.1em;
+      height: 2.1em;
+      margin-bottom: 0.45em;
+    }
+    /* The whole door leads to its chapter. */
+    h3 a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    .fact:hover {
+      background: var(--cream);
+    }
+    .when {
+      margin-top: 0.4em;
+      font-weight: 500;
+    }
+  }
+
+  /* Security: two statements, set large. */
+  #security .say {
+    font-size: 1.22em;
+    font-weight: 500;
+    line-height: 1.34;
+  }
+
+  /* The career: the stair on top, the jobs below it, the newest first. */
+  #history {
+    padding-bottom: 0;
+    .in {
+      display: flex;
+      flex-direction: column;
+    }
+    .pic {
+      order: 1;
+      align-self: stretch;
+      margin-bottom: 32px;
+    }
+    .pic svg {
+      max-height: 30rem;
+    }
+    .copy {
+      order: 2;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .fact {
+      margin: 0 0 var(--edge);
+      height: calc(100% - var(--edge));
+    }
+    .bit {
+      margin-top: 0.5em;
+    }
+  }
+  #credentials {
+    .in {
+      display: block;
+    }
+    h2 {
+      font-size: min(clamp(1.8rem, 3.6vw, 3.2rem), 9vw);
+    }
+    .copy {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 16px;
+    }
+    .fact {
+      margin: 0 0 var(--edge);
+    }
+  }
+
+  /* The toolkit: the cube grows from job to job, then every tool has its tile. */
+  #skills,
+  #skills-cloud,
+  #skills-delivery,
+  #skills-security {
+    padding-bottom: 0;
+  }
+  .job {
+    font-size: 1.34em;
+    line-height: 1.55;
+  }
+  .also {
+    font-size: 1em;
+    line-height: 1.9;
+  }
+  #toolkit {
+    .in {
+      display: block;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(7.7rem, 1fr));
+      gap: 10px;
+      font-size: 0.86em;
+      margin-top: 2em;
+    }
+    .row b {
+      grid-column: 1 / -1;
+      background: none;
+      border-top: 10px solid var(--c);
+      font-size: 1.6em;
+      padding: 0.35em 0 0;
+      margin: 0;
+    }
+    .row span {
+      margin: 0;
+      white-space: normal;
+      text-align: center;
+      font-weight: 650;
+      line-height: 1.2;
+      background: var(--c);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 0 var(--edge) 0 var(--ink);
+      padding: 0.9em 0.4em 0.8em;
+      margin-bottom: var(--edge);
+    }
+    .row .icon {
+      display: block;
+      width: 2.6em;
+      height: 2.6em;
+      margin: 0 auto 0.5em;
+      padding: 0;
+      outline: 0;
+      background: none;
+    }
+  }
+
+  /* About me: the portrait in a frame like a block. */
+  .me img {
+    width: clamp(120px, 14vw, 200px);
+    height: auto;
+    border: 2px solid var(--ink);
+    box-shadow: 0 var(--edge) 0 var(--ink);
+  }
+  .me .who {
+    align-self: center;
+  }
+  /* Away from the keyboard: three panels side by side. */
+  #away,
+  #games,
+  #cars {
+    .in {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .pic svg {
+      max-height: 22rem;
+    }
+  }
+  #contact {
+    h2 {
+      font-size: min(12vw, 11rem);
+    }
+    .mail a {
+      font-size: clamp(1.1em, 1.9vw, 1.7em);
+      overflow-wrap: anywhere;
+    }
+    .fact {
+      width: fit-content;
+      max-width: 100%;
+    }
+    .go .icon {
+      width: 1.5em;
+      height: 1.5em;
+    }
+  }
+}
+
+@media (min-width: 1000px) {
+  html:not(.live):not(.boot) main {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > section {
+      grid-column: 1 / -1;
+    }
+    > :is(#away, #games, #cars) {
+      grid-column: auto;
+      padding-inline: clamp(24px, 3vw, 56px);
+      .in {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      .pic {
+        order: 3;
+        align-self: stretch;
+        margin-top: auto;
+        padding-top: 40px;
+      }
+      h2 {
+        font-size: clamp(2rem, 3.6vw, 3.6rem);
+      }
+      .lead {
+        font-size: 1.05em;
+      }
+    }
+  }
+}
+@media (max-width: 760px) {
+  html:not(.live):not(.boot) {
+    --edge: 4px;
+
+    .in,
+    :is(
+        #ai-work,
+        #lead-work,
+        #skills-cloud,
+        #skills-security,
+        #away,
+        #games,
+        #cars
+      )
+      .in {
+      display: flex;
+      flex-direction: column;
+    }
+    .pic,
+    #history .pic {
+      order: 3;
+      margin: 32px 0 0;
+    }
+    .pic svg,
+    :is(#away, #games, #cars) .pic svg {
+      max-height: 17rem;
+    }
+    #history .copy {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #top .pic,
+    #skills .pic {
+      order: 3;
+    }
+    .job {
+      font-size: 1.2em;
+    }
+    /* Bricks instead of tiles: two in a row, the name next to the logo. */
+    #toolkit .row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      font-size: 0.95em;
+      span {
+        display: flex;
+        align-items: center;
+        gap: 0.6em;
+        text-align: left;
+        padding: 0.55em 0.6em;
+        overflow-wrap: anywhere;
+      }
+      .icon {
+        width: 1.7em;
+        height: 1.7em;
+        margin: 0;
+      }
+    }
+  }
+}
+@media print {
+  html:not(.live):not(.boot) {
+    header {
+      background: none;
+      color: var(--ink);
+      --t: var(--ink);
+    }
+    main {
+      display: block;
+      font-size: 10pt;
+    }
+    section,
+    #work,
+    #top,
+    #contact,
+    #security,
+    #games {
+      --i: var(--ink);
+      background: none;
+      border-top: 5pt solid var(--b, #f2ece0);
+      padding: 8mm 0;
+      print-color-adjust: exact;
+    }
+    .fact,
+    .row span,
+    .label {
+      break-inside: avoid;
+      box-shadow: none;
+      print-color-adjust: exact;
+    }
+    .pic svg {
+      max-height: 45mm;
+      print-color-adjust: exact;
+    }
+  }
+}

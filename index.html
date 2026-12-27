@@ -260,12 +260,14 @@
             I write shared security checks that adapt to repository changes and
             different languages.
           </p>
-          <p class="say" data-at="1">
+          <p class="say" data-at="2" data-wait>
             I want the secure path to be practical for the people building on
             it, so I bring feedback into everyday development, when there’s
             still time to act on it.
           </p>
-          <p class="go" data-at="1"><a href="#current">My current role</a></p>
+          <p class="go" data-at="2" data-wait>
+            <a href="#current">My current role</a>
+          </p>
         </div>
       </div>
     </section>
@@ -347,7 +349,7 @@
             <h3>Summer Intern</h3>
             <p class="when">DataHouse, July to August 2020</p>
             <p class="bit" data-at="3" data-only data-lit="s1">
-              I returned between school terms to support hardware tuning and
+              I returned between school terms to support deployments and
               regression testing across web and mobile applications.
             </p>
           </div>
@@ -401,33 +403,145 @@
         </div>
       </div>
     </section>
-    <section id="skills" data-b="cube" data-tone="tools">
+    <section
+      id="skills"
+      data-b="cube"
+      data-tone="tools"
+      data-stage="4"
+      data-groups="2 3 4"
+    >
+      <span class="was" id="skills-languages"></span
+      ><span class="was" id="skills-fullstack"></span
+      ><span class="was" id="skills-backend"></span>
       <div class="in">
-        <h2><span>Tools I</span> <span>work with.</span></h2>
+        <h2><span>Build it</span></h2>
         <div class="copy">
-          <p class="label">Technical toolkit</p>
-          <p class="lead">
-            Languages, frameworks, platforms, and practices from across my work.
-            The choice depends on the problem, the environment, and the people
-            who will maintain it.
+          <p class="label">{icon:code}Languages, frameworks and data</p>
+          <p class="lead job">
+            For interfaces I use {tool:TypeScript}, {tool:React}, {tool:Next.js}
+            and {tool:Tailwind CSS}. For services, {tool:Node.js} and
+            {tool:Python}. For data, {tool:PostgreSQL}, {tool:Prisma} and
+            {tool:SQL}.
           </p>
-          <p class="hint say">64 blocks, one for each tool.</p>
+          <p class="also">
+            Also: {tool:JavaScript}, {tool:Go}, {tool:C#}, {tool:Rust}, {tool:C
+            / C++}, {tool:FastAPI}, {tool:NestJS}, {tool:Express},
+            {tool:Fastify}, {tool:.NET}, {tool:Vue}, {tool:Angular},
+            {tool:shadcn/ui}, {tool:Three.js}, {tool:Redis}, {tool:MySQL},
+            {tool:PostGIS}, {tool:Supabase}, {tool:Drizzle}.
+          </p>
         </div>
       </div>
     </section>
-    __TOOLS__
-    <section id="toolkit" data-b="all" data-tone="tools" data-p="0.78">
+    <section
+      id="skills-cloud"
+      data-b="cube"
+      data-tone="tools"
+      data-stage="3"
+      data-groups="0"
+    >
       <div class="in">
-        <h2><span>Technical</span> <span>toolkit.</span></h2>
+        <h2><span>Run it</span></h2>
         <div class="copy">
-          <p class="lead">
-            Depth varies by project and role. This inventory spans my career; it
-            isn’t an employer-specific stack or a proficiency ranking.
+          <p class="label">{icon:cloud}Cloud and infrastructure</p>
+          <p class="lead job">
+            For the cloud I use {tool:AWS} with {tool:EKS}, {tool:Lambda} and
+            {tool:S3}, described in {tool:Terraform}. For containers,
+            {tool:Docker}, {tool:Kubernetes} and {tool:Helm}. For automation,
+            {tool:GitHub Actions}.
+          </p>
+          <p class="also">
+            Also: {tool:Azure}, {tool:Vercel}, {tool:Serverless}, {tool:GitOps}.
           </p>
         </div>
       </div>
     </section>
-
+    <section
+      id="skills-delivery"
+      data-b="cube"
+      data-tone="tools"
+      data-stage="2"
+      data-groups="5"
+    >
+      <div class="in">
+        <h2><span>Prove it</span></h2>
+        <div class="copy">
+          <p class="label">
+            {icon:check-circle}Testing and engineering practices
+          </p>
+          <p class="lead job">
+            For tests I use {tool:Vitest} and {tool:Playwright}, for load
+            {tool:k6}, and to see how an application behaves {tool:Prometheus}
+            and {tool:Grafana}. {tool:CI/CD} runs the checks on every change.
+          </p>
+          <p class="also">
+            The practices behind it: {tool:IaC}, {tool:Observability},
+            {tool:Agile / Scrum}.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section
+      id="skills-security"
+      data-b="cube"
+      data-tone="tools"
+      data-stage="1"
+      data-groups="6"
+    >
+      <div class="in">
+        <h2><span>Secure it</span></h2>
+        <div class="copy">
+          <p class="label">{icon:shield-check}Security and governance</p>
+          <p class="lead job">
+            I work with checks for the code, {tool:SAST / Secret Scanning}, for
+            the infrastructure, {tool:IaC Security}, and for dependencies,
+            {tool:Supply-Chain Security}. Rules are written down as
+            {tool:Policy-as-Code}.
+          </p>
+          <p class="also">
+            Around them: {tool:DevSecOps}, {tool:Cloud Security}, {tool:GRC}.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section
+      id="skills-ai"
+      data-b="cube"
+      data-tone="tools"
+      data-stage="0"
+      data-groups="1"
+    >
+      <div class="in">
+        <h2><span>Bring in AI</span></h2>
+        <div class="copy">
+          <p class="label">{icon:robot}AI and agent tooling</p>
+          <p class="lead job">
+            For {tool:LLM Integration} I’ve used models from {tool:OpenAI},
+            {tool:Anthropic / Claude} and {tool:NVIDIA Nemotron}, with the
+            {tool:Vercel AI SDK} and {tool:Pydantic}. I also build
+            {tool:Multi-agent Systems}.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section
+      id="toolkit"
+      data-b="cube"
+      data-tone="tools"
+      data-n="tools"
+      data-x="0.3"
+    >
+      <div class="in">
+        <h2><span>The whole</span> <span>toolkit</span></h2>
+        <div class="copy">
+          <p class="lead">
+            All 64, one block for each. They span my career, not one employer’s
+            stack, and how deep I go depends on the project and the role.
+          </p>
+          __TOOLS__
+        </div>
+      </div>
+    </section>
     <section id="approach" data-b="almost">
       <span class="was" id="person"></span>
       <div class="in">

@@ -8,7 +8,7 @@ const touch = { isMobile: true, hasTouch: true },
   lanes = [
     ["top", "work", "ai-work", "security"],
     ["delivery", "lead-work", "history", "skills"],
-    ["skills-backend", "skills-ai", "skills-cloud", "approach"],
+    ["skills-security", "skills-ai", "skills-cloud", "approach"],
     ["away", "games", "cars", "contact"],
   ];
 const b = await launch(),
@@ -165,7 +165,8 @@ await together(
         const pc = (v) => Math.round((100 * v) / s.n),
           says = [];
         sum.jobs += s.jobs ? 1 : 0;
-        if (!s.jobs && !/^skills/.test(i))
+        // While the cube is pulled apart, its blocks stay where they are.
+        if (!s.jobs && !/^(skills|work)/.test(i))
           says.push(
             `nobody worked on the build (${s.n} looks, robots ${s.all})`,
           );

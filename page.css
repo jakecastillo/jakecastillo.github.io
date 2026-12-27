@@ -247,10 +247,6 @@ h3 {
   padding: 10px 16px;
   text-decoration: none;
 }
-html:not(.live) .fact + .fact,
-html:not(.live) .fact {
-  margin-top: 0.9em;
-}
 .me {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -300,19 +296,67 @@ html:not(.live) .fact {
   font-size: 1.3em;
   font-weight: 750;
 }
-.copy ul.tools {
-  list-style: none;
-  padding: 0;
-  columns: 2;
-  column-gap: 20px;
-  font-weight: 600;
+/* A tool in a sentence wears the face of its block. */
+.tool {
+  white-space: nowrap;
 }
-.copy .tools li {
-  margin: 0;
-  padding: 0.2em 0;
-  break-inside: avoid;
+.job .tool {
+  font-weight: 750;
 }
-.copy .tools .hot {
+.tool .icon,
+.row .icon {
+  width: 1.12em;
+  height: 1.12em;
+  padding: 0.14em;
+  margin: 0 0.24em 0 0;
+  vertical-align: -0.2em;
+  background: var(--c);
+  color: #14141a;
+  outline: 2px solid #14141a;
+  outline-offset: -1px;
+}
+.also {
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+.also .icon {
+  outline-width: 1px;
+}
+.row {
+  font-size: 0.8em;
+  line-height: 1.45;
+}
+.row b {
+  background: var(--c);
+  padding: 0 0.35em;
+  margin-right: 0.3em;
+}
+.row span {
+  white-space: nowrap;
+  margin-right: 0.45em;
+}
+.g0 {
+  --c: #fffdf8;
+}
+.g1 {
+  --c: #f58fb3;
+}
+.g2 {
+  --c: #ffc233;
+}
+.g3 {
+  --c: #f4532e;
+}
+.g4 {
+  --c: #1f9a86;
+}
+.g5 {
+  --c: #7cc4ec;
+}
+.g6 {
+  --c: #8583b8;
+}
+.copy .hot {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 0.25em;
@@ -360,34 +404,9 @@ canvas,
   width: 0;
   height: 100svh;
 }
-html:not(.live) main {
-  max-width: 44rem;
-  padding: 4vh clamp(16px, 4.5vw, 84px) 12vh;
-}
-html:not(.live) section {
-  padding-top: clamp(40px, 8vh, 84px);
-  scroll-margin-top: 40px;
-}
-/* Whatever the keyboard reaches must not hide under the bar at the top. */
-html:not(.live) main :is(a, button) {
-  scroll-margin-top: 7rem;
-}
-html:not(.live) h1,
-html:not(.live) h2 {
-  /* However large the visitor's own type is, the longest word has to fit. */
-  font-size: min(clamp(1.9rem, 5.2vw, 3.1rem), 9.5vw);
-  margin-bottom: 0.5em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-html:not(.live) h1 {
-  font-size: min(clamp(2.5rem, 7.6vw, 4.6rem), 11vw);
-}
-html:not(.live) h1 span {
-  display: block;
-}
-html:not(.live) :is(.mail a, .tools li) {
-  overflow-wrap: anywhere;
+/* Its looks are in text.css. */
+.pic {
+  display: none;
 }
 /* Names that sections had on the site before, so that old links still arrive. */
 .was {
@@ -594,6 +613,9 @@ html.live {
   visibility: visible;
   transition: opacity 0.25s;
 }
+.still #names .on {
+  transition: none;
+}
 #names span {
   background: #14141a;
   color: #fffaf0;
@@ -653,7 +675,7 @@ html.live {
   .label {
     break-after: avoid;
   }
-  .tools {
+  .row {
     break-inside: avoid;
   }
 }
@@ -818,4 +840,8 @@ html.live {
     margin-top: 8px;
     background: none;
   }
+}
+/* The sheet of symbols takes no room. */
+#icons {
+  position: absolute;
 }

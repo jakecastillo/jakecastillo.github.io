@@ -25,7 +25,9 @@ const visit = async (screen, options) => {
   // Inside a chapter: every notch turns the stage by the same amount, and it stays.
   for (const id of ["history", "delivery", "architecture"]) {
     await p.evaluate((id) => test.go(id), id);
-    await p.waitForTimeout(900);
+    await p.waitForFunction(() => test.settled(), null, { timeout: 9000 });
+    // The camera has come to rest, too.
+    await p.waitForTimeout(1500);
     const first = await state(),
       turns = [];
     let was = first;

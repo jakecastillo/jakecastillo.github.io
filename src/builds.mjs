@@ -1,0 +1,182 @@
+// What the 64 blocks are: their names, their places in the cube, and their colours in every build. Only data, so that the build script can draw them, too.
+import { poseAt } from "./motion.mjs";
+import M from "./data/motion.json" with { type: "json" };
+export { M };
+const grid = M.grid,
+  ids = [...Array(64).keys()];
+// The tools a sentence is about come first in their group, and get the blocks with the most sides to be seen.
+const cnt = Array(7).fill(0),
+  seen = (i) => {
+    const [x, y, z] = poseAt(M, 0, i)[0];
+    return (Math.abs(x) > 1) + (y > 3) + (Math.abs(z) > 1);
+  };
+export const name = [],
+  order = [...M.slides.map((s) => s.k), M.last];
+for (const i of [...ids].sort((a, b) => seen(b) - seen(a)))
+  name[i] = M.names[grid[i]].items[cnt[grid[i]]++];
+// ---- Colour: every build is painted for what it is, on its own ground.
+export const GROUPS = [
+  "#f2ece0",
+  "#f58fb3",
+  "#ffc233",
+  "#f4532e",
+  "#1f9a86",
+  "#7cc4ec",
+  "#8583b8",
+];
+export const paint = {
+  cube: (g) => [GROUPS[g], 0],
+  cloud: {
+    rack: ["#2b2b3a", 0],
+    cloud: ["#eef1f8", 0],
+    up: ["#2440e0", 0.35],
+    down: ["#f4532e", 0.3],
+  },
+  robot: {
+    leg: ["#2b2b3a", 0],
+    body: ["#f2ece0", 0],
+    arm: ["#ffc233", 0],
+    head: ["#2440e0", 0],
+    eye: ["#ffd84d", 0.9],
+    chest: ["#f4532e", 0.35],
+  },
+  lock: { body: ["#ffc233", 0], key: ["#2b2b3a", 0], shackle: ["#dfe2ea", 0] },
+  gate: {
+    belt: ["#2b2b3a", 0],
+    post: ["#2440e0", 0],
+    beam: ["#2440e0", 0],
+    light: ["#ffc233", 0.5],
+    desk: ["#f2ece0", 0],
+    monitor: ["#7cc4ec", 0.7],
+    item: ["#f2ece0", 0],
+  },
+  crane: {
+    base: ["#2b2b3a", 0],
+    mast: ["#ffc233", 0],
+    jib: ["#ffc233", 0],
+    peak: ["#f4532e", 0.2],
+    weight: ["#2b2b3a", 0],
+    cab: ["#2440e0", 0],
+    hook: ["#dfe2ea", 0],
+    load: ["#f2ece0", 0],
+  },
+  stairs: {
+    s0: ["#ffc233", 0],
+    s1: ["#f4532e", 0],
+    s2: ["#1f9a86", 0],
+    s3: ["#2440e0", 0],
+  },
+  camera: {
+    body: ["#2b2b3a", 0],
+    top: ["#e6e5e8", 0],
+    barrel: ["#b4b7c6", 0],
+    lens: ["#4f7bff", 0.7],
+    finder: ["#e6e5e8", 0],
+    dial: ["#e6e5e8", 0],
+    shutter: ["#ffc233", 0],
+    grip: ["#2b2b3a", 0],
+  },
+  arcade: {
+    body: ["#6a55ea", 0],
+    deck: ["#f2ece0", 0],
+    button: ["#ffc233", 0.45],
+    screen: ["#7cc4ec", 0.8],
+    sign: ["#f4532e", 0.6],
+    stick: ["#f4532e", 0],
+  },
+  car: {
+    wheel: ["#2b2b3a", 0],
+    floor: ["#2b2b3a", 0],
+    paint: ["#f4532e", 0],
+    cabin: ["#f4532e", 0],
+    glass: ["#3c5fa8", 0],
+    wing: ["#2b2b3a", 0],
+    lamp: ["#ffe9a8", 0.9],
+    tail: ["#c92a1c", 0.5],
+  },
+};
+// The stair of the career climbs from the first job at the bottom to the present one. Longer jobs have more steps, but none has so few that it could be missed. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
+const stair = [],
+  JOBS = [];
+{
+  const now = new Date();
+  let half = 0;
+  for (const [from, long, room] of [
+    [0, 5, 4],
+    [6, 2, 4],
+    [12, 57, 16],
+    [69, Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8), 8],
+  ]) {
+    JOBS.push({ from, long, half, room });
+    half += room;
+  }
+  ids
+    .map((i) => [poseAt(M, 12, i)[0], i])
+    .sort(([a], [b]) => a[0] - b[0] || a[1] - b[1])
+    .forEach(([, i], n) => {
+      stair[i] = n >> 1;
+      M.tags.stairs[i] = `s${JOBS.findLastIndex((j) => j.half <= n >> 1)}`;
+    });
+}
+// The colour of one part of a build.
+export const paintOf = (build, part) =>
+  build === "almost" ? GROUPS[part] : paint[build][part][0];
+// The blocks a fact is about: parts of the build by name, or "@2023-8" for the step of the stair that stands for that month. Two things in one step share it: "@2023-8/0" and "@2023-9/1".
+export const partsOf = (build, names) =>
+  new Set(
+    ids.filter((i) =>
+      names.some((n) => {
+        // The front of the big robot is a screen of three rows and four columns.
+        if (n === "belly") {
+          const [, y, z] = poseAt(M, 7 + FIGS.indexOf("robot"), i)[0];
+          return z > 0.4 && y > 2 && y < 5;
+        }
+        // The arm it raises.
+        if (n === "hand")
+          return (
+            M.tags.robot[i] === "arm" &&
+            poseAt(M, 7 + FIGS.indexOf("robot"), i)[0][0] > 0
+          );
+        // The floors of the cube, counted from below.
+        if (build === "cube")
+          return Math.floor(poseAt(M, 0, i)[0][1]) === +n[1];
+        // Both ends of the conveyor belt.
+        if (n === "@first" || n === "@last") {
+          const x = poseAt(M, 7 + FIGS.indexOf(build), i)[0][0];
+          return (
+            M.tags[build][i] === "belt" && (n === "@last" ? x > 5 : x < -5)
+          );
+        }
+        if (n[0] !== "@") return String(M.tags[build][i]) === n;
+        const [y, m, half] = n.slice(1).split(/[-/]/).map(Number),
+          month = (y - 2020) * 12 + m - 1,
+          // What was between two jobs belongs to the first step of the next.
+          job = JOBS.find((j) => month < j.from + j.long) ?? JOBS.at(-1),
+          step =
+            job.half +
+            Math.min(
+              job.room - 1,
+              Math.floor(
+                (Math.max(0, month + 0.5 - job.from) / job.long) * job.room,
+              ),
+            );
+        return (
+          stair[i] === step &&
+          (half === undefined ||
+            ids.filter((j) => stair[j] === step)[half] === i)
+        );
+      }),
+    ),
+  );
+export const FIGS = [
+  "cloud",
+  "robot",
+  "lock",
+  "gate",
+  "crane",
+  "stairs",
+  "camera",
+  "arcade",
+  "car",
+  "almost",
+];

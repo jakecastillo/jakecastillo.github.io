@@ -37,7 +37,7 @@ await Promise.all(
         document.documentElement.classList.contains("live"),
       ))
     ) {
-      console.log(`${screen}: plain page`);
+      bad.push(`${screen}: the plain page instead of the scene`);
       return p.close();
     }
     // The stage turns with the scroll, so both ends of a section have to fit.

@@ -18,9 +18,23 @@ const items = () => {
       ![...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim())
     )
       continue;
-    range.selectNodeContents(e);
-    const c = getComputedStyle(e);
-    for (const r of range.getClientRects()) {
+    const c = getComputedStyle(e),
+      // Only the letters: a logo between them has a ground of its own.
+      words = document.createTreeWalker(e, NodeFilter.SHOW_TEXT),
+      rects = [];
+    while (words.nextNode()) {
+      const { currentNode: t } = words;
+      if (
+        !t.data.trim() ||
+        t.parentElement.closest("a, button, li, h3, p") !== e
+      )
+        continue;
+      // Without the spaces at either end: the edge of a logo may reach into them.
+      range.setStart(t, t.data.search(/\S/));
+      range.setEnd(t, t.data.trimEnd().length);
+      rects.push(...range.getClientRects());
+    }
+    for (const r of rects) {
       if (r.width < 3) continue;
       out.push({
         t: e.textContent.trim().slice(0, 30),

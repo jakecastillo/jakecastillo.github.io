@@ -2,17 +2,7 @@ import { menu, trouble } from "./page.mjs";
 import * as T from "three";
 import { animate, createTimeline, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
-import {
-  poseAt,
-  legAt,
-  directLeg,
-  working,
-  FALL,
-  cl,
-  sm,
-  out,
-} from "./motion.mjs";
-import M from "./data/motion.json";
+import { poseAt, legAt, directLeg, working, FALL, cl, out } from "./motion.mjs";
 import ROUTES from "./data/direct.json";
 import {
   name,
@@ -23,6 +13,7 @@ import {
   lin,
   paintOf,
   partsOf,
+  M,
 } from "./blocks.mjs";
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, fit, headHeight, park } from "./words.mjs";
@@ -82,14 +73,6 @@ const WHITE = "#fffdf8",
       R: 14,
       y: 0.5,
       p: 0.3,
-      l: ["#fff4e4", 2.4, 0.62],
-    },
-    all: {
-      g: "#f2ece0",
-      f: "#e4dac4",
-      R: 14,
-      y: 0.5,
-      p: 0.42,
       l: ["#fff4e4", 2.4, 0.62],
     },
     cloud: {
@@ -246,6 +229,8 @@ const bitsOf = (section) => {
           // A line over the facts, which goes with them.
           head: el.matches("h3"),
           go: el.matches(".go"),
+          // A list of what the sentences have said already: only where there is room.
+          spare: el.matches(".row"),
           v: 0,
           wait: 0,
         };
@@ -268,7 +253,7 @@ const bitsOf = (section) => {
   return { bits, boards };
 };
 const secs = [...document.querySelectorAll("main section")].map((el, i) => {
-  const { b, n, tone, g, x, y, p, see } = el.dataset,
+  const { b, n, tone, groups = "", stage = 0, x, y, p, see } = el.dataset,
     head = el.querySelector("h1,h2"),
     look = n || (tone && b === "cube" ? tone : b);
   return {
@@ -281,23 +266,19 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
     ...bitsOf(el),
     parts: [...head.querySelectorAll("span")].map((s) => s.textContent.trim()),
     T:
-      g !== undefined
-        ? Math.min(6, +g + 1)
-        : b === "cube"
-          ? 0
-          : b === "all"
-            ? 6
-            : b === "whole"
-              ? WHOLE
-              : 7 + FIGS.indexOf(b),
-    group: g === undefined ? -1 : order[+g],
+      b === "cube"
+        ? // In the toolkit this many of its seven pieces are still missing.
+          +stage
+        : b === "whole"
+          ? WHOLE
+          : 7 + FIGS.indexOf(b),
+    // The toolkit groups a section is about.
+    groups: groups.split(" ").filter(Boolean).map(Number),
     turn: y === undefined ? undefined : +y,
     tip: p === undefined ? undefined : +p,
     apart: +(x || 0),
     // How the opening cube comes apart here: "floors", or in all directions.
     see,
-    // The last piece has the stage to itself.
-    alone: el.dataset.alone !== undefined,
   };
 });
 let W = 1,
@@ -373,13 +354,18 @@ function timing(s, way) {
       fact = facts.includes(b);
     b.at = early ? (b.only || b.late ? own : 0) : g;
     b.to_ = b.only ? b.at : Infinity;
+    if (b.spare && s.brief) {
+      b.at = 0;
+      b.to_ = -1;
+    }
     if (way === "keep" && fact) b.at = b.to_ = own;
     if ((way === "list" || way === "rows") && !b.only) b.at = 0;
     if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given;
     if (way === "lone" && entry) b.at = b.to_ = entry.given;
     if (/swap|focus/.test(way) && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
-    if (!early && !g && !b.board && !b.title && !b.label) b.to_ = first - 1;
+    if (!early && !g && !b.board && !b.title && !b.label && !b.spare)
+      b.to_ = first - 1;
     if (way === "one" && (g || fact) && !b.head && !b.go)
       b.to_ = Math.min(
         ...bits
@@ -524,66 +510,75 @@ function measure() {
       new Set(
         s.boards.filter((b) => !b.entry && b.lit).map((b) => b.el.dataset.at),
       ).size > 1;
-    for (const [share, least, ways, rems] of stack
-      ? [
-          [0.36, 28, facts ? ["one"] : [], [1, 0.94]],
-          [0.28, 26, facts ? ["one"] : [], [1, 0.94]],
-          [0.42, 30, good, [1, 0.94]],
-          [0.36, 28, [...good, "swap"], [1, 0.94]],
-          [0.33, 26, ["rows"], [1, 0.94]],
-          [0.29, 26, [...good, "swap"], [1, 0.94]],
-          [0.26, 26, ["rows"], [1, 0.94]],
-          // A list that is whole is worth a smaller build.
-          [0.24, 26, s.boards.some((b) => b.entry) ? ["swap"] : [], [1, 0.94]],
-          [0.3, 26, any, [1, 0.94]],
-          [0.25, 24, any, [1, 0.94, 0.88]],
-          [0.19, 24, any, [1, 0.94, 0.88]],
-        ]
-      : [
-          [0, 46, s.c.wide ? ["lone"] : [], [1, 0.94]],
-          [0, 46, facts ? ["focus"] : [], [1, 0.94]],
-          [0, 34, facts ? ["focus"] : [], [1, 0.94, 0.88]],
-          [0, 46, ["all"], [1, 0.94]],
-          [0, 40, good, [1, 0.94]],
-          [0, 36, any, [1, 0.94]],
-          [0, 28, any, [0.94, 0.88]],
-        ]) {
-      for (const rem of rems)
-        for (const way of ways) {
-          if (found || !timing(s, way)) continue;
-          const h = heights(rem),
-            tall = label ? h.get(label) + 8 : 0,
-            { flow, deep, depth } = stackUp(s, h),
-            room = stack ? safe - top - safe * share : safe - top - 40,
-            f = fit(
-              s.parts,
-              w + (stack ? 0 : 20),
-              Math.max(
-                20,
-                Math.min(
-                  room - deep - tall - 8,
-                  stack ? safe * 0.26 : safe * (hero ? 0.5 : 0.36),
-                ),
-              ),
-              most,
-              {
-                free: hero && !stack,
-                least: stack ? 0 : Math.max(56, most * 0.75),
-                floor: small ? 25 : 34,
-              },
-            );
-          if (f.size < Math.min(least, most)) continue;
-          // The topic stands on the plank, clear of the tails of the letters above it.
-          f.rise =
-            tall +
-            (/[gjpqy,]/.test(f.lines.at(-1))
-              ? f.size * 0.21
-              : tall
-                ? 4
-                : f.size * 0.12);
-          found = { rem, way, flow, depth, f, h };
-        }
+    for (const brief of s.bits.some((b) => b.spare) ? [false, true] : [false]) {
       if (found) break;
+      s.brief = brief;
+      for (const [share, least, ways, rems] of stack
+        ? [
+            [0.36, 28, facts ? ["one"] : [], [1, 0.94]],
+            [0.28, 26, facts ? ["one"] : [], [1, 0.94]],
+            [0.42, 30, good, [1, 0.94]],
+            [0.36, 28, [...good, "swap"], [1, 0.94]],
+            [0.33, 26, ["rows"], [1, 0.94]],
+            [0.29, 26, [...good, "swap"], [1, 0.94]],
+            [0.26, 26, ["rows"], [1, 0.94]],
+            // A list that is whole is worth a smaller build.
+            [
+              0.24,
+              26,
+              s.boards.some((b) => b.entry) ? ["swap"] : [],
+              [1, 0.94],
+            ],
+            [0.3, 26, any, [1, 0.94]],
+            [0.25, 24, any, [1, 0.94, 0.88]],
+            [0.19, 24, any, [1, 0.94, 0.88]],
+          ]
+        : [
+            [0, 46, s.c.wide ? ["lone"] : [], [1, 0.94]],
+            [0, 46, facts ? ["focus"] : [], [1, 0.94]],
+            [0, 34, facts ? ["focus"] : [], [1, 0.94, 0.88]],
+            [0, 46, ["all"], [1, 0.94]],
+            [0, 40, good, [1, 0.94]],
+            [0, 36, any, [1, 0.94]],
+            [0, 28, any, [0.94, 0.88]],
+          ]) {
+        for (const rem of rems)
+          for (const way of ways) {
+            if (found || !timing(s, way)) continue;
+            const h = heights(rem),
+              tall = label ? h.get(label) + 8 : 0,
+              { flow, deep, depth } = stackUp(s, h),
+              room = stack ? safe - top - safe * share : safe - top - 40,
+              f = fit(
+                s.parts,
+                w + (stack ? 0 : 20),
+                Math.max(
+                  20,
+                  Math.min(
+                    room - deep - tall - 8,
+                    stack ? safe * 0.26 : safe * (hero ? 0.5 : 0.36),
+                  ),
+                ),
+                most,
+                {
+                  free: hero && !stack,
+                  least: stack ? 0 : Math.max(56, most * 0.75),
+                  floor: small ? 25 : 34,
+                },
+              );
+            if (f.size < Math.min(least, most)) continue;
+            // The topic stands on the plank, clear of the tails of the letters above it.
+            f.rise =
+              tall +
+              (/[gjpqy,]/.test(f.lines.at(-1))
+                ? f.size * 0.21
+                : tall
+                  ? 4
+                  : f.size * 0.12);
+            found = { rem, way, flow, depth, f, h };
+          }
+        if (found) break;
+      }
     }
     if (!found) return false;
     const { rem, way, flow, depth, f, h } = found;
@@ -594,7 +589,7 @@ function measure() {
       for (const at of flow)
         at.push({ of: label, x: 0, y: -h.get(label) - 4, h: h.get(label) });
     const trim =
-        TRIM[s.group] ??
+        (s.groups.length === 1 && TRIM[s.groups[0]]) ||
         // The letters hang over its edge here and there, so it has to stand out from them.
         (dark
           ? mix(s.c.g, "#000000", 0.55)
@@ -669,7 +664,12 @@ function measure() {
   // The build gets what is left of the screen, the same in every section that shows it.
   for (const s of secs) {
     const l = s.lay,
-      kin = secs.filter((q) => q.T === s.T && q.look === s.look),
+      kin = secs.filter(
+        (q) =>
+          q.T === s.T &&
+          q.look === s.look &&
+          !q.groups.length === !s.groups.length,
+      ),
       total = Math.max(...kin.map((q) => q.lay.total));
     if (stack) {
       const y0 = top + total + 10,
@@ -713,12 +713,12 @@ const S = { T: 0, f: 0, leg: null },
       return Math.max(this.all, this.floors);
     },
   },
-  // How far the other pieces have stepped back from the last one.
-  aside = { v: 0 },
   // What the scroll position turns directly: the stage, and how far through its chapter the visitor is.
   hand = { y: 0, u: 0, c: null },
   // How far each block has stepped back in favour of the part the words are about.
   dim = new Float32Array(64),
+  // How far a piece of the toolkit is from being there.
+  gone = new Float32Array(64),
   // How much of the colour of the board a block has taken on.
   tone = new Float32Array(64),
   V = { y: 0.7, p: 0.3, d: 60, cx: 0.5, cy: 0.5, tx: 0, ty: 2, tz: 0 },
@@ -953,26 +953,7 @@ const SW = 0.66,
       const [p, q] = poseAt(M, B, i);
       return [p.slice(), q];
     });
-// Every piece but the last can step back, straight away from the middle.
-const BACK = GROUPS.map((_, g) => {
-  const at = ids.filter((i) => grid[i] === g).map((i) => poseAt(M, 6, i)[0]),
-    x = at.reduce((s, p) => s + p[0], 0),
-    z = at.reduce((s, p) => s + p[2], 0),
-    l = Math.hypot(x, z);
-  return g === M.last ? null : [(x / l) * 12, (z / l) * 12];
-});
-const stepBack = (p, i, T, v) => {
-  const to = v > 0 && T > 5.5 && T <= 6 && BACK[grid[i]];
-  if (!to) return;
-  const k = v * sm((T - 5.5) * 2);
-  p[0] += to[0] * k;
-  p[2] += to[1] * k;
-};
-const posesAt = (T, v) => {
-  const all = poses(T);
-  all.forEach(([p], i) => stepBack(p, i, T, v));
-  return all;
-};
+const posesAt = (T) => poses(T);
 // Opens the cube: every block away from every other, or every floor from the next.
 // Every way only takes blocks further from each other, so while one follows another nothing can touch.
 const spread = (p, { all, floors }) => {
@@ -989,9 +970,16 @@ const openAs = (s) => {
   if (s?.apart) to[s.see || "all"] = s.apart;
   return to;
 };
+// Whether the piece of a block still lies next to the cube in this step of the toolkit.
+const waits = (i, T) => order.slice(0, T).includes(grid[i]);
 // What the robots have to walk around in a section: an opened cube takes more room.
 const posesFor = (s) => {
-  const all = posesAt(Math.round(s.T), +s.alone);
+  const all = posesAt(Math.round(s.T));
+  // Pieces that are not there yet are in nobody's way.
+  if (s.groups.length)
+    all.forEach(([p], i) => {
+      if (waits(i, s.T)) for (const a of [0, 2]) p[a] *= 5;
+    });
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
   // This one opens at its first step, and the camera keeps the room for that.
   if (s.el.id === "approach")
@@ -1015,14 +1003,13 @@ const dest = (A) => {
   const t = goal.T;
   return t < 7 ? (A === 0 || A === 6 ? A : t < 4 ? 0 : 6) : Math.min(t, ALMOST);
 };
-const slide = (t, ms, ease = "linear", v = aside.v) => {
+const slide = (t, ms, ease = "linear") => {
   sliding = true;
   const a = S.T,
-    b = aside.v,
     way = { u: 0 };
   crew.ready = false;
   if (!still)
-    crew.plan((u) => posesAt(a + (t - a) * u, b + (v - b) * u), ms / 1000, {
+    crew.plan((u) => posesAt(a + (t - a) * u), ms / 1000, {
       from: a,
       to: t,
     });
@@ -1033,11 +1020,9 @@ const slide = (t, ms, ease = "linear", v = aside.v) => {
     ease,
     onUpdate: () => {
       S.T = a + (t - a) * way.u;
-      aside.v = b + (v - b) * way.u;
     },
     onComplete: () => {
       S.T = t;
-      aside.v = t > 5.5 ? v : 0;
       sliding = false;
       next();
     },
@@ -1045,11 +1030,8 @@ const slide = (t, ms, ease = "linear", v = aside.v) => {
 };
 function next() {
   const a = S.T,
-    t = goal.T,
-    v = t === 6 ? +goal.s.alone : 0,
-    // The same pieces, but the others have to step back or come closer.
-    step = a === 6 && t >= 6 && Math.abs(aside.v - v) > 0.001;
-  if (a === t && !step) {
+    t = goal.T;
+  if (a === t) {
     finish();
     return;
   }
@@ -1072,17 +1054,12 @@ function next() {
       return;
     }
   }
-  if (step) {
-    slide(6, t > 6 ? 420 : 900, "inOut(2)", v);
-    return;
-  }
   if (a <= 6 && t <= 6) {
     const d = Math.abs(t - a);
     slide(
       t,
       d <= 1.01 ? Math.max(420, 1500 * d) : Math.min(2400, 900 + 420 * d),
       d <= 1.01 ? "linear" : "inOut(1.5)",
-      t === 6 ? v : aside.v,
     );
     return;
   }
@@ -1490,7 +1467,6 @@ function travel(t) {
   if (still) {
     S.T = t;
     pop.v = 0;
-    aside.v = +goal.s.alone;
     return;
   }
   if (kicked) {
@@ -1737,12 +1713,14 @@ const TOPICS = {
     ["Career", "history"],
     ["Credentials", "credentials"],
   ],
-  skills: secs
-    .filter((s) => /^(skills|toolkit)/.test(s.el.id))
-    .map((s) => [
-      s.head.textContent.trim().replace(/\s+/g, " ").replace(/\.$/, ""),
-      s.el.id,
-    ]),
+  skills: [
+    ["Build", "skills"],
+    ["Run", "skills-cloud"],
+    ["Prove", "skills-delivery"],
+    ["Secure", "skills-security"],
+    ["AI", "skills-ai"],
+    ["All 64", "toolkit"],
+  ],
   approach: [
     ["How I work", "approach"],
     ["Photography", "away"],
@@ -1769,10 +1747,11 @@ function marks(s, k, chapter) {
         a.href = "#" + id;
         t.textContent = name;
         const chip = document.createElement("i"),
-          g = secs.find((q) => q.el.id === id).group;
+          g = secs.find((q) => q.el.id === id).groups;
         // In the toolkit the squares have the colours of the pieces, so this row explains the cube.
-        if (g >= 0) {
-          chip.style.background = TRIM[g] ?? WHITE;
+        if (g.length) {
+          chip.style.background = `linear-gradient(90deg, ${g.map((n, k) => `${TRIM[n]} ${(k * 100) / g.length}% ${((k + 1) * 100) / g.length}%`).join(", ")})`;
+          chip.style.setProperty("--of", g.length);
           a.className = "of";
         }
         a.append(chip, t);
@@ -1926,7 +1905,7 @@ function frameFor(
   s,
   turn = null,
   // The map of all pieces fills an upright screen better from higher up.
-  tip = (s.tip ?? s.c.p) + (stack && s.T === 6 && s.group < 0 ? 0.3 : 0),
+  tip = s.tip ?? s.c.p,
   room = s.room ?? 1,
 ) {
   const [cx0, cy0, w0, h0] = s.view,
@@ -1936,26 +1915,13 @@ function frameFor(
     fh = h0 * room * near,
     cx = stack ? cx0 : cx0 + ((s.c.right ? -1 : 1) * (fw - w0)) / 2,
     cy = cy0 - (s.c.lift ?? 0) * (stack ? 0.5 : 1),
-    all = posesFor(s).map(([p]) => p);
-  // In the toolkit the piece in question leads, with whatever is left of the cube behind it.
-  const show =
-      s.group < 0 || s.whole
-        ? all
-        : all.filter(
-            (p, i) =>
-              grid[i] === s.group ||
-              Math.max(Math.abs(p[0]), Math.abs(p[2])) < 2,
-          ),
-    lead = s.group < 0 ? show : all.filter((_, i) => grid[i] === s.group),
+    // Of the toolkit cube the camera sees the place where it grows, not the pieces that still lie around it.
+    show = (s.groups.length ? poses(0) : posesFor(s)).map(([p]) => p),
     mid = [0, 1, 2].map((a) => {
-      const v = (s.whole ? all : lead).map((p) => p[a]);
+      const v = show.map((p) => p[a]);
       return (Math.min(...v) + Math.max(...v)) / 2;
     });
-  if (turn === null && s.group >= 0 && s.yaw === undefined) {
-    Object.assign(s, outlook(s, mid, all));
-    return frameFor(s);
-  }
-  let y = turn ?? (s.group < 0 ? (s.turn ?? s.c.y) : s.yaw);
+  let y = turn ?? s.turn ?? s.c.y;
   if (turn === null) y += Math.round((V.y - y) / 6.2832) * 6.2832;
   const v = {
     y,
@@ -1984,7 +1950,7 @@ function frameFor(
     // The shackle rises before the lock shuts.
     if (s.look === "lock") t -= (0.95 * H) / (FOV * v.d);
     // The robots need some floor in front of the build.
-    if (s.group < 0) {
+    {
       const near = stack ? 4.4 : 5.6,
         [, q] = toPx(
           v3.set(mid[0] + Math.sin(y) * near, 0, mid[2] + Math.cos(y) * near),
@@ -2028,79 +1994,6 @@ function frameFor(
     }
   }
   return v;
-}
-// Around the toolkit pieces, look from wherever neither the sign nor other pieces get in the way.
-function outlook(s, mid, all) {
-  const a = Math.atan2(mid[0], mid[2]),
-    { x: lx, foot: lf, total, w, fit: f, out, bay, inner } = s.lay,
-    x0 = lx - w / 2 - out - (inner < 0 ? bay : 0) - 8,
-    x1 = lx - w / 2 + Math.max(w + out + (inner > 0 ? bay : 0), ...f.w) + 8;
-  let best = null,
-    cost = 1e9;
-  // First close to the piece itself, then, if something always gets cut off, with every piece in the picture.
-  for (let n = 0; n < 384; n++) {
-    s.whole = n > 191;
-    // The others have stepped back from the last piece on purpose.
-    if (s.whole && s.alone) break;
-    const k = (n % 192) >> 3,
-      o = ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI) / 12,
-      // Seen from lower down, the pieces far behind stay below the menu.
-      tip = n & 1 ? 0.44 : 0.3,
-      room = [1, 0.84, 0.7, 0.58][(n >> 1) & 3],
-      v = frameFor(s, a + o, tip, room);
-    pose(v);
-    const g = placeSign(signs[0], v, 0, 0, s.lay),
-      own = [],
-      rest = [];
-    let q =
-      Math.abs(o) * 0.5 +
-      v.d * 0.05 +
-      (n & 1) * 0.3 +
-      (1 - room) * 1.6 +
-      (s.whole ? 3 : 0);
-    all.forEach((p, i) => {
-      const deep = (p[0] - g.x) * g.nx + (p[2] - g.z) * g.nz,
-        side = (p[0] - g.x) * g.nz - (p[2] - g.z) * g.nx,
-        far = cam.position.distanceTo(v3.set(...p)),
-        [x, y] = toPx(v3.set(...p)),
-        e = (0.6 * H) / (FOV * far);
-      if (Math.abs(deep) < 1.2 && Math.abs(side) < g.half + 0.8) q += 9;
-      if (
-        x + e > x0 &&
-        x - e < x1 &&
-        y - e < lf + 10 &&
-        y + e > lf - total - 20
-      )
-        q += 6;
-      // The names of all topics take two lines there.
-      if (y - e < (stack ? 70 : 122) && x > 0 && x < W) q += 1.4;
-      // Whole pieces are in the picture or out of it, never cut by the edge.
-      if (y + e > 0 && y - e < H)
-        for (const edge of [0, W])
-          if (Math.abs(x - edge) < e)
-            q += grid[i] === s.group ? 5 : s.alone ? 6 : stack ? 1.8 : 0.9;
-      (grid[i] === s.group ? own : rest).push([x, y, e, far]);
-    });
-    // The piece in question is the subject: large, and nothing that is still left over looks larger.
-    const size = own.reduce((m, o) => m + o[2], 0) / own.length,
-      others = rest.filter(([x, y]) => x > 0 && x < W && y > 0 && y < H);
-    q += Math.max(0, 0.05 - size / H) * (stack ? 90 : 900);
-    q += others.filter((o) => o[2] > size * 1.06).length * 0.12;
-    // Nothing should stand in front of the piece itself.
-    for (const m of own)
-      if (
-        rest.some(
-          (z) =>
-            z[3] < m[3] - 0.5 && Math.hypot(z[0] - m[0], z[1] - m[1]) < z[2],
-        )
-      )
-        q += 1.2;
-    if (q < cost) {
-      cost = q;
-      best = { yaw: a + o, tip, room, whole: s.whole };
-    }
-  }
-  return best;
 }
 // While one part is meant, the camera leans towards it, as far as the whole build stays in the picture and off the words.
 function lean(s, k, v) {
@@ -2250,10 +2143,11 @@ const py_ = new Float32Array(64),
     const at = way[0] * p[0] + way[1] * p[1];
     return 0.55 * Math.max(0, Math.sin(at * 0.85 - time * 2.6)) ** 5;
   },
-  PIECES = GROUPS.map((_, g) => ({
-    has: new Set(ids.filter((i) => grid[i] === g)),
-    hue: g === 6 ? lin(TRIM[6]) : null,
-  })),
+  JOB = new Map(
+    secs
+      .filter((s) => s.groups.length)
+      .map((s) => [s, { has: new Set(ids.filter((i) => !waits(i, s.T))) }]),
+  ),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
   KEY = lin("#2b2b3a");
@@ -2450,7 +2344,7 @@ function lengths() {
   beats = [];
   secs.forEach((s, i) => {
     const old = secs[i - 1],
-      fresh = !old || old.T !== s.T || old.alone !== s.alone;
+      fresh = !old || old.T !== s.T;
     s.top = y;
     if (!old || old.look !== s.look || (fresh && s.look !== "tools")) {
       if (chapter) chapter.to = y;
@@ -2476,7 +2370,7 @@ function lengths() {
     ((secs.at(-1).end - secs.at(-1).top) / H) * 100 + 100 + "lvh";
   for (const s of secs)
     for (const b of s.bits) {
-      const last = Math.min(b.to_ ?? Infinity, s.n - 1);
+      const last = Math.max(0, Math.min(b.to_ ?? Infinity, s.n - 1));
       b.first = s.steps[b.at].from - s.top + H;
       b.last = s.steps[last].to - s.top;
     }
@@ -2556,14 +2450,7 @@ function draw(t) {
     enter(s, k);
     survey();
     if (s.T !== goal.T) travel(s.T);
-    else if (S.T === 6 && !S.leg && aside.v !== +s.alone) {
-      if (still) aside.v = +s.alone;
-      else if (sliding) {
-        run?.pause();
-        sliding = false;
-        next();
-      } else next();
-    } else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
+    else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
       crew.clear();
       crew.settle(posesFor(s), sign, FIGS[S.T - 7]);
     }
@@ -2602,8 +2489,8 @@ function draw(t) {
     mv.crank += moved_ * s.chapter.n * 4.4;
   }
   if (fig === "lock") clasp();
-  // In the toolkit it is one of the seven pieces.
-  const lit = PIECES[s.group] ?? s.lit[k];
+  // In the toolkit it is what the cube consists of so far.
+  const lit = JOB.get(s) ?? s.lit[k];
   // To tell what is given from what is only assumed, the blocks move apart.
   const sorting = fig === "almost" && s.el.id === "approach" && !k ? SORT : 0;
   sort.all = still
@@ -2635,7 +2522,6 @@ function draw(t) {
       pop.v && grid[i] === LK && S.T < 0.01
         ? p0.map((v, a) => v + M.key[a] * pop.v)
         : p0.slice();
-    if (aside.v && !l) stepBack(pp, i, S.T, aside.v);
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
@@ -2662,12 +2548,10 @@ function draw(t) {
       data[o + 3] = w.s * mv.amt * x.sq;
       wu = w.u;
     } else {
-      // Pieces that step back for the last one get smaller on the way, until nothing of them is left at the edge.
-      const gone =
-        aside.v && !l && BACK[grid[i]] && S.T > 5.5 && S.T <= 6
-          ? sm(cl(aside.v * sm((S.T - 5.5) * 2) * 1.8 - 0.8, 0, 1))
-          : 0;
-      data[o + 3] = x.sq * dip * (1 - gone);
+      // In the toolkit a piece is only there from the step on that needs it.
+      const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
+      gone[i] += (none - gone[i]) * (still ? 1 : 1 - Math.exp(-dt * 5));
+      data[o + 3] = x.sq * dip * (gone[i] > 0.98 ? 0 : 1 - gone[i]);
     }
     if (stood && !M.work[stood]) pp[1] += drop.v;
     if (stood === "lock" && M.tags.lock[i] === "shackle") pp[1] += lift.v;
@@ -2730,7 +2614,9 @@ function draw(t) {
     // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
     {
       const now =
-          fig || ((s.group >= 0 || (s.see && S.T < 0.01)) && !l) ? lit : null,
+          fig || ((s.groups.length || (s.see && S.T < 0.01)) && !l)
+            ? lit
+            : null,
         mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
         off =
@@ -2738,7 +2624,7 @@ function draw(t) {
             ? 0
             : now.rest
               ? 0.85
-              : s.group >= 0
+              : s.groups.length
                 ? 0.72
                 : fig !== "stairs"
                   ? 0.8
@@ -2857,13 +2743,7 @@ function draw(t) {
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
   $("tag").classList.toggle("tied", hot >= 0 && hot === shown);
-  signpost(
-    !rest
-      ? []
-      : s.T === 6 && !s.alone && s.group < 0
-        ? signs7
-        : (notes.get(s) ?? []).filter((n) => n.when.includes(k)),
-  );
+  signpost(!rest ? [] : (notes.get(s) ?? []).filter((n) => n.when.includes(k)));
   if (hot >= 0) {
     const h = `<b>${name[hot]}</b>${M.names[grid[hot]].name}`;
     if ($("tag").dataset.h !== h) {
@@ -2900,7 +2780,7 @@ function draw(t) {
 // Once a piece of the toolkit has arrived, its tools light up one after the other, in the list and on their blocks. Once only, then it is quiet.
 const tour = { s: null, t: 0, li: null };
 function guide(s, on) {
-  if (!on || still || s.group < 0) {
+  if (!on || still || !s.groups.length) {
     if (tour.s) {
       tour.li?.classList.remove("hot");
       Object.assign(tour, { s: null, li: null });
@@ -2911,7 +2791,7 @@ function guide(s, on) {
     Object.assign(tour, {
       s,
       t: clock + 0.5,
-      all: [...s.copy.querySelectorAll("li[data-t]")],
+      all: [...s.copy.querySelectorAll(".job [data-t]")],
     });
   const n = Math.floor((clock - tour.t) / 0.7),
     li = (fromList < 0 && tour.all[n]) || null;
@@ -2922,20 +2802,6 @@ function guide(s, on) {
   }
   return li ? name.indexOf(li.dataset.t) : -1;
 }
-// All seven pieces side by side, each with its name. The name leads to its list.
-const signs7 = secs
-  .filter((s) => s.group >= 0)
-  .map((s) => {
-    const a = document.createElement("a");
-    a.href = "#" + s.el.id;
-    // The menu says the same for the keyboard and for screen readers.
-    a.tabIndex = -1;
-    a.textContent = s.head.textContent.trim().replace(/\s+/g, " ");
-    a.style.background = TRIM[s.group] ?? CREAM;
-    a.style.color = reads(TRIM[s.group] ?? CREAM);
-    $("names").append(a);
-    return { a, own: ids.filter((i) => grid[i] === s.group), w: 0, h: 0 };
-  });
 // Some builds have their parts named on them: "0,1|rack|existing applications" says when, where and what.
 const notes = new Map(
   secs
@@ -3124,7 +2990,7 @@ addEventListener("pointerup", (e) => {
 });
 for (const k of ["pointercancel", "contextmenu"])
   addEventListener(k, () => (down = null));
-for (const li of document.querySelectorAll("li[data-t]")) {
+for (const li of document.querySelectorAll("[data-t]")) {
   li.onpointerenter = () => (fromList = name.indexOf(li.dataset.t));
   li.onpointerleave = () => (fromList = -1);
 }
@@ -3415,7 +3281,6 @@ function mode() {
     enter(s, k);
     survey();
     S.T = goal.T = s.T;
-    aside.v = +s.alone;
     crew.arrive();
     crew.place();
     last = performance.now();

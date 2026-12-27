@@ -204,7 +204,7 @@ const jobs = {
       [":~:text=existing%20systems", "work"],
       [":~:text=evaluation%20tooling", "ai-work"],
       [":~:text=secure%20path", "security"],
-      [":~:text=Prisma", "skills-backend"],
+      [":~:text=Prisma", "skills"],
       [":~:text=Prove%20the%20unknown", "approach"],
       [":~:text=Photography", "away"],
       [":~:text=Fujifilm", "away"],
@@ -649,7 +649,7 @@ const jobs = {
       for (const i of [
         "work",
         "security",
-        "skills-backend",
+        "skills-delivery",
         "security",
         "work",
         "ai-work",
@@ -701,8 +701,8 @@ const jobs = {
     await t.waitForFunction(() => test.settled(), null, { timeout: 12000 });
     await t.waitForTimeout(500);
     const [x, y] = await t.evaluate(() => {
-      const c = [...test.grid.keys()].filter(
-        (i) => test.grid[i] === test.goal.s.group,
+      const c = [...test.grid.keys()].filter((i) =>
+        test.goal.s.groups.includes(test.grid[i]),
       );
       return test.toPx([
         test.data[c[0] * 4],
