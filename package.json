@@ -19,7 +19,10 @@
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
+    "@phosphor-icons/core": "2.1.1",
+    "devicon": "2.18.0",
     "esbuild": "0.28.2",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "simple-icons": "16.41.0"
   }
 }
