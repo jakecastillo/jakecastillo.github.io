@@ -39,6 +39,15 @@ const tools = [2, 3, 4, 0, 5, 6, 1]
     return `<p class="row g${k}" style="--n:${Math.ceil(at / 4)}"><b>${escape(name)}</b> ${items.map((t) => `<span${long(t) ? ' class="long"' : ""} data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
   })
   .join("");
+// The same list for the scene: the groups as buttons, and the tools of the one that is open.
+const shelf =
+  [2, 3, 4, 0, 5, 6, 1]
+    .map(
+      (k) =>
+        `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)} <small>${motion.names[k].items.length}</small></button>`,
+    )
+    .join(" ") +
+  `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or point at a block.</span>${[2, 3, 4, 0, 5, 6, 1].map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
 const face = async (path, weight) =>
   `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:swap}`;
 // The pictures of the page without the scene.
@@ -91,6 +100,7 @@ const fills = {
     (await face("src/data/text.woff2", "440 750")) +
     (await face("src/data/sign.woff2", "850")),
   __TOOLS__: tools,
+  __SHELF__: shelf,
   __FACE__: await inline("../../public/portrait/jake-320.webp", "image/webp"),
   __JS__: script,
 };

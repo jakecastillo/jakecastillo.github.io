@@ -59,6 +59,7 @@ npm run check
 | `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, and the words are up at once                             |
 | `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                            |
 | `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics  |
+| `checks/names.mjs` | Every name on a build points at a part that can be seen, and covers neither words nor another name                  |
 | `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together |
 | `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps     |
 | `checks/frame.mjs` | Every build fits its part of five different screens                                                                 |

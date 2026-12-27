@@ -293,6 +293,42 @@ const jobs = {
       "a deep link does not open its section",
     );
   },
+  // The groups of the whole toolkit open and close, and the address names the place on screen.
+  async shelf() {
+    const p = await open(desk);
+    await go(p, "toolkit");
+    const names = () =>
+        p.evaluate(() =>
+          [...document.querySelectorAll("[data-of]")]
+            .filter((e) => getComputedStyle(e).visibility === "visible")
+            .map((e) => e.textContent),
+        ),
+      data = p.locator("[data-shelf]", { hasText: "Data" });
+    await data.click();
+    let on = await names();
+    need(
+      on.length === 1 && on[0].includes("PostgreSQL"),
+      `the group Data shows "${on}"`,
+    );
+    need(
+      (await data.getAttribute("aria-pressed")) === "true",
+      "an open group does not say so",
+    );
+    await data.press("Enter");
+    on = await names();
+    need(on[0]?.startsWith("Pick"), `a closed group still shows "${on}"`);
+    await p.waitForTimeout(300);
+    need(
+      (await p.evaluate(() => location.hash)) === "#toolkit",
+      "the address does not follow",
+    );
+    await go(p, "top");
+    await p.waitForTimeout(300);
+    need(
+      (await p.evaluate(() => location.hash)) === "",
+      "the address at the top still names another place",
+    );
+  },
   async keys() {
     const p = await open(desk),
       seen = [];

@@ -237,11 +237,11 @@ export class Sign {
       l.size = 0;
     });
     animate(this.letters, {
-      size: { to: 1, duration: 120, ease: "linear" },
+      size: { to: 1, duration: 60, ease: "linear" },
       dy: 0,
       ease: "outExpo",
-      duration: 620,
-      delay: stagger(13, { start: wait, from: "random" }),
+      duration: 340,
+      delay: stagger(4, { start: wait, from: "random" }),
     });
   }
   // Part of the light comes from the sign itself, so the words read the same at noon and at night.

@@ -208,8 +208,7 @@ export class Crew {
         z = Z(c),
         [a, b] = project(this.v.set(x, 0, z)),
         [, t] = project(this.v.set(x, 1.05, z)),
-        s = b - t,
-        e = s * 0.45;
+        s = b - t;
       let cost = 0;
       // With both arms, and at the size they are shown, they are wider than their body.
       const side = s * 0.68 * this.big;
@@ -217,8 +216,8 @@ export class Crew {
       // Nobody walks in front of the words, nor behind them: they are painted on nothing but the ground.
       for (const w of words)
         if (
-          a > w[0] - e - 6 &&
-          a < w[2] + e + 6 &&
+          a > w[0] - side - 6 &&
+          a < w[2] + side + 6 &&
           b > w[1] - 4 &&
           t < w[3] + 4
         )

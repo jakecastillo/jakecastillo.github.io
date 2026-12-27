@@ -335,7 +335,7 @@ h3 {
   outline-width: 1px;
 }
 .row {
-  font-size: 0.8em;
+  font-size: 0.9em;
   line-height: 1.5;
 }
 .row b {
@@ -347,29 +347,54 @@ h3 {
   white-space: nowrap;
   margin-right: 0.45em;
 }
-/* In the scene: the group on the left, its tools in columns next to it. Long names take two. */
+.live .more,
+html:not(.live) .rest,
+html:not(.live) .shelf,
 .live .row {
-  display: grid;
-  grid-template-columns: 9.6em repeat(4, minmax(0, 1fr));
-  gap: 1px 0.5em;
+  display: none;
 }
-.live .row b {
-  grid-row: 1 / span var(--n);
-  margin: 0;
-  padding: 0.1em 0.5em;
-  line-height: 1.25;
+.shelf small {
+  font-size: 1em;
+  font-weight: 500;
+  margin-left: 0.2em;
+}
+/* The square of a closed entry has the colour of its part. Open, the whole entry has it. */
+.live .fact:has([data-only]) h3::before {
+  content: "";
+  display: inline-block;
+  width: 0.68em;
+  height: 0.68em;
+  margin-right: 0.55em;
+  background: var(--p);
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+.shelf button {
+  margin: 0 4px 6px 0;
+  padding: 7px 10px;
+  border: 0;
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 700;
+  background: var(--c);
   color: #14141a;
+  cursor: pointer;
 }
-.live .row span {
-  margin: 0;
+.shelf button[aria-pressed="true"] {
+  background: #14141a;
+  color: #fffaf0;
 }
-.live .row .long {
-  grid-column: span 2;
+/* All seven lists lie in the same place, so nothing below moves when another one opens. */
+.shelf p {
+  display: grid;
+  margin-top: 6px;
+  line-height: 1.5;
 }
-@media (min-width: 761px) {
-  .live .more {
-    display: none;
-  }
+.shelf p span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.shelf p .on {
+  visibility: visible;
 }
 .g0 {
   --c: #fffdf8;
@@ -586,6 +611,11 @@ html.live {
   font-size: 0.86em;
   font-weight: 500;
 }
+/* What the blocks are, is the one thing to know before scrolling. */
+.live:not(.still) #top .hint {
+  font-size: 1.12em;
+  font-weight: 750;
+}
 .live #cue {
   display: block;
   position: fixed;
@@ -675,8 +705,12 @@ html.live {
   background: #14141a;
   color: #fffaf0;
 }
-#names b {
+#names b,
+#names i {
   display: block;
+  font-style: normal;
+}
+#names b {
   font-size: 17px;
 }
 #names a.on {
@@ -712,8 +746,12 @@ html.live {
     padding: 5px 8px;
     font-size: 13px;
   }
-  #names b {
+  #names :is(b, i) {
     display: none;
+  }
+  /* The heading right below says the same name. */
+  .live.first header > a {
+    visibility: hidden;
   }
 }
 #tag b {

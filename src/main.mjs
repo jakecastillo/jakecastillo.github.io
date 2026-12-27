@@ -198,6 +198,8 @@ const bitsOf = (section) => {
   const boards = [],
     step = (e) => +(e.closest("[data-at]")?.dataset.at ?? 0),
     bits = [...section.querySelector(".copy").children]
+      // The table of all tools is for the text page. Here the groups open one by one.
+      .filter((el) => !el.matches(".row"))
       .flatMap(leaves)
       .map((el) => {
         const own = el.closest(".fact"),
@@ -230,8 +232,6 @@ const bitsOf = (section) => {
           // A line over the facts, which goes with them.
           head: el.matches("h3"),
           go: el.matches(".go"),
-          // A list of what the sentences have said already: only where there is room.
-          spare: el.matches(".row"),
           v: 0,
           wait: 0,
         };
@@ -356,18 +356,13 @@ function timing(s, way) {
       fact = facts.includes(b);
     b.at = early ? (b.only || b.late ? own : 0) : g;
     b.to_ = b.only ? b.at : Infinity;
-    if (b.spare && s.brief) {
-      b.at = 0;
-      b.to_ = -1;
-    }
     if (way === "keep" && fact) b.at = b.to_ = own;
     if ((way === "list" || way === "rows") && !b.only) b.at = 0;
     if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given - bare;
     if (way === "lone" && entry) b.at = b.to_ = entry.given - bare;
     if (/swap|focus/.test(way) && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
-    if (!early && !g && !b.board && !b.title && !b.label && !b.spare)
-      b.to_ = first - 1;
+    if (!early && !g && !b.board && !b.title && !b.label) b.to_ = first - 1;
     if (way === "one" && (g || fact) && !b.head && !b.go)
       b.to_ = Math.min(
         ...bits
@@ -515,12 +510,7 @@ function measure() {
       new Set(
         s.boards.filter((b) => !b.entry && b.lit).map((b) => b.el.dataset.at),
       ).size > 1;
-    // On a phone the list would be too small to read. There the steps before name every tool.
-    for (const brief of s.bits.some((b) => b.spare) && !stack
-      ? [false, true]
-      : [stack]) {
-      if (found) break;
-      s.brief = brief;
+    {
       for (const [share, least, ways, rems] of stack
         ? [
             [0.36, 28, facts ? ["one"] : [], [1, 0.94]],
@@ -639,7 +629,7 @@ function measure() {
       bay: stack ? 0 : cl(W * 0.045, 52, 88),
       inner: s.c.right ? -1 : 1,
       // On phones the header is right above, so letters drop in from just over their line.
-      fall: small ? 26 : 260,
+      fall: small ? 20 : 64,
       trim,
     };
     for (const b of s.bits) b.tall = [h.get(b), h.big.get(b)];
@@ -647,7 +637,12 @@ function measure() {
     for (const b of s.boards) {
       // Only the present fact has a board. The others are written on the ground.
       b.quiet = !!b.lit && !b.entry;
-      b.cold = b.quiet ? s.c.g : b.paint;
+      // Closed entries are all in one light shade of the ground. The open one has the colour of its part.
+      b.cold = b.quiet
+        ? s.c.g
+        : b.entry
+          ? mix(s.c.g, dark ? "#000000" : "#ffffff", dark ? 0.35 : 0.6)
+          : b.paint;
       b.warm = b.hot ?? b.cold;
       b.inks = [reads(b.cold), reads(b.warm)];
     }
@@ -896,7 +891,7 @@ const LEG = 2400,
   // The way up goes a little faster than the fall.
   RISE = 1.7,
   // The fall as recorded, a little faster: it is seen many times.
-  FAST = 1.35,
+  FAST = 1.6,
   // From here on the rubble hardly moves any more.
   CALM = FALL * 0.84,
   // Between two topics of one chapter everything goes quicker: the full collapse belongs to a new chapter.
@@ -907,7 +902,7 @@ const LEG = 2400,
     );
   },
   haste = (l) =>
-    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.7 : 1.2,
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.8 : 1.4,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -1815,6 +1810,7 @@ let shown_ = -1;
 function progress() {
   const all =
     Math.round(cl(scrollY / Math.max(1, secs.at(-1).top), 0, 1) * 200) / 200;
+  root.classList.toggle("first", here().s.i === 0);
   if (all === shown_) return;
   shown_ = all;
   document.querySelector("header").style.setProperty("--far", all);
@@ -2225,6 +2221,7 @@ const SEAT = ids.map((i) => {
 const plates = { v: 0, ink: 1 },
   // Parts that are not being talked about have covers over their machines. So the shape is calm, and what is explained opens. Screens, lenses and lamps are never covered, and here and there one block stays open.
   covers = new Float32Array(64),
+  tagged = new Float32Array(64),
   BARE = new Set([
     ...["eye", "chest", "key", "light", "monitor", "item"],
     ...["lens", "button", "screen", "sign", "lamp", "tail", "wheel", "stick"],
@@ -2366,8 +2363,8 @@ const SLACK = 0.06,
   // Every step is this much of a screen. One that starts a rebuild gets more, so there is time to see it.
   STEP = 0.55,
   // The very first one is shorter: one ordinary swipe has to show that something happens.
-  FIRST = 0.45,
-  BUILD = 0.7;
+  FIRST = 0.55,
+  BUILD = 0.55;
 let beats = [];
 function lengths() {
   let y = 0,
@@ -2525,7 +2522,12 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   // In the toolkit it is what the cube consists of so far.
-  const lit = JOB.get(s) ?? s.lit[k];
+  const lit = JOB.get(s) ?? s.lit[k],
+    // One group of the finished toolkit is open at a time.
+    racks =
+      s.el.id === "toolkit" && shelf >= 0 && S.T === goal.T
+        ? { has: RACKS[shelf] }
+        : null;
   // To tell what is given from what is only assumed, the blocks move apart.
   // As long as the blocks are a cube they show which tools they are.
   const cube_ = (t) => t <= 6 || t >= WHOLE,
@@ -2650,7 +2652,9 @@ function draw(t) {
       const now =
           fig || ((s.groups.length || (s.see && S.T < 0.01)) && !l)
             ? lit
-            : null,
+            : racks && !l
+              ? racks
+              : null,
         mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
         off =
@@ -2658,10 +2662,10 @@ function draw(t) {
             ? 0
             : now.rest
               ? 0.85
-              : s.groups.length
+              : s.groups.length || racks
                 ? 0.72
                 : fig !== "stairs"
-                  ? 0.8
+                  ? 0.55
                   : now.hue
                     ? 0.45
                     : 0.62,
@@ -2690,6 +2694,12 @@ function draw(t) {
         g *= 1 - dim[i];
       }
     }
+    // A tool stands there in the colour it has in the toolkit.
+    if (tagged[i] > 0.004 && badge[i] >= 0) {
+      const c = lin(TRIM[grid[badge[i]]]);
+      hue = c.map((v, a) => (hue?.[a] ?? v) * (1 - tagged[i]) + v * tagged[i]);
+      g *= 1 - tagged[i];
+    }
     if (i === hot || i === fromList) g += 0.55;
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
@@ -2703,13 +2713,23 @@ function draw(t) {
         BARE.has(M.tags[fig][i]) ||
         (i * 11) % 9 === 0
       );
+    const pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l);
+    tagged[i] = still
+      ? pinned
+      : cl(tagged[i] + (pinned ? dt / 0.3 : -dt / 0.12), 0, 1);
     covers[i] +=
-      (cover - covers[i]) * (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
+      (Math.max(cover, pinned) - covers[i]) *
+      (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
       logo > 0.01
-        ? (S.T >= ALMOST ? SEAT[i] : i) + 0.05 + 0.9 * plates.ink
-        : -1;
+        ? (S.T >= ALMOST ? SEAT[i] : i) +
+          0.05 +
+          // With one group open, only its logos stay strong. White blocks would not stand out otherwise.
+          0.9 * plates.ink * (s.el.id === "toolkit" ? 1 - 1.15 * dim[i] : 1)
+        : fig && badge[i] >= 0
+          ? badge[i] + 0.05 + 0.9 * tagged[i]
+          : -1;
     data[768 + o] = Math.max(logo, covers[i] < 0.02 ? 0 : covers[i]);
   }
   tex.needsUpdate = true;
@@ -2793,6 +2813,11 @@ function draw(t) {
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
   $("tag").classList.toggle("tied", hot >= 0 && hot === shown);
+  if (rest && crates.has(s)) pin(s);
+  else if (badges.s && badges.s !== s && tagged.every((v) => !v)) {
+    badge.fill(-1);
+    badges.s = null;
+  }
   signpost(!rest ? [] : (notes.get(s) ?? []).filter((n) => n.when.includes(k)));
   if (hot >= 0) {
     // On a phone the group is in the heading right above.
@@ -2864,12 +2889,17 @@ const notes = new Map(
           a = document.createElement("span"),
           has = partsOf(s.el.dataset.b, parts.split(" "));
         // "small line/large line": on phones there is only room for the small one.
-        const [date, title] = text.split("/");
+        const [date, title, firm] = text.split("/");
         a.append(date);
         if (title) {
           const b = document.createElement("b");
           b.textContent = title;
           a.append(b);
+        }
+        if (firm) {
+          const i = document.createElement("i");
+          i.textContent = firm;
+          a.append(i);
         }
         $("names").append(a);
         return {
@@ -2882,6 +2912,75 @@ const notes = new Map(
       }),
     ]),
 );
+// The tools a topic names stand on blocks of its build, as in the toolkit. Which blocks, is decided when it stands: they have to be seen.
+const crates = new Map(
+  secs
+    .filter((s) => s.el.dataset.tools)
+    .map((s) => [
+      s,
+      s.el.dataset.tools.split(";").map((t) => {
+        const [parts, list] = t.split(":");
+        return {
+          own: [...partsOf(s.el.dataset.b, parts.split(" "))],
+          list: list.split(",").map((n) => name.indexOf(n)),
+        };
+      }),
+    ]),
+);
+const badge = new Int8Array(64).fill(-1),
+  badges = { s: null };
+function pin(s) {
+  if (badges.s === s) return;
+  badges.s = s;
+  badge.fill(-1);
+  for (const { own, list } of crates.get(s) ?? []) {
+    // As much of a block as possible in sight, and as far from the others as possible.
+    const open = own
+      .map((i) => {
+        let sides = 0;
+        for (let n = 0; n < 6; n++) sides += n !== 3 && seen(i, n);
+        return { i, sides, at: toPx(v3.set(...data.slice(i * 4, i * 4 + 3))) };
+      })
+      .filter((o) => o.sides);
+    const taken = [];
+    for (const tool of list) {
+      let best = null,
+        most = -1;
+      for (const o of open) {
+        if (badge[o.i] >= 0) continue;
+        const far = Math.min(
+            260,
+            ...taken.map((t) =>
+              Math.hypot(t.at[0] - o.at[0], t.at[1] - o.at[1]),
+            ),
+          ),
+          v = far + o.sides * 60;
+        if (v > most) {
+          most = v;
+          best = o;
+        }
+      }
+      if (!best) break;
+      badge[best.i] = tool;
+      taken.push(best);
+    }
+  }
+}
+// The group that is open in the list of all tools. The others step back in the cube.
+let shelf = -1;
+const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
+const shelves = [...document.querySelectorAll("[data-shelf]")];
+const openShelf = (k) => {
+  shelf = k;
+  for (const b of shelves)
+    b.setAttribute("aria-pressed", `${+b.dataset.shelf === k}`);
+  for (const p of document.querySelectorAll("[data-of]"))
+    p.classList.toggle("on", +p.dataset.of === k);
+};
+for (const b of shelves)
+  b.onclick = () =>
+    openShelf(+b.dataset.shelf === shelf ? -1 : +b.dataset.shelf);
+openShelf(-1);
 let posted = [];
 // The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
 const sideAt = (i, side) => {
@@ -3268,7 +3367,13 @@ addEventListener(
 const remember = () => {
   note();
   try {
-    if (mark) history.replaceState({ ...history.state, place: mark }, "");
+    // The address names the place on screen, so that a copied one leads here.
+    if (mark)
+      history.replaceState(
+        { ...history.state, place: mark },
+        "",
+        mark.i ? `#${secs[mark.i].el.id}` : location.href.replace(/#.*/, ""),
+      );
   } catch {
     /* Not allowed inside some frames. */
   }
