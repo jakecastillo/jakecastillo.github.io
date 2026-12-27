@@ -3106,7 +3106,16 @@ const settleLink = () => {
   // A page opened in the background is only laid out when it is first looked at.
   if (document.hidden)
     document.addEventListener("visibilitychange", settleLink, { once: true });
-  else setTimeout(() => (meant = null), 3000);
+  else {
+    // Three seconds in which pictures are really drawn: while the scene is being prepared a slow computer stands still, and the browser's scroll arrives only after that.
+    const from = performance.now();
+    let n = 0;
+    const count = () => {
+      if (++n > 40 && performance.now() - from > 3000) meant = null;
+      else if (meant) requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+  }
 };
 // Only while the size is steady: after a rotation the browser moves the page before we get to see it.
 addEventListener(

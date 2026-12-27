@@ -233,9 +233,14 @@ const jobs = {
     // On a busy computer the browser goes to the phrase only after the scene is up. That must not win, but the visitor must.
     const p = await (await b.newContext(desk)).newPage();
     await p.addInitScript(() => {
+      window.when = [];
+      addEventListener("scroll", () =>
+        when.push(`${performance.now() | 0}: ${scrollY | 0}`),
+      );
       const look = () => {
         if (!document.documentElement.classList.contains("live"))
           return requestAnimationFrame(look);
+        when.push(`late at ${performance.now() | 0}`);
         scrollTo(0, scrollY - innerHeight * 1.4);
         window.late = true;
       };
@@ -250,7 +255,7 @@ const jobs = {
           () => true,
           () => false,
         ),
-      "a late scroll by the browser wins",
+      `a late scroll by the browser wins (${await p.evaluate(() => `${test.id()}, loaded ${performance.getEntriesByType("navigation")[0].loadEventEnd | 0}, ${when.join(", ")}`)})`,
     );
     await p.waitForTimeout(300);
     need((await at(p)) === "away", "a late scroll by the browser wins later");
@@ -604,7 +609,10 @@ const jobs = {
     const [live, tall, board] = await p.evaluate(() => [
       test.mode().live,
       ...test.goal.s.bits
-        .map((b) => [b.el.offsetHeight, b.tall])
+        .map((b) => [
+          b.el.offsetHeight,
+          b.tall[+b.el.classList.contains("big")],
+        ])
         .sort((a, b) => Math.abs(b[0] - b[1]) - Math.abs(a[0] - a[1]))[0],
     ]);
     need(
