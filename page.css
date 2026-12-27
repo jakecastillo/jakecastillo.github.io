@@ -115,7 +115,10 @@ nav {
   right: clamp(16px, 4.5vw, 84px);
   top: calc(100% - 12px);
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 15px;
+  max-width: min(62vw, 900px);
   font-size: 0.86em;
 }
 #marks[hidden] {
@@ -146,9 +149,6 @@ header #marks a {
   width: 6px;
   height: 6px;
   border-width: 1px;
-}
-#marks.many a:not([aria-current], :hover, :focus-visible) span {
-  display: none;
 }
 
 /* Words */
@@ -211,7 +211,7 @@ h3 {
   list-style: none;
 }
 .live #top .who b {
-  font-size: 1.6em;
+  font-size: 1.85em;
   line-height: 1.2;
   font-weight: 750;
 }
@@ -366,6 +366,13 @@ html:not(.live) #snd {
 /* With the scene: each section holds the screen for a while, and its words lie on a sign inside the scene. */
 html.live {
   overflow-anchor: none;
+}
+/* The page behind it has this colour already. Painted here, too, a strip of it could stay behind when the header grows. */
+.boot header {
+  background: none;
+}
+.live #marks {
+  will-change: transform;
 }
 .live header {
   position: fixed;
@@ -632,37 +639,34 @@ html.live {
     text-align: center;
   }
 }
-/* On a phone the marks are where the thumb is. */
+/* On a phone the marks are where the thumb is, in one row that slides sideways. */
 @media (max-width: 1100px) {
   .live #marks {
     position: fixed;
     inset: auto 0 0;
-    top: auto;
-    justify-content: center;
+    max-width: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
     gap: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    pointer-events: none;
+    padding: 0 16px env(safe-area-inset-bottom);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 28px calc(100% - 28px),
+      transparent
+    );
   }
   .live header #marks a {
-    min-width: 40px;
     min-height: 44px;
-    justify-content: center;
-    padding: 0 6px;
-    pointer-events: auto;
+    padding: 0 10px;
   }
-  /* Eight topics: narrower, so that the longest name still fits between them. */
-  .live header #marks.many a:not([aria-current]) {
-    min-width: 25px;
-    padding: 0;
+  .live header #marks a:first-child {
+    margin-left: auto;
   }
-  .live #marks.many a[aria-current] {
-    flex: none;
-  }
-  .live #marks a:not([aria-current]) span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .live header #marks a:last-child {
+    margin-right: auto;
   }
 }

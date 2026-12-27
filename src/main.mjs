@@ -180,6 +180,10 @@ const lum = (h) => {
 };
 // Cream or ink, whichever reads better there.
 const reads = (h) => (lum(h) > 0.18 ? INK : "#fffaf0");
+const clear = (a, b) => {
+  const [p, q] = [lum(a), lum(b)];
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+};
 // Every piece of text that comes and goes on its own.
 const leaves = (e) =>
   e.querySelector(".fact,.bit") ? [...e.children].flatMap(leaves) : [e];
@@ -216,6 +220,7 @@ const bitsOf = (section) => {
           late: el.dataset.wait !== undefined,
           label: el.matches(".label"),
           when: el.matches(".when"),
+          lead: el.matches(".lead"),
           // A line over the facts, which goes with them.
           head: el.matches("h3"),
           go: el.matches(".go"),
@@ -441,7 +446,7 @@ function measure() {
           ? 60
           : 46
         : hero
-          ? 104 + roomy * 26
+          ? 88 + roomy * 26
           : stack
             ? 72
             : s.T === WHOLE
@@ -559,9 +564,19 @@ function measure() {
     for (const b of s.bits) b.tall = h.get(b);
     // Facts lie flat in a lighter shade of the ground until it is their turn.
     for (const b of s.boards) {
-      b.cold = b.lit && !b.entry ? mix(s.c.f, "#ffffff", 0.45) : b.paint;
+      // Only the present fact has a board. The others are written on the ground.
+      b.quiet = !!b.lit && !b.entry;
+      b.cold = b.quiet ? s.c.g : b.paint;
       b.warm = b.hot ?? b.cold;
       b.inks = [reads(b.cold), reads(b.warm)];
+    }
+    // A lead that has been read steps back a little.
+    s.lay.pale = s.lay.ink;
+    for (let k = 0.02; k < 0.34; k += 0.02) {
+      const c = mix(s.lay.ink, s.c.g, k);
+      // Never so far that it gets hard to read, neither on the ground nor in the pool of light.
+      if (Math.min(...[s.c.g, s.c.f].map((h) => clear(c, h))) < 5.4) break;
+      s.lay.pale = c;
     }
     for (const b of s.bits)
       b.el.style.color = b.label
@@ -578,7 +593,7 @@ function measure() {
     if (stack) {
       const y0 = top + total + 10,
         // The marks of the chapter stand at the bottom edge.
-        y1 = safe - 26;
+        y1 = safe - 34;
       s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
       l.foot = top + l.total;
@@ -782,9 +797,11 @@ const nearest = (p) => {
 // ---- Movement. drive() moves one number through each build; Anime.js handles the toolkit slides, the lights and every reaction.
 const LEG = 2400,
   // The way up goes a little faster than the fall.
-  RISE = 1.36,
+  RISE = 1.5,
   // The fall as recorded, a little faster: it is seen many times.
-  FAST = 1.2,
+  FAST = 1.35,
+  // From here on the rubble hardly moves any more.
+  CALM = FALL * 0.84,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -1054,7 +1071,7 @@ function drive(dt) {
       l.inv = l.perm = undefined;
       Object.assign(l, route(l.A, B));
     }
-    S.f += q * FAST;
+    S.f += q * (S.f > CALM ? 2.8 : FAST);
     if (S.f >= FALL) {
       if (clock - goalAt < 0.32) S.f = FALL - 1e-5;
       else gather(l);
@@ -1094,7 +1111,7 @@ function gather(l) {
       m.job = crew.walk(m, ...crew.home(m), { pace: 5 });
     }
   // On the way to another topic nobody waits for the robots: whoever is not there in time leaves its block to the others.
-  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : 0.42;
+  l.hold = !crew.loads.size ? 1e-4 : l.kick ? 0.6 : 0.34;
 }
 // The rest of the rubble lifts, while the robots carry theirs out of the way. They put them in last.
 function rise(l) {
@@ -1538,7 +1555,7 @@ function enter(s, k = 0, late = false) {
   crew.offSign(sign);
   sign.leave();
   sign = signs[signs.indexOf(sign) ^ 1];
-  sign.set(s.lay, old ? 60 : late ? 0 : 300, k);
+  sign.set(s.lay, old ? 130 : late ? 0 : 300, k);
   old?.el.classList.remove("on");
   s.el.classList.add("on");
   const near = secs
@@ -1569,7 +1586,7 @@ function enter(s, k = 0, late = false) {
     ])
       animate(u.value, {
         ...s3(h),
-        duration: still || !old ? 1 : 700,
+        duration: still || !old ? 1 : 420,
         ease: "inOutSine",
       });
     animate(U.uS, { value: c.R, duration: dur, ease: "outExpo" });
@@ -1590,8 +1607,14 @@ function enter(s, k = 0, late = false) {
 }
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
+  about: [
+    ["Beyond the screen", "about"],
+    ["A computer engineer", "background"],
+    ["From implementation to architecture", "experience"],
+  ],
   work: [
-    ["Architecture", "work", "existing", "architecture"],
+    ["Experience in practice", "work"],
+    ["Architecture", "existing", "architecture"],
     ["AI & apps", "ai", "ai-work"],
     ["Security", "security"],
     ["Delivery", "delivery"],
@@ -1638,7 +1661,6 @@ function marks(s, k, chapter) {
         return a;
       }),
     );
-    box.classList.toggle("many", list.length > 5);
   }
   list.forEach(([, ...ids], n) => {
     const a = box.children[n],
@@ -1657,6 +1679,13 @@ function marks(s, k, chapter) {
     a.append(b);
   });
   ticks(k);
+  // On phones the row is longer than the screen: the present topic comes to the middle.
+  const a = box.querySelector("[aria-current]");
+  if (a)
+    box.scrollTo({
+      left: a.offsetLeft + a.offsetWidth / 2 - box.clientWidth / 2,
+      behavior: still ? "instant" : "smooth",
+    });
 }
 function ticks(k) {
   const b = $("marks").querySelector("b");
@@ -1771,7 +1800,13 @@ function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
   };
 }
 // Points the camera so that the build exactly fills the part of the screen the words leave free.
-function frameFor(s, turn = null, tip = s.tip ?? s.c.p, room = s.room ?? 1) {
+function frameFor(
+  s,
+  turn = null,
+  // The map of all pieces fills an upright screen better from higher up.
+  tip = (s.tip ?? s.c.p) + (stack && s.T === 6 && s.group < 0 ? 0.3 : 0),
+  room = s.room ?? 1,
+) {
   const [cx, cy, w0, h0] = s.view,
     fw = w0 * room,
     fh = h0 * room,
@@ -1879,11 +1914,12 @@ function outlook(s, mid, all) {
         y + e > lf - total - 20
       )
         q += 6;
-      if (y - e < 70 && x > 0 && x < W) q += 1.4;
+      // The names of all topics take two lines there.
+      if (y - e < (stack ? 70 : 122) && x > 0 && x < W) q += 1.4;
       // Whole pieces are in the picture or out of it, never cut by the edge.
       if (y + e > 0 && y - e < H)
         for (const edge of [0, W])
-          if (Math.abs(x - edge) < e) q += grid[i] === s.group ? 5 : 1.2;
+          if (Math.abs(x - edge) < e) q += grid[i] === s.group ? 5 : 1.8;
       (grid[i] === s.group ? own : rest).push([x, y, e, far]);
     });
     // Nothing should stand in front of the piece itself.
@@ -1946,7 +1982,7 @@ function survey() {
     ],
     posesFor(s),
     // On the first screen the scroll hint has the bottom edge to itself.
-    [70, H - safe + (!s.i ? 48 : stack ? 34 : 6)],
+    [70, H - safe + (!s.i ? (stack ? 48 : 76) : stack ? 44 : 6)],
   );
 }
 crew.cell = (x, z) =>
@@ -1957,6 +1993,10 @@ const py_ = new Float32Array(64),
   vel = new Float32Array(64),
   hits = [],
   CHALK = lin("#efe9dd"),
+  PIECES = GROUPS.map((_, g) => ({
+    has: new Set(ids.filter((i) => grid[i] === g)),
+    hue: g === 6 ? lin(TRIM[6]) : null,
+  })),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
   KEY = lin("#2b2b3a");
@@ -2217,7 +2257,11 @@ function draw(t) {
     mv.crank += moved_ * s.chapter.n * 4.4;
   }
   if (fig === "lock") clasp();
-  const lit = s.lit[k];
+  const lit =
+    s.group < 0
+      ? s.lit[k]
+      : // In the toolkit it is one of the seven pieces.
+        PIECES[s.group];
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
@@ -2319,35 +2363,38 @@ function draw(t) {
         else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
       }
       if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
-      // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
-      const mine = lit?.has.has(i),
+    }
+    // The part the words are about has the colour of their board. The others step back: on the stair into the haze, elsewhere they turn to chalk, because a dark block in a washed-out colour looks dirty.
+    {
+      const now = fig || (s.group >= 0 && !l) ? lit : null,
+        mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
         off =
-          !lit || mine || busy_
+          !now || mine || busy_
             ? 0
-            : fig !== "spiral"
-              ? 0.8
-              : lit.hue
-                ? 0.45
-                : 0.62;
-      dim[i] += (off - dim[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
-      tone[i] +=
-        (+!!(mine && lit.hue) - tone[i]) * (still ? 1 : 1 - Math.exp(-dt * 7));
-      if (tone[i] > 0.004 && lit?.hue) {
-        hue = lit.hue.map(
-          (v, a) => (hue ?? A[i])[a] * (1 - tone[i]) + v * tone[i],
-        );
+            : s.group >= 0
+              ? 0.72
+              : fig !== "spiral"
+                ? 0.8
+                : now.hue
+                  ? 0.45
+                  : 0.62,
+        soon = still ? 1 : 1 - Math.exp(-dt * 7);
+      dim[i] += (off - dim[i]) * soon;
+      tone[i] += (+!!(mine && now.hue) - tone[i]) * soon;
+      if (tone[i] > 0.004 || dim[i] > 0.004)
+        hue ??= [0, 1, 2].map((a) => A[i][a] + (to[a] - A[i][a]) * k);
+      if (tone[i] > 0.004 && now?.hue) {
+        hue = now.hue.map((v, a) => hue[a] * (1 - tone[i]) + v * tone[i]);
         g = Math.max(g * (1 - tone[i]), 0.16 * tone[i]);
       }
       if (dim[i] > 0.004) {
-        const f = U.uFl.value,
-          to_ = fig === "spiral" ? [f.x, f.y, f.z] : CHALK;
-        hue = to_.map(
-          (v, a) => (hue ?? A[i])[a] + (v - (hue ?? A[i])[a]) * dim[i],
-        );
+        const h = U.uFl.value,
+          to_ = fig === "spiral" ? [h.x, h.y, h.z] : CHALK;
+        hue = to_.map((v, a) => hue[a] + (v - hue[a]) * dim[i]);
         g *= 1 - dim[i];
       }
-    } else dim[i] = 0;
+    }
     if (i === hot || i === fromList) g += 0.55;
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
@@ -2467,7 +2514,8 @@ function signpost(on) {
     if (!n.w) [n.w, n.h] = [n.a.offsetWidth, n.a.offsetHeight];
     let l = 1e9,
       R = -1e9,
-      t = 1e9;
+      t = 1e9,
+      b = -1e9;
     for (const i of n.own) {
       const [x, y] = toPx(
         v3.set(data[i * 4], data[i * 4 + 1] + 0.5, data[i * 4 + 2]),
@@ -2475,25 +2523,45 @@ function signpost(on) {
       l = Math.min(l, x);
       R = Math.max(R, x);
       t = Math.min(t, y);
+      b = Math.max(b, y);
     }
-    put.push({
-      n,
-      x: cl((l + R) / 2 - n.w / 2, 8, W - n.w - 8),
-      y: t - n.h - 10,
-    });
+    const e = (0.5 * H) / (FOV * V.d);
+    put.push({ n, box: [l - e, t, R + e, b + 2.2 * e], mid: (l + R) / 2 });
   }
-  // Names that would cover each other: the one in front moves down.
-  put.sort((a, b) => a.y - b.y);
-  put.forEach((p, k) => {
-    for (const q of put.slice(0, k))
-      if (
-        p.x < q.x + q.n.w + 4 &&
-        q.x < p.x + p.n.w + 4 &&
-        p.y < q.y + q.n.h + 4
-      )
-        p.y = q.y + q.n.h + 4;
-    p.n.a.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
-  });
+  // Above its piece, or below, or beside it: wherever it covers least of the other pieces and names.
+  const taken = [];
+  for (const p of put) {
+    const { w, h } = p.n,
+      [l, t, R, b] = p.box,
+      at = [
+        [p.mid - w / 2, t - h - 8],
+        [p.mid - w / 2, b + 8],
+        [l, t - h - 8],
+        [R - w, t - h - 8],
+        [l, b + 8],
+        [R - w, b + 8],
+        [l - w - 6, (t + b - h) / 2],
+        [R + 6, (t + b - h) / 2],
+      ];
+    let least = 1e9,
+      best = at[0];
+    at.forEach(([x, y], k) => {
+      x = cl(x, 8, W - w - 8);
+      let q = k * 40 + (p.n.k === k ? -160 : 0);
+      for (const [a, c, d, f] of [...put.map((o) => o.box), ...taken])
+        q +=
+          Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
+          Math.max(0, Math.min(y + h, f) - Math.max(y, c));
+      if (q < least) {
+        least = q;
+        best = [x, y, k];
+      }
+    });
+    const [x, y, k] = best;
+    p.n.k = k;
+    taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
+    p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
 }
 
 // ---- Hands on

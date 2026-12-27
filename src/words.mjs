@@ -258,7 +258,10 @@ export class Sign {
         this.lay.night ? 0.8 : 0.55,
       );
       for (const q of bits) if (q.board === b) q.el.style.color = b.inks[+on];
+      b.due = on;
     });
+    for (const b of bits)
+      if (b.lead) b.el.style.color = k ? this.lay.pale : this.lay.ink;
     for (const b of [...bits, ...boards]) b.on = false;
     for (const { of: b, x, y, h } of flow[k]) {
       b.on = true;
@@ -295,9 +298,8 @@ export class Sign {
       dy: -60,
       tilt: () => Math.random() * 2 - 1,
       size: { to: 0, ease: "inQuad" },
-      duration: 210,
+      duration: 130,
       ease: "inQuad",
-      delay: stagger(3, { from: "random" }),
       onComplete: () => {
         if (this.gone === token && !this.live) this.g.visible = false;
       },
@@ -338,10 +340,21 @@ export class Sign {
     this.lay.boards.forEach((b, n) => {
       go(b, 0.3, 0.13);
       const { g, m } = this.slab(n),
-        k = b.v - 1,
+        k =
+          (b.w = b.quiet
+            ? this.still
+              ? +(b.due && b.on)
+              : Math.max(
+                  0,
+                  Math.min(
+                    b.v,
+                    (b.w ?? 0) + (b.due && b.on ? dt / 0.3 : -dt / 0.13),
+                  ),
+                )
+            : b.v) - 1,
         // It swings down on its hinge, a little too far, and back.
         open = 1 + 2.2 * k * k * k + 1.2 * k * k;
-      g.visible = b.v > 0.01;
+      g.visible = b.w > 0.01;
       g.position.set(0, this.lay.h - b.y, 0);
       g.rotation.x = (1 - open) * 1.5;
       m.scale.set(this.lay.w, Math.max(1, b.h), THICK);
@@ -349,7 +362,7 @@ export class Sign {
     });
     for (const b of this.lay.bits) {
       // Words on a board wait until it hangs, but not longer.
-      if (b.board && b.on && b.board.v < 0.4) b.v = 0;
+      if (b.board && !b.board.quiet && b.on && b.board.v < 0.4) b.v = 0;
       else go(b, 0.13, 0.06);
     }
     for (const l of this.letters) {
