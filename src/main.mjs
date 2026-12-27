@@ -386,7 +386,7 @@ function timing(s, way) {
           ...(s.lit[b.turn]?.each ?? []),
           ...(b.entry ? [] : [...b.lit].map((i) => [i, lin(b.hot)])),
         ]),
-        hue: b.entry ? null : lin(b.hot),
+        hue: b.entry && b.el.dataset.hue === undefined ? null : lin(b.hot),
       };
   return true;
 }
@@ -590,7 +590,7 @@ function measure() {
         (s.groups.length === 1 && TRIM[s.groups[0]]) ||
         // The letters hang over its edge here and there, so it has to stand out from them.
         (dark
-          ? mix(s.c.g, "#000000", 0.55)
+          ? mix(s.c.g, "#000000", 0.42)
           : s.look === "tools"
             ? WHITE
             : CREAM),
@@ -1805,6 +1805,20 @@ const PART = {
 const links = Object.fromEntries(
   [...document.querySelectorAll("nav a")].map((a) => [a.hash.slice(1), a]),
 );
+// In the folded menu the topics stand under their chapter.
+for (const [part, list] of Object.entries(TOPICS)) {
+  const box = document.createElement("div");
+  box.className = "subs";
+  for (const [name, id] of list)
+    if (id !== part) {
+      const a = document.createElement("a");
+      a.href = "#" + id;
+      a.textContent = name;
+      box.append(a);
+    }
+  // The first group of tools has the address of the chapter.
+  links[part].after(box);
+}
 // How much of the page has been seen: one line for all of it.
 let shown_ = -1;
 function progress() {
@@ -1825,6 +1839,15 @@ function fill({ s, k, from, to }) {
   if (b && b.entry.v > 0.9 && s.n > 1) {
     const u = cl((scrollY - from) / (to - from), 0, 1);
     is = `opacity:1;color:${b.inks[1]};width:${l.w}px;transform:translate(${(l.x - l.w / 2).toFixed(1)}px,${(l.foot - l.h + b.y + b.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
+  } else if (
+    l &&
+    !s.boards.some((q) => q.entry) &&
+    s === goal.s &&
+    sign.show > 0.9
+  ) {
+    // Where nothing opens, the plank under the heading fills.
+    const u = to > from ? cl((scrollY - from) / (to - from), 0, 1) : 1;
+    is = `opacity:1;color:${l.ink};width:${l.w + 2 * l.out}px;transform:translate(${(l.x - l.w / 2 - l.out).toFixed(1)}px,${(l.foot - l.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
   }
   if (is !== filled) $("fill").style.cssText = filled = is;
 }
@@ -2867,9 +2890,22 @@ function guide(s, on) {
     Object.assign(tour, {
       s,
       t: clock + 0.5,
+      y: scrollY,
+      own: false,
       all: [...s.copy.querySelectorAll(".job [data-t]")],
     });
-  const n = Math.floor((clock - tour.t) / 0.7),
+  // By itself it goes through all tools once. Whoever scrolls on moves it by hand: every notch leads to the next tool.
+  if (clock < tour.t) tour.y = scrollY;
+  else if (Math.abs(scrollY - tour.y) > 24) tour.own = true;
+  const { from, to } = goal.b,
+    n = tour.own
+      ? Math.min(
+          tour.all.length - 1,
+          Math.floor(
+            cl((scrollY - from) / (to - from), 0, 1) * tour.all.length,
+          ),
+        )
+      : Math.floor((clock - tour.t) / 0.7),
     li = (fromList < 0 && tour.all[n]) || null;
   if (li !== tour.li) {
     tour.li?.classList.remove("hot");
@@ -3000,6 +3036,11 @@ const seen = (i, side) => {
   const [x, y] = sideAt(i, side);
   return x > 4 && x < W - 4 && y > 4 && y < H - 4 && pick(x, y) === i;
 };
+// A block on the screen, as [left, top, right, bottom].
+const around = (i, e) => {
+  const [x, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
+  return [x - e, y - e, x + e, y + e];
+};
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
@@ -3007,10 +3048,21 @@ function signpost(now) {
     for (const n of now) n.a.classList.add("on");
     posted = now;
   }
-  crew.names = [];
+  // In the toolkit every block of the present group has something to show.
+  crew.names =
+    goal.s.look === "tools" && goal.s.groups.length && S.T === goal.T && !S.leg
+      ? ids
+          .filter((i) => goal.s.groups.includes(grid[i]))
+          .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
+      : [];
   if (!now.length) return;
   const put = [];
   for (const n of now) {
+    const short = [...n.own].every((i) => goal.s.lit[goal.b.k]?.has.has(i));
+    if (n.a.lastChild.nodeType === 1 && short !== n.short) {
+      n.a.classList.toggle("short", (n.short = short));
+      n.w = 0;
+    }
     if (!n.w) [n.w, n.h] = [n.a.offsetWidth, n.a.offsetHeight];
     let l = 1e9,
       R = -1e9,
@@ -3114,7 +3166,11 @@ function signpost(now) {
       `${Math.atan2(to[1], to[0]).toFixed(3)}rad`,
     );
   }
-  crew.names = taken.slice(1);
+  // Robots stand neither behind a name nor in front of the block it points at.
+  crew.names = [
+    ...taken.slice(1),
+    ...put.flatMap(({ n, e }) => (n.end ? [around(n.end[0], e * 0.5)] : [])),
+  ];
 }
 
 // ---- Hands on

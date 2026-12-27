@@ -470,6 +470,7 @@ const jobs = {
     const p = await open({ ...desk, reducedMotion: "reduce" });
     for (const i of ["top", "ai-work", "skills-ai", "cars"]) {
       await p.evaluate((i) => test.go(i), i);
+      await p.waitForFunction(() => test.settled());
       await p.waitForTimeout(500);
       const a = await p.screenshot();
       await p.waitForTimeout(600);

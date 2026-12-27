@@ -45,12 +45,13 @@
         <h1><span>Jake Castillo,</span> <span>Software Engineer</span></h1>
         <div class="copy">
           <p class="who">
-            {icon:map-pin}Honolulu, Hawaiʻi. Engineering since January 2020.
+            {icon:map-pin}Honolulu, Hawaiʻi. Engineering since
+            January&nbsp;2020.
           </p>
           <p class="lead">
             I build cloud applications and the pipelines that check and ship
             them. I work in DevSecOps now, after software engineering,
-            architecture and tech-lead work.
+            architecture and <span class="one">tech-lead</span> work.
           </p>
           <p class="hint">
             These 64 blocks are my tools. Scroll to see what they build.
@@ -120,7 +121,7 @@
       id="architecture"
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0,2|rack|existing applications;1|cloud|cloud infrastructure;2|up down|third-party services"
+      data-notes="0,2|rack|existing applications;0|down|services and data models;1|cloud|cloud infrastructure;2|up|third-party services"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -132,7 +133,7 @@
           <ul>
             <li class="fact" data-at="1" data-paint="cloud rack">
               <h3>Services and data models</h3>
-              <p class="bit" data-at="1" data-only data-lit="rack">
+              <p class="bit" data-at="1" data-only data-lit="rack down">
                 I start with what has to keep working, and build services and
                 data models around it.
               </p>
@@ -145,7 +146,7 @@
             </li>
             <li class="fact" data-at="1" data-paint="cloud up">
               <h3>Integrations with outside services</h3>
-              <p class="bit" data-at="3" data-only data-lit="up down">
+              <p class="bit" data-at="3" data-only data-lit="up rack">
                 I connect existing applications with third-party services and
                 coordinate the work with outside vendors.
               </p>
@@ -278,7 +279,7 @@
     <section
       id="lead-work"
       data-b="crane"
-      data-notes="0|load|requirements;1|base|code review;2|cab|guiding"
+      data-notes="0|load|requirements;0|jib|guidance;1|base|code review;1|weight|documentation;2|cab|guiding"
     >
       <span class="was" id="leadership"></span
       ><span class="was" id="handoff"></span
@@ -302,7 +303,7 @@
                 code review and owned the technical documentation.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="crane cab">
+            <li class="fact" data-at="1" data-paint="crane cab" data-hue>
               <h3>Guiding developers and releases</h3>
               <p class="bit" data-at="3" data-only data-lit="mast cab peak">
                 I’ve guided other developers and managed releases of services
@@ -415,12 +416,20 @@
         <h2><span>Build it</span></h2>
         <div class="copy">
           <p class="label">{icon:code}Languages, frameworks and data</p>
-          <p class="lead job">
-            For interfaces I use {tool:TypeScript}, {tool:React}, {tool:Next.js}
-            and {tool:Tailwind CSS}. For services, {tool:Node.js} and
-            {tool:Python}. For data, {tool:PostgreSQL}, {tool:Prisma} and
-            {tool:SQL}.
-          </p>
+          <div class="kit job">
+            <p>
+              <b>Interfaces</b>
+              <span
+                >{tool:TypeScript}, {tool:React}, {tool:Next.js}, {tool:Tailwind
+                CSS}</span
+              >
+            </p>
+            <p><b>Services</b> <span>{tool:Node.js}, {tool:Python}</span></p>
+            <p>
+              <b>Data</b>
+              <span>{tool:PostgreSQL}, {tool:Prisma}, {tool:SQL}</span>
+            </p>
+          </div>
           <p class="also">
             Also: {tool:JavaScript}, {tool:Go}, {tool:C#}, {tool:Rust},
             {tool:Redis}, {tool:Vue}<span class="more"
@@ -446,12 +455,20 @@
         <h2><span>Run it</span></h2>
         <div class="copy">
           <p class="label">{icon:cloud}Cloud and infrastructure</p>
-          <p class="lead job">
-            For the cloud I use {tool:AWS} with {tool:EKS}, {tool:Lambda} and
-            {tool:S3}, described in {tool:Terraform}. For containers,
-            {tool:Docker}, {tool:Kubernetes} and {tool:Helm}. For automation,
-            {tool:GitHub Actions}.
-          </p>
+          <div class="kit job">
+            <p>
+              <b>Cloud</b>
+              <span>{tool:AWS}, {tool:EKS}, {tool:Lambda}, {tool:S3}</span>
+            </p>
+            <p>
+              <b>Containers</b>
+              <span>{tool:Docker}, {tool:Kubernetes}, {tool:Helm}</span>
+            </p>
+            <p>
+              <b>Automation</b>
+              <span>{tool:Terraform}, {tool:GitHub Actions}</span>
+            </p>
+          </div>
           <p class="also">
             Also: {tool:Azure}, {tool:Vercel}, {tool:Serverless}, {tool:GitOps}.
           </p>
@@ -471,15 +488,22 @@
           <p class="label">
             {icon:check-circle}Testing and engineering practices
           </p>
-          <p class="lead job">
-            For tests I use {tool:Vitest} and {tool:Playwright}, for load
-            {tool:k6}, and to see how an application behaves {tool:Prometheus}
-            and {tool:Grafana}. {tool:CI/CD} runs the checks on every change.
-          </p>
-          <p class="also">
-            The practices behind it: {tool:IaC}, {tool:Observability},
-            {tool:Agile / Scrum}.
-          </p>
+          <div class="kit job">
+            <p>
+              <b>Tests</b>
+              <span>{tool:Vitest}, {tool:Playwright}, {tool:k6}</span>
+            </p>
+            <p>
+              <b>Monitoring</b> <span>{tool:Prometheus}, {tool:Grafana}</span>
+            </p>
+            <p>
+              <b>Practices</b>
+              <span
+                >{tool:CI/CD}, {tool:IaC}, {tool:Observability}, {tool:Agile /
+                Scrum}</span
+              >
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -494,15 +518,18 @@
         <h2><span>Secure it</span></h2>
         <div class="copy">
           <p class="label">{icon:shield-check}Security and governance</p>
-          <p class="lead job">
-            I work with checks for the code, {tool:SAST / Secret Scanning}, for
-            the infrastructure, {tool:IaC Security}, and for dependencies,
-            {tool:Supply-Chain Security}. Rules are written down as
-            {tool:Policy-as-Code}.
-          </p>
-          <p class="also">
-            Around them: {tool:DevSecOps}, {tool:Cloud Security}, {tool:GRC}.
-          </p>
+          <div class="kit job">
+            <p><b>Code</b> <span>{tool:SAST / Secret Scanning}</span></p>
+            <p>
+              <b>Infrastructure</b>
+              <span>{tool:IaC Security}, {tool:Cloud Security}</span>
+            </p>
+            <p><b>Dependencies</b> <span>{tool:Supply-Chain Security}</span></p>
+            <p>
+              <b>Practices</b>
+              <span>{tool:DevSecOps}, {tool:Policy-as-Code}, {tool:GRC}</span>
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -517,12 +544,23 @@
         <h2><span>Bring in AI</span></h2>
         <div class="copy">
           <p class="label">{icon:robot}AI and agent tooling</p>
-          <p class="lead job">
-            For {tool:LLM Integration} I’ve used models from {tool:OpenAI},
-            {tool:Anthropic / Claude} and {tool:NVIDIA Nemotron}, with the
-            {tool:Vercel AI SDK} and {tool:Pydantic}. I also build
-            {tool:Multi-agent Systems}.
-          </p>
+          <div class="kit job">
+            <p>
+              <b>Models</b>
+              <span
+                >{tool:OpenAI}, {tool:Anthropic / Claude}, {tool:NVIDIA
+                Nemotron}</span
+              >
+            </p>
+            <p>
+              <b>Libraries</b>
+              <span>{tool:Vercel AI SDK}, {tool:Pydantic}</span>
+            </p>
+            <p>
+              <b>What I build</b>
+              <span>{tool:LLM Integration}, {tool:Multi-agent Systems}</span>
+            </p>
+          </div>
         </div>
       </div>
     </section>

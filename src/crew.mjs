@@ -797,6 +797,8 @@ export class Crew {
     m.squash = 1;
   }
   *hop(m, high = 0.42) {
+    // Next to the words only a small one, so that nobody jumps in front of them.
+    if (!m.on && !this.clears(m.x, m.z)) high = 0.08;
     yield* this.leap(m, () => [m.x, m.on ? m.y : 0, m.z], high, 0.34);
   }
   // The odd shortcut under the floor.
@@ -1505,7 +1507,8 @@ export class Crew {
     m.busy = true;
     const side = this.spot(m, o.x + (m.x > o.x ? 1.2 : -1.2), o.z, 1);
     if (side) yield* this.walk(m, ...side, { easy: true });
-    if (!this.meets(m, o)) {
+    // Up there it would be in front of words that it does not cover from the floor.
+    if (!this.meets(m, o) || !this.clears(o.x, o.z)) {
       m.busy = false;
       return;
     }
@@ -1520,7 +1523,7 @@ export class Crew {
     yield* this.leap(m, top, 0.9, 0.42);
     m.on = top;
     const end = this.spot(o, -o.x * 0.7, Math.max(o.z, 1), 0.3);
-    if (end) {
+    if (end && this.clears(...end)) {
       const w = this.walk(o, ...end, { pace: 2.4, easy: true });
       let dt = 0.016;
       while (!w.next(dt).done) {

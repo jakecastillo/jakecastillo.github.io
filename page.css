@@ -327,6 +327,38 @@ h3 {
   outline: 2px solid #14141a;
   outline-offset: -1px;
 }
+/* What a kind of work needs, one line for each part of it. */
+.kit p {
+  display: grid;
+  grid-template-columns: 6.6em minmax(0, 1fr);
+  gap: 0.6em;
+  margin: 0 0 0.45em;
+  line-height: 1.5;
+}
+.kit p b {
+  font-weight: 500;
+}
+.one {
+  white-space: nowrap;
+}
+.mouse,
+.finger {
+  visibility: inherit !important;
+}
+.finger {
+  display: none;
+}
+@media (hover: none) {
+  .finger {
+    display: inline;
+  }
+  .mouse {
+    display: none;
+  }
+}
+.subs {
+  display: none;
+}
 .also {
   font-size: 0.86em;
   line-height: 1.6;
@@ -669,6 +701,13 @@ html.live {
   height: var(--line);
   background: #14141a;
 }
+/* Nothing in the scene lies over the open menu. */
+.live:has(#panel.open) :is(#tag, #names) {
+  visibility: hidden;
+}
+.live:has(#panel.open) #names .on {
+  visibility: inherit;
+}
 #names {
   display: none;
 }
@@ -732,6 +771,10 @@ html.live {
     linear-gradient(#14141a 0 0) 0 50% / 100% 2px no-repeat;
   transform-origin: 0 50%;
   transform: rotate(var(--way));
+}
+/* The open entry says the rest. */
+#names .short :is(b, i) {
+  display: none;
 }
 .live #names .loose::before {
   opacity: 0;
@@ -832,6 +875,21 @@ html.live {
   }
   .js #panel.open {
     display: flex;
+  }
+  /* Under each chapter its topics, so every place is two taps away. */
+  .js #panel .subs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+    max-width: 310px;
+    margin: -6px 0 6px;
+    padding-left: 14px;
+    border-left: 2px solid #ffffff55;
+    font-size: 0.88em;
+    font-weight: 500;
+  }
+  .js #panel .subs a {
+    padding: 9px 0;
   }
   .js #panel nav {
     flex-direction: column;
