@@ -212,6 +212,8 @@ export class Crew {
   // The view the camera is settling on decides which patches of floor are off screen, in front of words or behind blocks.
   survey(project, W, H, words, blocks, keep) {
     this.project = project;
+    // While a topic changes, the old words are still going as the new ones come.
+    this.past = this.words ?? [];
     this.words = words;
     this.screen = [W, H];
     const veil = this.veil;
@@ -570,7 +572,8 @@ export class Crew {
     );
   }
   // A good place to stand: in full view, off the words, clear of the others and near "x, z".
-  spot(m, x, z, far = 0.35) {
+  // "ok" can rule out parts of the screen, from left to right.
+  spot(m, x, z, far = 0.35, ok = null) {
     let best = -1,
       cost = 1e9;
     for (let c = 0; c < CELLS; c++) {
@@ -581,6 +584,7 @@ export class Crew {
       let q = Math.hypot(a - x, b - z) * far * 3;
       if (q >= cost) continue;
       const [sx, sy] = this.project(this.v.set(a, 0.5, b));
+      if (ok && !ok(sx)) continue;
       for (const o of this.all) {
         if (o === m || o.on) continue;
         const [ox, oz] = o.dest || [o.x, o.z],
@@ -1640,10 +1644,28 @@ export class Crew {
   }
   // Whoever would fall through the words on its way down jumps clear of them instead.
   beyond(m) {
-    if (this.still || !this.project || !this.solid || this.clears(m.x, m.z))
-      return null;
-    const to = this.spot(m, m.x, m.z);
+    if (this.still || !this.project || !this.solid) return null;
+    // Everything between here and the floor counts, not only the place it would land on.
+    const at = (x, y, z) => this.project(this.v.set(x, y, z)),
+      [a, top] = at(m.x, m.y, m.z),
+      [, foot] = at(m.x, 0, m.z),
+      e = this.size(m.x, m.z) * 0.7,
+      under = [...this.past, ...this.words].filter(
+        (w) =>
+          a > w[0] - e && a < w[2] + e && foot > w[1] && top - e < w[3] + 4,
+      );
+    if (!under.length) return null;
+    const l = Math.min(...under.map((w) => w[0])) - e,
+      r = Math.max(...under.map((w) => w[2])) + e,
+      to =
+        this.spot(m, m.x, m.z, 0.35, (x) => x < l || x > r) ||
+        (this.clears(m.x, m.z) ? null : this.spot(m, m.x, m.z));
     return to && { from: [m.x, m.z], to };
+  }
+  // The new words are known: whoever is on the way down looks again where to land.
+  reland() {
+    for (const m of this.all)
+      if (m.down) m.down = { t: 0, y: m.y, ...this.beyond(m) };
   }
   // The words change while the build stays: whatever was planned for the old view is off.
   clear() {
@@ -1887,8 +1909,8 @@ export class Crew {
       }
       if (m.down) {
         const d = m.down;
-        d.t = Math.min(1, d.t + dt / (d.to ? 0.46 : 0.36));
-        m.y = d.y * (1 - d.t * d.t);
+        d.t = Math.min(1, d.t + dt / (d.to ? 0.6 : 0.36));
+        m.y = d.y * (1 - (d.to ? Math.max(0, (d.t - 0.4) / 0.6) : d.t) ** 2);
         if (d.to) {
           // Sideways first, then down.
           const k = 1 - (1 - d.t) ** 2.4;

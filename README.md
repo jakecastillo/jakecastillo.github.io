@@ -20,25 +20,25 @@ npm start        # builds dist/index.html and opens it
 
 ## How it works
 
-| Path                                 | What it does                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------- |
-| `index.html`                         | All the words, in order, as a plain page                                              |
-| `page.css`                           | What both views share, and the layout of the scene (`.live`)                          |
-| `text.css`                           | The text page: a poster in the colours of the scene                                   |
-| `draw.mjs`                           | Draws the builds as flat pictures for the text page, from the same data               |
-| `src/main.mjs`                       | Layout, camera, scrolling, looks, and the movement from build to build                |
-| `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates               |
-| `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                       |
-| `src/crew.mjs`                       | The robots: finding their way, and their jobs                                         |
-| `src/builds.mjs`                     | What the builds are made of and what their parts are called; no graphics              |
-| `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                              |
-| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners               |
-| `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand            |
-| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                      |
-| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                        |
-| `plan/figures.json`                  | Builds that were drawn block by block: the laptop, the lighthouse and the table       |
-| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart in the order of the jobs |
-| `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)             |
+| Path                                 | What it does                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `index.html`                         | All the words, in order, as a plain page                                                 |
+| `page.css`                           | What both views share, and the layout of the scene (`.live`)                             |
+| `text.css`                           | The text page: a poster in the colours of the scene                                      |
+| `draw.mjs`                           | Draws the builds as flat pictures for the text page, from the same data                  |
+| `src/main.mjs`                       | Layout, camera, scrolling, looks, and the movement from build to build                   |
+| `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates                  |
+| `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                          |
+| `src/crew.mjs`                       | The robots: finding their way, and their jobs                                            |
+| `src/builds.mjs`                     | What the builds are made of and what their parts are called; no graphics                 |
+| `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                                 |
+| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners                  |
+| `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand               |
+| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                         |
+| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                           |
+| `plan/figures.json`                  | Builds that were drawn block by block: the laptop, the lighthouse, the car and the table |
+| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart in the order of the jobs    |
+| `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)                |
 
 **Physics** runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates the motion exactly, in a minute or two, and reports any moment where two blocks overlap.
 

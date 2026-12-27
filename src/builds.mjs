@@ -75,7 +75,6 @@ export const paint = {
     ai: ["#ffd84d", 0.25],
     drive: ["#1f9a86", 0],
     file: ["#f2ece0", 0],
-    files: ["#f2ece0", 0],
   },
   lock: { body: ["#ffc233", 0], key: ["#2b2b3a", 0], shackle: ["#dfe2ea", 0] },
   gate: {
@@ -126,11 +125,12 @@ export const paint = {
   },
   car: {
     wheel: ["#2b2b3a", 0],
-    floor: ["#2b2b3a", 0],
     paint: ["#f4532e", 0],
-    cabin: ["#f4532e", 0],
+    roof: ["#f4532e", 0],
     glass: ["#3c5fa8", 0],
     wing: ["#2b2b3a", 0],
+    lip: ["#2b2b3a", 0],
+    pipe: ["#e6e5e8", 0],
     lamp: ["#ffe9a8", 0.9],
     tail: ["#c92a1c", 0.5],
   },

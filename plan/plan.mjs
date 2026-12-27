@@ -147,30 +147,7 @@ export const FIG = {
     ...box(-1, 7, -1.5, 3, 1, 2, "sign"),
     { p: [-1, 4.55, 1], q: aa(0, 0, 1, 0.12), t: "stick" },
   ],
-  car: [
-    ...[
-      [-2.5, -1.5],
-      [-2.5, 1.5],
-      [2.5, -1.5],
-      [2.5, 1.5],
-    ].map(([x, z]) => ({ p: [x, 0.5, z], q: I, t: "wheel" })),
-    ...box(-1.5, 0.12, -0.5, 4, 1, 2, "floor"),
-    ...box(-3.5, 1.12, -1.5, 8, 1, 4, "paint"),
-    ...box(-1.5, 2.12, -1.5, 3, 1, 4, "cabin"),
-    // The windscreen stands flush with the roof; the side windows are part of the cabin.
-    ...box(1.52, 2.12, -1.5, 1, 1, 4, "glass"),
-    ...row(4, (n) => ({ p: [-3.55, 2.62, n - 1.5], q: I, t: "wing" })),
-  ].map((b) =>
-    b.t === "paint" && b.p[0] > 3.4 && Math.abs(b.p[2]) > 1
-      ? { ...b, t: "lamp" }
-      : b.t === "paint" && b.p[0] < -3
-        ? { ...b, t: "tail" }
-        : b.t === "cabin" && Math.abs(b.p[2]) > 1 && b.p[0] > -1
-          ? { ...b, t: "glass" }
-          : b.t === "paint" || b.t === "cabin"
-            ? { ...b, q: b.p[2] > 1 ? FRONT : TOP }
-            : b,
-  ),
+  car: drawn("car"),
 };
 // Two banks that are simply there, a deck between two gates, and a middle that nothing holds up from below.
 FIG.bridge = [
@@ -613,7 +590,9 @@ for (let T = 0; T <= total; T += 1 / 1009) {
       deep,
       deepest((i) => poseAt(M, T, i)),
     );
-  } else bad++;
+  } else {
+    if (!bad++) console.log("first overlap at", T.toFixed(3), c);
+  }
 }
 console.log({
   total,

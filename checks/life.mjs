@@ -201,7 +201,7 @@ const jobs = {
   async linked() {
     const left = [
       [":~:text=Honolulu", "top"],
-      [":~:text=existing%20systems", "work"],
+      [":~:text=infrastructure%20and%20integrations", "work"],
       [":~:text=evaluation%20tools", "ai-work"],
       [":~:text=stays%20practical", "security"],
       [":~:text=Prisma", "skills"],

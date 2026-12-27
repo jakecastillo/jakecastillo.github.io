@@ -2209,8 +2209,9 @@ function act(fig, i, p, q, k) {
     p[1] += (0.25 * Math.sin(Math.PI * over) - down) * k;
     p[2] += 0.4 * over * k;
   } else if (tag === "ring" || tag === "handle") {
-    // The glass comes a little closer to look.
-    p[2] += 0.3 * swing() * k;
+    // The glass waits beside the screen and slides over the part it looks at.
+    const u = cl(swing() / 0.4);
+    p[0] -= 2.25 * u * u * (3 - 2 * u) * k;
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
     p[2] += 0.35 * swing() * k;
@@ -3802,6 +3803,7 @@ function mode() {
     hand.c = null;
     enter(s, k);
     survey();
+    crew.reland();
     S.T = goal.T = s.T;
     crew.arrive();
     crew.place();
