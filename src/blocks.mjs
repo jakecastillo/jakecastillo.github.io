@@ -53,7 +53,7 @@ const paint = {
     hook: ["#dfe2ea", 0],
     load: ["#f2ece0", 0],
   },
-  spiral: {
+  stairs: {
     s0: ["#ffc233", 0],
     s1: ["#f4532e", 0],
     s2: ["#1f9a86", 0],
@@ -88,32 +88,27 @@ const paint = {
     tail: ["#c92a1c", 0.5],
   },
 };
-// The stair of the career is a time scale: each job has as many of its 32 steps as it lasted, from the first one at the bottom.
-const stair = [];
-let monthly = 1;
+// The stair of the career climbs from the first job at the bottom to the present one. Longer jobs have more steps, but none has so few that it could be missed. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
+const stair = [],
+  JOBS = [];
 {
-  const now = new Date(),
-    months = [
-      5,
-      2,
-      58,
-      Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8),
-    ],
-    all = months.reduce((s, m) => s + m),
-    ends = months.map(
-      (_, k) => (months.slice(0, k + 1).reduce((s, m) => s + m) / all) * 32,
-    );
-  monthly = 32 / all;
+  const now = new Date();
+  let half = 0;
+  for (const [from, long, room] of [
+    [0, 5, 4],
+    [6, 2, 4],
+    [12, 57, 16],
+    [69, Math.max(1, (now.getFullYear() - 2025) * 12 + now.getMonth() - 8), 8],
+  ]) {
+    JOBS.push({ from, long, half, room });
+    half += room;
+  }
   ids
-    .map((i) => [poseAt(M, 12, i)[0][1], i])
-    .sort((a, b) => a[0] - b[0])
+    .map((i) => [poseAt(M, 12, i)[0], i])
+    .sort(([a], [b]) => a[0] - b[0] || a[1] - b[1])
     .forEach(([, i], n) => {
-      const step = (n >> 1) + 0.5;
       stair[i] = n >> 1;
-      M.tags.spiral[i] = `s${Math.max(
-        0,
-        ends.findIndex((e) => step < e),
-      )}`;
+      M.tags.stairs[i] = `s${JOBS.findLastIndex((j) => j.half <= n >> 1)}`;
     });
 }
 // The colour of one part of a build.
@@ -129,13 +124,35 @@ export const partsOf = (build, names) =>
           const [, y, z] = poseAt(M, 7 + FIGS.indexOf("robot"), i)[0];
           return z > 0.4 && y > 2 && y < 5;
         }
+        // The arm it raises.
+        if (n === "hand")
+          return (
+            M.tags.robot[i] === "arm" &&
+            poseAt(M, 7 + FIGS.indexOf("robot"), i)[0][0] > 0
+          );
+        // The floors of the cube, counted from below.
+        if (build === "cube")
+          return Math.floor(poseAt(M, 0, i)[0][1]) === +n[1];
+        // Both ends of the conveyor belt.
+        if (n === "@first" || n === "@last") {
+          const x = poseAt(M, 7 + FIGS.indexOf(build), i)[0][0];
+          return (
+            M.tags[build][i] === "belt" && (n === "@last" ? x > 5 : x < -5)
+          );
+        }
         if (n[0] !== "@") return String(M.tags[build][i]) === n;
         const [y, m, half] = n.slice(1).split(/[-/]/).map(Number),
-          // Seven months of internships in 2020, then from 2021 on without a gap. December 2020 is the first step after them.
+          month = (y - 2020) * 12 + m - 1,
+          // What was between two jobs belongs to the first step of the next.
+          job = JOBS.find((j) => month < j.from + j.long) ?? JOBS.at(-1),
           step =
-            y < 2021
-              ? Math.ceil(7 * monthly)
-              : Math.floor((7 + (y - 2021) * 12 + m - 0.5) * monthly);
+            job.half +
+            Math.min(
+              job.room - 1,
+              Math.floor(
+                (Math.max(0, month + 0.5 - job.from) / job.long) * job.room,
+              ),
+            );
         return (
           stair[i] === step &&
           (half === undefined ||
@@ -150,7 +167,7 @@ export const FIGS = [
     "lock",
     "gate",
     "crane",
-    "spiral",
+    "stairs",
     "camera",
     "arcade",
     "car",

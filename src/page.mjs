@@ -68,8 +68,6 @@ $("copy").onclick = async () => {
     held = months(2025, 9),
     say = (n, unit) => `${n}\u00a0${unit}${n === 1 ? "" : "s"}`,
     years = Math.floor(held / 12);
-  $("years").textContent =
-    `${Math.floor(months(2020, 0) / 12)}+ years in engineering, since January 2020`;
   if (held > 0)
     $("tenure").textContent =
       ` (${[years && say(years, "year"), held % 12 && say(held % 12, "month")].filter(Boolean).join(", ")})`;

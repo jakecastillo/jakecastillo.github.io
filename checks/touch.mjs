@@ -57,7 +57,7 @@ const jobs = {
   async rush() {
     for (const [i, after] of [
       ["ai-work", "security"],
-      ["delivery", "leadership"],
+      ["delivery", "lead-work"],
     ]) {
       const p = await open(desk);
       await go(p, i);
@@ -85,7 +85,7 @@ const jobs = {
   async greet() {
     for (const [before, i] of [
       ["security", "delivery"],
-      ["person", "away"],
+      ["approach", "away"],
     ]) {
       const p = await open(desk);
       await go(p, before);
@@ -122,7 +122,7 @@ const jobs = {
   // The words change while one robot rides on another: both are free again, and nobody works with a rider on its head.
   async ride() {
     const p = await open(desk);
-    await go(p, "work");
+    await go(p, "architecture");
     await p.evaluate(() => {
       const c = test.crew;
       for (const m of c.all) c.stop(m);
@@ -145,13 +145,13 @@ const jobs = {
         requestAnimationFrame(look);
       };
       look();
-      test.go("existing");
+      test.go("ai-work");
     });
     need(
       await p
         .waitForFunction(
           () =>
-            test.id() === "existing" &&
+            test.id() === "ai-work" &&
             test.crew.all.every((m) => !m.rides && !(m.busy && !m.job)),
           null,
           { timeout: 6000 },
@@ -177,9 +177,9 @@ const jobs = {
     ]) {
       await go(p, "security");
       if (wait) {
-        await p.evaluate(() => test.go("work"));
+        await p.evaluate(() => test.go("games"));
         await p.waitForTimeout(wait);
-      } else await go(p, "work");
+      } else await go(p, "games");
       await p.evaluate(() => {
         const me = (window.falls = { n: 0 });
         let was = null;
@@ -203,7 +203,7 @@ const jobs = {
   },
   async mouse() {
     const p = await open(desk);
-    await go(p, "work");
+    await go(p, "architecture");
     await p.waitForTimeout(400);
     await p.mouse.click(...(await block(p)));
     await p.waitForTimeout(500);
@@ -250,8 +250,8 @@ const jobs = {
     const p = await open(desk);
     for (const [i, text, hash] of [
       ["work", "Architecture", "architecture"],
-      ["work", "Leadership", "lead-work"],
-      ["top", "Explore my work", "work"],
+      ["work", "Technical leadership", "lead-work"],
+      ["top", "See what I do", "work"],
     ]) {
       await go(p, i);
       await p.waitForTimeout(700);
@@ -270,8 +270,8 @@ const jobs = {
     }
     for (const [text, hash] of [
       ["Contact", "contact"],
-      ["Skills", "skills"],
-      ["Overview", "about"],
+      ["Toolkit", "skills"],
+      ["Career", "history"],
     ]) {
       await p.locator("nav a", { hasText: text }).click();
       await p.waitForTimeout(900);
@@ -371,7 +371,7 @@ const jobs = {
       !(await p.locator("nav a", { hasText: "Contact" }).isVisible()),
       "the menu stays open after a choice",
     );
-    await go(p, "work");
+    await go(p, "architecture");
     await p.waitForTimeout(400);
     await p.touchscreen.tap(...(await block(p)));
     await p.waitForTimeout(500);
@@ -432,7 +432,7 @@ const jobs = {
   },
   async calm() {
     const p = await open({ ...desk, reducedMotion: "reduce" });
-    for (const i of ["top", "ai", "skills-ai", "cars"]) {
+    for (const i of ["top", "ai-work", "skills-ai", "cars"]) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForTimeout(500);
       const a = await p.screenshot();
@@ -455,7 +455,7 @@ const jobs = {
       const p = await b.newPage({ ...options, javaScriptEnabled: false });
       await p.goto(url);
       need(
-        (await p.locator("section h1, section h2").count()) >= 30,
+        (await p.locator("section h1, section h2").count()) >= 20,
         `no JavaScript, ${name}: headings missing`,
       );
       need(

@@ -10,12 +10,12 @@ const touch = { isMobile: true, hasTouch: true },
   },
   one = [
     "top",
-    "background",
     "work",
-    "ai",
+    "architecture",
+    "ai-work",
     "security",
     "delivery",
-    "leadership",
+    "lead-work",
     "history",
     "approach",
     "away",
@@ -61,28 +61,40 @@ await Promise.all(
       await p.waitForTimeout(n ? 700 : 1300);
       const [l, t, r, u, words, near] = await p.evaluate((id) => {
         let a = [1e9, 1e9, -1e9, -1e9];
+        const each = [];
         // Blocks in the hands of a robot are on their way and do not count.
         const held = new Set([...test.crew.loads.values()].map((l) => l.id));
         for (let i = 0; i < 64; i++)
           for (let k = 0; k < 8 && !held.has(i); k++) {
+            if (!k) each.push([1e9, 1e9, -1e9, -1e9]);
             const [x, y] = test.toPx(
               [0, 1, 2].map(
                 (n) => test.data[i * 4 + n] + (k & (1 << n) ? 0.48 : -0.48),
               ),
             );
-            a = [
+            const add = (a) => [
               Math.min(a[0], x),
               Math.min(a[1], y),
               Math.max(a[2], x),
               Math.max(a[3], y),
             ];
+            a = add(a);
+            each[each.length - 1] = add(each.at(-1));
           }
         // Close views run off the screen on purpose: beside the words on the side away from them, below the words a little on both.
         const c = test.secs.find((s) => s.el.id === id).c,
           stack = test.mode().stack;
         return [
           ...a,
-          test.words(),
+          // A build across the whole screen may pass below the words, so there every block counts for itself.
+          test
+            .words()
+            .some((w) =>
+              (c.wide ? each : [a]).some(
+                ([l, t, r, u]) =>
+                  r > w[0] + 6 && l < w[2] - 6 && u > w[1] + 6 && t < w[3] - 12,
+              ),
+            ),
           stack
             ? c.close
               ? [0.05, 0.05]
@@ -105,12 +117,7 @@ await Promise.all(
       if (u > H) says.push(`past the bottom (${Math.round(u)} of ${H})`);
       const share = Math.max((r - l) / W, (u - t) / H);
       if (share < 0.19) says.push(`tiny (${share.toFixed(2)})`);
-      if (
-        words.some(
-          (w) => r > w[0] + 6 && l < w[2] - 6 && u > w[1] + 6 && t < w[3] - 12,
-        )
-      )
-        says.push("behind or across the words");
+      if (words) says.push("behind or across the words");
       if (says.length)
         bad.push(`${screen} ${i}, step ${n}: ${says.join("; ")}`);
     }

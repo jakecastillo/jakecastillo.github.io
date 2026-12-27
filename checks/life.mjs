@@ -93,7 +93,7 @@ const jobs = {
     const p = await (await b.newContext(desk)).newPage();
     await p.goto(url);
     await p.waitForFunction(() => window.ready);
-    await go(p, "ai");
+    await go(p, "ai-work");
     await p.evaluate(() => {
       const s = document.createElement("script");
       s.textContent = "someoneElsesFunction()";
@@ -118,7 +118,7 @@ const jobs = {
     );
     await p.evaluate(() => (test.crew.update = keep));
     await p.click("#plain");
-    await still(p, "ai", "back after an error");
+    await still(p, "ai-work", "back after an error");
     need(
       await p.evaluate(() => test.mode().live),
       "the scene cannot be switched on again after an error",
@@ -154,7 +154,7 @@ const jobs = {
     }
     // Back and forward across both kinds of page.
     await go(p, "top");
-    await p.locator(".on .now a", { hasText: "Explore my work" }).click();
+    await p.locator(".on .now a", { hasText: "See what I do" }).click();
     await p.waitForTimeout(400);
     await p.click("#plain");
     await p.waitForTimeout(250);
@@ -190,7 +190,7 @@ const jobs = {
     await p.waitForFunction(() => window.ready);
     await still(p, "games", "back from another page");
     const q = await open(desk);
-    await q.locator(".on .now a", { hasText: "Explore my work" }).click();
+    await q.locator(".on .now a", { hasText: "See what I do" }).click();
     await q.waitForTimeout(500);
     await go(q, "toolkit");
     await q.reload();
@@ -200,21 +200,24 @@ const jobs = {
   // Links to a phrase, as search engines make them, and links from before the redesign open the right section.
   async linked() {
     const left = [
-      [":~:text=Complex%20systems", "top"],
-      [":~:text=Community%20Innovation", "background"],
-      [":~:text=multi%2Dagent%20development", "ai"],
-      [":~:text=by%20design", "security"],
-      [":~:text=Terraform", "skills-cloud"],
-      [":~:text=handing%20over", "approach"],
+      [":~:text=Honolulu", "top"],
+      [":~:text=existing%20systems", "work"],
+      [":~:text=evaluation%20tooling", "ai-work"],
+      [":~:text=secure%20path", "security"],
+      [":~:text=Prisma", "skills-backend"],
+      [":~:text=Prove%20the%20unknown", "approach"],
       [":~:text=Photography", "away"],
       [":~:text=Fujifilm", "away"],
       [":~:text=Cars", "cars"],
       // The phrase counts, not the section that happened to be in the address when it was copied.
       ["work:~:text=Fujifilm", "away"],
       ["platforms", "architecture"],
-      ["applied-ai", "ai"],
+      ["applied-ai", "ai-work"],
       ["leadership-detail", "lead-work"],
       ["exp", "history"],
+      ["about", "work"],
+      ["existing", "architecture"],
+      ["person", "approach"],
       ["skills-cloud", "skills-cloud"],
     ];
     const lane = async () => {
@@ -286,11 +289,9 @@ const jobs = {
     // The cube of the overview is pulled apart, also without a journey to it, each time in its own way, and closed before and after.
     for (const [i, open_] of [
       ["top", false],
-      ["about", "core"],
-      ["background", "halves"],
-      ["experience", "floors"],
+      ["work", "floors"],
       ["security", false],
-      ["background", "halves"],
+      ["work", "floors"],
       ["top", false],
     ]) {
       await p.evaluate((i) => test.go(i), i);
@@ -300,7 +301,7 @@ const jobs = {
           .waitForFunction(
             ([i, open_]) =>
               test.id() === i &&
-              ["all", "halves", "core", "floors"].every(
+              ["all", "floors"].every(
                 (way) => test.apart[way] > 0.01 === (way === open_),
               ),
             [i, open_],
@@ -362,7 +363,7 @@ const jobs = {
   },
   async turn() {
     const t = await open({ viewport: { width: 820, height: 1180 }, ...touch });
-    for (const i of ["existing", "skills-delivery", "away"]) {
+    for (const i of ["architecture", "skills-delivery", "away"]) {
       await t.setViewportSize({ width: 820, height: 1180 });
       await t.waitForTimeout(500);
       await go(t, i);
@@ -370,7 +371,7 @@ const jobs = {
       await still(t, i, "tablet turned");
     }
     const p = await open(hand);
-    for (const i of ["credentials", "person"]) {
+    for (const i of ["credentials", "approach"]) {
       await go(p, i);
       await p.setViewportSize({ width: 760, height: 393 });
       await p.waitForTimeout(600);
@@ -534,7 +535,7 @@ const jobs = {
     await p.waitForTimeout(200);
     need(
       await p.evaluate(() =>
-        /6\+|7\+/.test(document.getElementById("years").textContent),
+        /year|month/.test(document.getElementById("tenure").textContent),
       ),
       "without WebGL the dates are not worked out",
     );
@@ -581,7 +582,7 @@ const jobs = {
   },
   async paper() {
     const p = await open(desk);
-    await go(p, "ai");
+    await go(p, "ai-work");
     const pages = (await p.pdf())
       .toString("latin1")
       .match(/\/Type\s*\/Page\b/g).length;
@@ -591,7 +592,7 @@ const jobs = {
       await p.evaluate(() => test.mode().live),
       "the scene does not return after printing",
     );
-    await still(p, "ai", "printing");
+    await still(p, "ai-work", "printing");
     const f = await open({ ...desk, forcedColors: "active" });
     need(
       !(await f.evaluate(() => test.mode().live)),
@@ -646,11 +647,11 @@ const jobs = {
     const calm = await open({ ...desk, reducedMotion: "reduce" });
     for (const q of [p, calm])
       for (const i of [
-        "experience",
+        "work",
         "security",
         "skills-backend",
         "security",
-        "experience",
+        "work",
         "ai-work",
       ]) {
         await q.evaluate((i) => test.go(i), i);
@@ -720,7 +721,7 @@ const jobs = {
     const c = await open({ ...desk, reducedMotion: "reduce" });
     need(
       !(await c.evaluate(() => {
-        test.go("work");
+        test.go("games");
         return document.querySelector(".hint.tap").offsetHeight;
       })),
       "reduced motion still offers knocking things over",
@@ -728,7 +729,7 @@ const jobs = {
   },
   async upset() {
     const p = await open(desk);
-    await go(p, "ai");
+    await go(p, "ai-work");
     await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
     await p.evaluate(() => test.kick());
     await p.waitForTimeout(600);

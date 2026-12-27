@@ -6,8 +6,8 @@ const touch = { isMobile: true, hasTouch: true },
     phone: { viewport: { width: 393, height: 760 }, ...touch },
   },
   lanes = [
-    ["top", "work", "ai", "security"],
-    ["delivery", "leadership", "history", "skills"],
+    ["top", "work", "ai-work", "security"],
+    ["delivery", "lead-work", "history", "skills"],
     ["skills-backend", "skills-ai", "skills-cloud", "approach"],
     ["away", "games", "cars", "contact"],
   ];

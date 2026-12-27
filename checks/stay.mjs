@@ -158,9 +158,9 @@ const jobs = list
   ? list.split(",").map((s, k) => lane(only, [s], k + 5))
   : [
       lane("desktop", ["skills-cloud", "ai-work", "history", "away"], 5),
-      lane("desktop", ["security", "engineer", "existing", "cars"], 6),
+      lane("desktop", ["security", "engineer", "architecture", "cars"], 6),
       lane("phone", ["history", "skills-cloud", "ai-work", "contact"], 7),
-      lane("phone", ["away", "security", "leadership", "existing"], 8),
+      lane("phone", ["away", "security", "lead-work", "architecture"], 8),
     ];
 await together(jobs);
 await b.close();

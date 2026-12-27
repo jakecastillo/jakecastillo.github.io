@@ -102,7 +102,7 @@ function robots(scene) {
         f((...a) => add(k, ...a), k);
       };
     let prop = null;
-    wear(["cloud", "crane"], (a) => {
+    wear(["cloud", "crane", "lock", "gate"], (a) => {
       a(disc, yel, 0, 0.53, 0, 0.42, 0.05, 0.42);
       a(disc, yel, 0, 0.62, 0, 0.31, 0.17, 0.31);
       a(cube, bone, 0, 0.71, 0, 0.12, 0.05, 0.5);
@@ -115,12 +115,7 @@ function robots(scene) {
       add(prop, cube, yel, 0.17, 0, 0, 0.34, 0.03, 0.1);
       add(prop, cube, red, -0.17, 0, 0, 0.34, 0.03, 0.1);
     });
-    wear(["lock", "gate"], (a) => {
-      a(cube, navy, 0, 0.56, -0.02, 0.62, 0.13, 0.5);
-      a(cube, ink, 0, 0.51, 0.3, 0.5, 0.04, 0.2);
-      a(cube, yel, 0, 0.57, 0.24, 0.12, 0.09, 0.02);
-    });
-    wear(["spiral"], (a) => {
+    wear(["stairs"], (a) => {
       a(cube, red, 0, -0.03, 0.29, 0.1, 0.09, 0.05);
       a(cube, red, -0.11, -0.03, 0.29, 0.13, 0.13, 0.04);
       a(cube, red, 0.11, -0.03, 0.29, 0.13, 0.13, 0.04);

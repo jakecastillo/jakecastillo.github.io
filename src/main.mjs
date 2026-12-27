@@ -67,6 +67,15 @@ const WHITE = "#fffdf8",
       p: 0.3,
       l: ["#fff1da", 2.6, 0.62],
     },
+    // The four floors of the cube, one for each kind of work.
+    floors: {
+      g: "#2440e0",
+      f: "#3350ef",
+      R: 8.4,
+      y: 0.6,
+      p: 0.24,
+      l: ["#fff1da", 2.6, 0.62],
+    },
     tools: {
       g: "#f2ece0",
       f: "#e4dac4",
@@ -118,6 +127,7 @@ const WHITE = "#fffdf8",
       l: ["#fff4e4", 2.4, 0.6],
       k: ["#6df0b2", 26, 0, 2.4, 0],
       right: true,
+      close: 0.96,
     },
     crane: {
       g: "#ef7a63",
@@ -127,14 +137,15 @@ const WHITE = "#fffdf8",
       p: 0.18,
       l: ["#fff4e4", 2.5, 0.62],
     },
-    spiral: {
+    stairs: {
       g: "#8ccbeb",
       f: "#a9dcf5",
-      R: 9,
-      y: 0.3,
-      p: 0.22,
+      R: 11,
+      y: -0.16,
+      p: 0.13,
       l: ["#fff4e4", 2.5, 0.62],
-      right: true,
+      // It climbs across the whole screen, from below the words to the other side.
+      wide: true,
     },
     almost: {
       g: "#b2e695",
@@ -283,7 +294,7 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
     turn: y === undefined ? undefined : +y,
     tip: p === undefined ? undefined : +p,
     apart: +(x || 0),
-    // How the opening cube comes apart here: "halves", hardware below and software above, "core", what is inside and what surrounds it, or "floors", one block first and then the plan it belongs to.
+    // How the opening cube comes apart here: "floors", or in all directions.
     see,
     // The last piece has the stage to itself.
     alone: el.dataset.alone !== undefined,
@@ -350,10 +361,7 @@ function timing(s, way) {
   if (way === "keep" && facts.length < 2) return false;
   if (/list|rows|lone/.test(way) && !entries) return false;
   s.slim = way === "rows";
-  s.focus =
-    (way === "focus" || way === "one") &&
-    facts.length > 1 &&
-    bits.some((b) => b.lead);
+  s.focus = (way === "focus" || way === "one") && facts.length > 1;
   if (way === "focus" && (!s.focus || entries)) return false;
   if (way === "one" && entries) return false;
   if (!early && Number.isNaN(first)) return false;
@@ -372,7 +380,7 @@ function timing(s, way) {
     if (/swap|focus/.test(way) && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
     if (!early && !g && !b.board && !b.title && !b.label) b.to_ = first - 1;
-    if (way === "one" && g && !b.head && !b.go)
+    if (way === "one" && (g || fact) && !b.head && !b.go)
       b.to_ = Math.min(
         ...bits
           .filter((q) => q.given - bare > g && !q.go && q.board !== b.board)
@@ -479,7 +487,6 @@ function measure() {
         hero && !stack ? cl(W * 0.42, 330, 640 + roomy * 160) : col,
       ),
       label = s.bits.find((b) => b.label),
-      last = s.head.textContent.trim().split(/\s+/).at(-1),
       most = small
         ? hero
           ? 60
@@ -514,8 +521,9 @@ function measure() {
     const good = ["all", "keep", "list"],
       any = [...good, "rows", "swap", "one", "lone"];
     const facts =
-      s.bits.some((b) => b.lead) &&
-      s.boards.filter((b) => !b.entry && b.lit).length > 1;
+      new Set(
+        s.boards.filter((b) => !b.entry && b.lit).map((b) => b.el.dataset.at),
+      ).size > 1;
     for (const [share, least, ways, rems] of stack
       ? [
           [0.36, 28, facts ? ["one"] : [], [1, 0.94]],
@@ -532,6 +540,7 @@ function measure() {
           [0.19, 24, any, [1, 0.94, 0.88]],
         ]
       : [
+          [0, 46, s.c.wide ? ["lone"] : [], [1, 0.94]],
           [0, 46, facts ? ["focus"] : [], [1, 0.94]],
           [0, 34, facts ? ["focus"] : [], [1, 0.94, 0.88]],
           [0, 46, ["all"], [1, 0.94]],
@@ -567,7 +576,11 @@ function measure() {
           // The topic stands on the plank, clear of the tails of the letters above it.
           f.rise =
             tall +
-            (/[gjpqy,]/.test(last) ? f.size * 0.21 : tall ? 4 : f.size * 0.12);
+            (/[gjpqy,]/.test(f.lines.at(-1))
+              ? f.size * 0.21
+              : tall
+                ? 4
+                : f.size * 0.12);
           found = { rem, way, flow, depth, f, h };
         }
       if (found) break;
@@ -665,6 +678,10 @@ function measure() {
       s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
       l.base = top + l.total;
+    } else if (s.c.wide) {
+      s.view = [0.5, (H + top) / 2 / H, 0.9, (H - top - 60) / H];
+      l.x = side + l.w / 2;
+      l.base = top + l.total;
     } else {
       const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
         left = !s.c.right,
@@ -691,11 +708,9 @@ const S = { T: 0, f: 0, leg: null },
   // How far the opening cube is open, in each of its ways.
   apart = {
     all: 0,
-    halves: 0,
-    core: 0,
     floors: 0,
     get v() {
-      return Math.max(this.all, this.halves, this.core, this.floors);
+      return Math.max(this.all, this.floors);
     },
   },
   // How far the other pieces have stepped back from the last one.
@@ -958,24 +973,19 @@ const posesAt = (T, v) => {
   all.forEach(([p], i) => stepBack(p, i, T, v));
   return all;
 };
-// Opens the cube: every block away from every other, or the upper half from the lower one.
+// Opens the cube: every block away from every other, or every floor from the next.
 // Every way only takes blocks further from each other, so while one follows another nothing can touch.
-const spread = (p, { all, halves, core, floors }) => {
-  const [x, y, z] = p,
-    // The eight blocks in the middle rise with the shell around them, but stay together.
-    inner = Math.max(Math.abs(x), Math.abs(y - 2), Math.abs(z)) < 1;
-  p[0] += x * (all + (inner ? 0 : core));
-  p[2] += z * (all + (inner ? 0 : core));
-  p[1] +=
-    (y - 0.5) * (all + floors) +
-    (inner ? 1.5 : y - 0.5) * core +
-    (y > 2 ? halves * 4.4 : 0);
+const spread = (p, { all, floors }) => {
+  const [x, y, z] = p;
+  p[0] += x * all;
+  p[2] += z * all;
+  p[1] += (y - 0.5) * (all + floors);
 };
 // How far the blocks move apart where constraints are told from assumptions.
 const SORT = 0.16;
 // The amounts for a section, or for the closed cube.
 const openAs = (s) => {
-  const to = { all: 0, halves: 0, core: 0, floors: 0 };
+  const to = { all: 0, floors: 0 };
   if (s?.apart) to[s.see || "all"] = s.apart;
   return to;
 };
@@ -984,7 +994,7 @@ const posesFor = (s) => {
   const all = posesAt(Math.round(s.T), +s.alone);
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
   // This one opens at its first step, and the camera keeps the room for that.
-  if (s.el.id === "person")
+  if (s.el.id === "approach")
     for (const [p] of all) spread(p, { ...openAs(null), all: SORT });
   return all;
 };
@@ -1649,13 +1659,11 @@ function finish() {
 }
 
 // ---- A new message
-let entered = 0;
 function enter(s, k = 0) {
   const old = goal.s,
     c = s.c,
     dur = still ? 1 : 1100;
   goal.s = s;
-  entered = time;
   crew.sign = null;
   asked = null;
   tapped.until = 0;
@@ -1717,33 +1725,26 @@ function enter(s, k = 0) {
 }
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
-  about: [
-    ["Beyond the screen", "about"],
-    ["A computer engineer", "background"],
-    ["From implementation to architecture", "experience"],
-  ],
   work: [
-    ["Experience in practice", "work"],
-    ["Architecture", "existing", "architecture"],
-    ["AI & apps", "ai", "ai-work"],
-    ["Security", "security"],
+    ["What I do", "work"],
+    ["Architecture", "architecture"],
+    ["Applications & AI", "ai-work"],
     ["Delivery", "delivery"],
-    ["Leadership", "leadership", "lead-work"],
+    ["Security", "security"],
+    ["Technical leadership", "lead-work"],
   ],
   history: [
-    ["Work history", "history"],
-    ["Technical foundations", "credentials"],
+    ["Career", "history"],
+    ["Credentials", "credentials"],
   ],
   skills: secs
     .filter((s) => /^(skills|toolkit)/.test(s.el.id))
     .map((s) => [
-      s.i && s.el.id === "skills"
-        ? "Tools I work with"
-        : s.head.textContent.trim().replace(/\s+/g, " ").replace(/\.$/, ""),
+      s.head.textContent.trim().replace(/\s+/g, " ").replace(/\.$/, ""),
       s.el.id,
     ]),
   approach: [
-    ["About me", "approach", "person"],
+    ["How I work", "approach"],
     ["Photography", "away"],
     ["Video games", "games"],
     ["Cars", "cars"],
@@ -1812,47 +1813,25 @@ function ticks(k) {
       e.classList.toggle("on", n <= +b.dataset.from + k),
     );
 }
+// The chapter of every section, and of the entry in the career that has an address of its own.
 const PART = {
-  architecture: "work",
-  ai: "work",
-  security: "work",
-  delivery: "work",
-  leadership: "work",
-  "ai-work": "work",
-  "lead-work": "work",
   beginning: "history",
-  credentials: "history",
-  experience: "about",
-  background: "about",
-  away: "approach",
-  person: "approach",
+  ...Object.fromEntries(
+    Object.entries(TOPICS).flatMap(([part, list]) =>
+      list.flatMap(([, ...own]) => own.map((id) => [id, part])),
+    ),
+  ),
 };
 const links = Object.fromEntries(
   [...document.querySelectorAll("nav a")].map((a) => [a.hash.slice(1), a]),
 );
-// How much of the page has been seen: a line under every chapter that fills, and on phones one line for all of it.
-let spans = null,
-  shown_ = "";
+// How much of the page has been seen: one line for all of it.
+let shown_ = -1;
 function progress() {
-  if (!spans) {
-    const first = Object.keys(links)
-      .map((id) => [id, secs.find((s) => s.el.id === id)?.top])
-      .filter(([, y]) => y !== undefined)
-      .sort((a, b) => a[1] - b[1]);
-    spans = first.map(([id, y], n) => [
-      id,
-      y,
-      first[n + 1]?.[1] ?? secs.at(-1).end,
-    ]);
-  }
-  const part = (a, b) =>
-      Math.round(cl((scrollY - a) / (b - a), 0, 1) * 200) / 200,
-    now = spans.map(([, a, b]) => part(a, b)),
-    all = part(0, secs.at(-1).top),
-    key = now.join() + all;
-  if (key === shown_) return;
-  shown_ = key;
-  spans.forEach(([id], n) => links[id].classList.toggle("done", now[n] === 1));
+  const all =
+    Math.round(cl(scrollY / Math.max(1, secs.at(-1).top), 0, 1) * 200) / 200;
+  if (all === shown_) return;
+  shown_ = all;
   document.querySelector("header").style.setProperty("--far", all);
 }
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
@@ -2015,6 +1994,27 @@ function frameFor(
     v.d *= Math.max((R - l) / (fw * W), (b - t) / (fh * H));
     v.cx += cx - (l + R) / 2 / W;
     v.cy += cy - (t + b) / 2 / H;
+    // A build across the whole screen passes below the words.
+    if (s.c.wide && !stack && k === 6) {
+      pose(v);
+      const { x, w, base } = s.lay;
+      let up = 0,
+        end = 0;
+      for (const p of show) {
+        const [a, q] = toPx(v3.set(...p)),
+          e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+        end = Math.max(end, q + e);
+        if (a - e < x + w / 2) up = Math.max(up, base + 34 - (q - e));
+      }
+      const free = H - (bar || 24) - end;
+      // In a low window it starts further to the right and is smaller.
+      if (up > free && s.view[2] > 0.5) {
+        s.view[0] += 0.03;
+        s.view[2] -= 0.06;
+        return frameFor(s, turn, tip, room);
+      }
+      v.cy += Math.min(up, free) / H;
+    }
     // Not under the menu, though.
     if (near > 1 && !stack && k === 6) {
       pose(v);
@@ -2205,37 +2205,6 @@ const py_ = new Float32Array(64),
   vel = new Float32Array(64),
   hits = [],
   CHALK = lin("#efe9dd"),
-  // The machine below, and what runs on it above.
-  HALVES = {
-    has: new Set(ids.filter((i) => poseAt(M, 0, i)[0][1] < 2)),
-    hue: lin("#2b2b3a"),
-    rest: lin("#7cc4ec"),
-  },
-  // What is inside, among all that surrounds it.
-  CORE = {
-    has: new Set(
-      ids.filter((i) => {
-        const [x, y, z] = poseAt(M, 0, i)[0];
-        return Math.max(Math.abs(x), Math.abs(y - 2), Math.abs(z)) < 1;
-      }),
-    ),
-    hue: lin("#ffc233"),
-  },
-  // First the one block somebody writes, then the whole it belongs to.
-  ONE = {
-    has: new Set(
-      ids
-        .map((i) => [i, poseAt(M, 0, i)[0]])
-        .sort(
-          ([, a], [, b]) =>
-            Math.hypot(a[0] + 1.5, a[1] - 2.5, a[2] - 1.5) -
-            Math.hypot(b[0] + 1.5, b[1] - 2.5, b[2] - 1.5),
-        )
-        .slice(0, 1)
-        .map(([i]) => i),
-    ),
-    hue: lin("#ffc233"),
-  },
   // How a signal runs through a part while it is meant: along a direction, as bars that go up and down, or block by block.
   RUN = {
     up: [0, 1, 0],
@@ -2292,18 +2261,6 @@ let was = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
-const beam = new T.Mesh(
-  new T.PlaneGeometry(2, 3).rotateY(Math.PI / 2),
-  new T.MeshBasicMaterial({
-    transparent: true,
-    opacity: 0.3,
-    side: T.DoubleSide,
-    depthWrite: false,
-  }),
-);
-beam.position.set(0, 2.5, 0);
-beam.visible = false;
-scene.add(beam);
 // The crane really carries its load: a rope from the arm to the hook, and four from there to the stack.
 const ropes = new T.Group();
 {
@@ -2350,7 +2307,7 @@ const SEAT = ids.map((i) => {
   });
 });
 const plates = { v: 0 },
-  sort = { all: 0, halves: 0, core: 0, floors: 0 },
+  sort = { all: 0, floors: 0 },
   acts = new Float32Array(64),
   HOOK = ids.find((i) => M.tags.crane[i] === "hook"),
   LOOSE = M.legs.at(-1).loose,
@@ -2370,12 +2327,10 @@ function act(fig, i, p, q, k) {
     const at = (time * 0.9) % ROUND.length;
     if (ROUND[Math.floor(at)] === i)
       p[1] += 0.75 * Math.sin(Math.PI * (at % 1)) ** 2 * k;
-  } else if (fig === "spiral" && goal.s.el.id === "credentials") {
-    // Steps that were earned come out of the stair.
-    const r = Math.hypot(p[0], p[2]) || 1,
-      by = 1.3 * k;
-    p[0] += (p[0] / r) * by;
-    p[2] += (p[2] / r) * by;
+  } else if (fig === "stairs" && goal.s.el.id === "credentials") {
+    // What was earned comes out of the stair, towards the visitor.
+    p[2] += 1.5 * k;
+    p[1] += 0.25 * k;
   } else if (fig === "almost" && LOOSE[i])
     for (let a = 0; a < 3; a++) p[a] -= M.key[a] * M.gap * 0.86 * swing() * k;
   else if (fig === "robot" && tag === "arm" && p[0] > 0) {
@@ -2490,7 +2445,6 @@ const SLACK = 0.06,
   BUILD = 0.7;
 let beats = [];
 function lengths() {
-  spans = null;
   let y = 0,
     chapter = null;
   beats = [];
@@ -2648,19 +2602,10 @@ function draw(t) {
     mv.crank += moved_ * s.chapter.n * 4.4;
   }
   if (fig === "lock") clasp();
-  const lit =
-    s.see === "halves"
-      ? HALVES
-      : s.see === "core"
-        ? CORE
-        : s.see === "floors"
-          ? !still && time - entered < 2.2
-            ? ONE
-            : null
-          : // In the toolkit it is one of the seven pieces.
-            (PIECES[s.group] ?? s.lit[k]);
+  // In the toolkit it is one of the seven pieces.
+  const lit = PIECES[s.group] ?? s.lit[k];
   // To tell what is given from what is only assumed, the blocks move apart.
-  const sorting = fig === "almost" && s.el.id === "person" && !k ? SORT : 0;
+  const sorting = fig === "almost" && s.el.id === "approach" && !k ? SORT : 0;
   sort.all = still
     ? sorting
     : sort.all + (sorting - sort.all) * (1 - Math.exp(-dt * 5));
@@ -2795,7 +2740,7 @@ function draw(t) {
               ? 0.85
               : s.group >= 0
                 ? 0.72
-                : fig !== "spiral"
+                : fig !== "stairs"
                   ? 0.8
                   : now.hue
                     ? 0.45
@@ -2820,7 +2765,7 @@ function draw(t) {
       }
       if (dim[i] > 0.004) {
         const h = U.uFl.value,
-          to_ = now?.rest ?? (fig === "spiral" ? [h.x, h.y, h.z] : CHALK);
+          to_ = now?.rest ?? (fig === "stairs" ? [h.x, h.y, h.z] : CHALK);
         hue = to_.map((v, a) => hue[a] + (v - hue[a]) * dim[i]);
         g *= 1 - dim[i];
       }
@@ -2850,11 +2795,6 @@ function draw(t) {
   alarmed = alarm;
   ropes.visible = fig === "crane";
   if (ropes.visible) reel(data[HOOK * 4 + 1]);
-  beam.visible = fig === "gate" && !still;
-  if (beam.visible) {
-    beam.material.color.set(alarm ? "#f4532e" : "#6df0b2");
-    beam.material.opacity = 0.26 + 0.1 * Math.sin(time * 9);
-  }
   // The camera glides to its place and then holds still, so the words can be read.
   const e = still || !V.on ? 1 : 1 - Math.exp(-dt * 4.2);
   for (const k in goalV) {
@@ -2917,7 +2857,13 @@ function draw(t) {
       : "";
   $("tag").style.opacity = hot < 0 ? 0 : 1;
   $("tag").classList.toggle("tied", hot >= 0 && hot === shown);
-  signpost(rest && s.T === 6 && !s.alone && s.group < 0);
+  signpost(
+    !rest
+      ? []
+      : s.T === 6 && !s.alone && s.group < 0
+        ? signs7
+        : (notes.get(s) ?? []).filter((n) => n.when.includes(k)),
+  );
   if (hot >= 0) {
     const h = `<b>${name[hot]}</b>${M.names[grid[hot]].name}`;
     if ($("tag").dataset.h !== h) {
@@ -2990,12 +2936,46 @@ const signs7 = secs
     $("names").append(a);
     return { a, own: ids.filter((i) => grid[i] === s.group), w: 0, h: 0 };
   });
-let posted = false;
-function signpost(on) {
-  if (on !== posted) $("names").classList.toggle("on", (posted = on));
-  if (!on) return;
+// Some builds have their parts named on them: "0,1|rack|existing applications" says when, where and what.
+const notes = new Map(
+  secs
+    .filter((s) => s.el.dataset.notes)
+    .map((s) => [
+      s,
+      s.el.dataset.notes.split(";").map((n) => {
+        const [when, parts, text] = n.split("|"),
+          a = document.createElement("span"),
+          has = partsOf(s.el.dataset.b, parts.split(" "));
+        // "small line/large line": on phones there is only room for the small one.
+        const [date, title] = text.split("/");
+        a.append(date);
+        if (title) {
+          const b = document.createElement("b");
+          b.textContent = title;
+          a.append(b);
+        }
+        $("names").append(a);
+        return {
+          a,
+          own: [...has],
+          when: when.split(",").map(Number),
+          w: 0,
+          h: 0,
+        };
+      }),
+    ]),
+);
+let posted = [];
+// Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
+function signpost(now) {
+  if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
+    for (const n of posted) if (!now.includes(n)) n.a.classList.remove("on");
+    for (const n of now) n.a.classList.add("on");
+    posted = now;
+  }
+  if (!now.length) return;
   const put = [];
-  for (const n of signs7) {
+  for (const n of now) {
     if (!n.w) [n.w, n.h] = [n.a.offsetWidth, n.a.offsetHeight];
     let l = 1e9,
       R = -1e9,
@@ -3014,7 +2994,16 @@ function signpost(on) {
     put.push({ n, box: [l - e, t, R + e, b + 2.2 * e], mid: (l + R) / 2 });
   }
   // Above its piece, or below, or beside it: wherever it covers least of the other pieces and names.
-  const taken = [];
+  const l_ = goal.s.lay,
+    taken = [
+      [
+        l_.x - l_.w / 2 - 8,
+        l_.foot - l_.total - 8,
+        l_.x + l_.w / 2 + 8,
+        l_.foot + 8,
+      ],
+    ],
+    over = stack ? 52 : 94;
   for (const p of put) {
     const { w, h } = p.n,
       [l, t, R, b] = p.box,
@@ -3032,6 +3021,7 @@ function signpost(on) {
       best = at[0];
     at.forEach(([x, y], k) => {
       x = cl(x, 8, W - w - 8);
+      y = cl(y, over, H - h - (bar || 10) - 6);
       let q = k * 40 + (p.n.k === k ? -160 : 0);
       for (const [a, c, d, f] of [...put.map((o) => o.box), ...taken])
         q +=

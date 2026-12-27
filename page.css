@@ -427,15 +427,6 @@ html.live {
   margin: 0 -10px;
   padding-inline: 10px;
 }
-.live #panel nav a.done:not([aria-current])::after {
-  content: "";
-  position: absolute;
-  left: calc(50% - 3px);
-  bottom: 5px;
-  width: 6px;
-  height: 6px;
-  background: currentColor;
-}
 .live #panel nav a:hover:not([aria-current]) {
   text-decoration: underline;
   text-decoration-thickness: 3px;
@@ -582,16 +573,12 @@ html.live {
   position: fixed;
   z-index: 4;
   inset: 0;
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
 }
-.live #names.on {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 0.25s;
-}
-#names a {
+#names a,
+#names span {
+  opacity: 0;
+  visibility: hidden;
   position: absolute;
   left: 0;
   top: 0;
@@ -602,7 +589,20 @@ html.live {
   white-space: nowrap;
   text-decoration: none;
 }
-.live #names.on a {
+#names .on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s;
+}
+#names span {
+  background: #14141a;
+  color: #fffaf0;
+}
+#names b {
+  display: block;
+  font-size: 17px;
+}
+#names a.on {
   pointer-events: auto;
 }
 #names a:hover {
@@ -610,9 +610,13 @@ html.live {
   text-underline-offset: 4px;
 }
 @media (max-width: 760px) {
-  #names a {
-    padding: 6px 8px;
+  #names a,
+  #names span {
+    padding: 5px 8px;
     font-size: 13px;
+  }
+  #names b {
+    display: none;
   }
 }
 #tag b {

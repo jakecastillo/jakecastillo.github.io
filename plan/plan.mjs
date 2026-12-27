@@ -141,14 +141,16 @@ export const FIG = {
     ...box(5.5, 2.6, 0, 3, 1, 1, "load"),
     ...box(6, 3.62, 0, 2, 1, 1, "load"),
   ],
-  spiral: row(32, (n) => {
-    const a = -0.6 + n * 0.475;
-    return [2.6, 3.62].map((r) => ({
-      p: [Math.cos(a) * r, 0.5 + n * 0.23, -Math.sin(a) * r],
-      q: aa(0, 1, 0, a),
-      t: "s" + Math.floor(n / 8),
-    }));
-  }).flat(),
+  // A straight climb from the first job to the present one: sixteen steps, two blocks deep and two high.
+  stairs: row(16, (n) =>
+    [0, 1].flatMap((h) =>
+      [-0.51, 0.51].map((z) => ({
+        p: [(n - 7.5) * 1.02, 0.5 + n * 0.32 + h * 1.02, z],
+        q: I,
+        t: "s" + Math.floor(n / 4),
+      })),
+    ),
+  ).flat(),
   camera: [
     ...box(-2.5, 0, -0.5, 6, 4, 2, "body"),
     ...row(7, (n) => {
