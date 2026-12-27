@@ -54,6 +54,7 @@ $("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText("jakecast@hawaii.edu");
     $("say").textContent = "Email copied.";
+    document.dispatchEvent(new Event("copied"));
   } catch {
     $("say").textContent = "Copy unavailable. Use the email link.";
   }

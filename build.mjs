@@ -54,10 +54,10 @@ const face = async (path, weight) =>
 const pics = {
   top: ["cube", { yaw: 0.62, tip: 0.36 }],
   architecture: ["cloud", { yaw: -0.5, tip: 0.2 }],
-  "ai-work": ["robot", { yaw: 0.42, tip: 0.17 }],
+  "ai-work": ["laptop", { yaw: 0.42, tip: 0.17 }],
   delivery: ["gate", { yaw: 0.98, tip: 0.4 }],
   security: ["lock", { yaw: 0.42, tip: 0.2 }],
-  "lead-work": ["crane", { yaw: 0.36, tip: 0.18 }],
+  "lead-work": ["lighthouse", { yaw: 0.36, tip: 0.18 }],
   history: ["stairs", { yaw: -0.16, tip: 0.2 }],
   skills: ["cube", { yaw: 0.5, stage: 4 }],
   "skills-cloud": ["cube", { yaw: 0.5, stage: 3 }],
@@ -68,7 +68,7 @@ const pics = {
   away: ["camera", { yaw: 0.25, tip: 0.14 }],
   games: ["arcade", { yaw: -0.35, tip: 0.16 }],
   cars: ["car", { yaw: 0.9, tip: 0.2 }],
-  contact: ["cube", { yaw: -0.6, tip: 0.36 }],
+  contact: ["table", { yaw: 0.42, tip: 0.26 }],
 };
 const luminance = (hex) =>
   [1, 3, 5]
@@ -136,7 +136,7 @@ for (const [id, [name, view]] of Object.entries(pics)) {
 // The signs on the parts of the builds: data-signs="step|parts|icon,icon".
 for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))
   for (const part of all.replace(/\s+/g, " ").split(";"))
-    for (const n of part.split("|")[2].split(",")) icon(n.trim());
+    for (const n of part.split("|")[2].split(",")) if (n.trim()) icon(n.trim());
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   const [before, after, more] = page.split(mark);

@@ -41,6 +41,7 @@ const M = JSON.parse(
   };
 for (const L of M.legs) L.fall = dec(L.fall);
 M.fall0.fall = dec(M.fall0.fall);
+M.fall9.fall = dec(M.fall9.fall);
 let H = 0.496,
   E;
 const size = (h) => {
@@ -137,9 +138,9 @@ function assign(A, B) {
 
 size(0.49);
 const pairs = [],
-  // The closed cube at both ends of the toolkit, then every build. Nobody starts from the last one: it only becomes the finished cube.
+  // The closed cube at both ends of the toolkit, then every build.
   stops = [0, ...Array.from({ length: M.legs.length + 1 }, (_, i) => i + 6)];
-for (const A of stops.slice(0, -1))
+for (const A of stops)
   for (const B of stops)
     if (A !== B && !(A >= 6 && B === A + 1) && A + B !== 6) pairs.push([A, B]);
 const out = {};
@@ -147,7 +148,7 @@ let worst = 0,
   checked = 0;
 pairs.forEach(([A, B], n) => {
   if (n % of !== shard) return;
-  const F = A ? M.legs[A - 6] : M.fall0,
+  const F = A ? (M.legs[A - 6] ?? M.fall9) : M.fall0,
     target = ids.map((i) =>
       B > 6 ? legAt(M.legs[B - 7], i, 1) : poseAt(M, B, i),
     ),

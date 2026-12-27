@@ -34,6 +34,16 @@ const row = (n, f) => [...Array(n).keys()].map(f),
 // The underside of every block is a plain cover. Turning it outwards gives a build calm, solid surfaces.
 const FRONT = aa(1, 0, 0, -PI / 2),
   TOP = aa(1, 0, 0, PI);
+// Figures that were drawn block by block: place, turn (axis and degrees) and part of each.
+const DRAWN = JSON.parse(
+    readFileSync(new URL("figures.json", import.meta.url)),
+  ),
+  drawn = (name) =>
+    DRAWN[name].map(({ p, r, t }) => ({
+      p,
+      q: r ? aa(r[0], r[1], r[2], (r[3] * PI) / 180) : I,
+      t,
+    }));
 export const FIG = {
   // Existing servers on the ground, the cloud above, and traffic between them.
   cloud: [
@@ -61,39 +71,7 @@ export const FIG = {
       }),
     ),
   ],
-  robot: [
-    ...box(-1.5, 0, -0.5, 1, 2, 2, "leg"),
-    ...box(1.5, 0, -0.5, 1, 2, 2, "leg"),
-    ...box(-1.5, 2, -0.5, 4, 3, 2, "body"),
-    ...row(4, (n) => ({
-      p: [
-        -2.74 - Math.sin(0.32) * (n * 1.02),
-        4.4 - Math.cos(0.32) * n * 1.02,
-        0,
-      ],
-      q: aa(0, 0, 1, -0.32),
-      t: "arm",
-    })),
-    ...row(4, (n) => ({
-      p: [
-        2.9 + Math.sin(0.62) * (n * 1.02),
-        4.3 + Math.cos(0.62) * n * 1.02,
-        0,
-      ],
-      q: aa(0, 0, 1, -0.62),
-      t: "arm",
-    })),
-    ...box(-1.5, 5.3, -0.5, 4, 3, 2, "head"),
-  ].map((b) =>
-    b.t === "head" &&
-    b.p[2] > 0 &&
-    Math.abs(b.p[1] - 6.8) < 0.1 &&
-    Math.abs(b.p[0]) > 1
-      ? { ...b, t: "eye" }
-      : b.t === "body" && b.p[2] > 0 && b.p[1] === 3.5 && Math.abs(b.p[0]) < 1
-        ? { ...b, t: "chest" }
-        : b,
-  ),
+  laptop: drawn("laptop"),
   lock: [
     ...box(-2.5, 0, -0.5, 6, 4, 2, "body").map((b) =>
       b.p[2] > 0 && Math.abs(b.p[0]) < 1 && (b.p[1] === 1.5 || b.p[1] === 2.5)
@@ -119,28 +97,15 @@ export const FIG = {
       box(-0.5, 4.05, z, 2, 1, 1, "beam"),
     ),
     ...box(-0.5, 5.1, 0, 2, 1, 1, "light"),
-    ...box(3.2, 0, -2.6, 2, 2, 1, "desk"),
-    ...row(6, (k) => ({
+    ...box(3.2, 0, -2.6, 2, 3, 1, "desk"),
+    ...row(4, (k) => ({
       p: working("gate", { k }, 0).p,
       q: I,
       t: "item",
       m: { k },
     })),
   ].map((b) => (b.t === "desk" && b.p[1] > 1 ? { ...b, t: "monitor" } : b)),
-  // Leadership: many hands, one lift.
-  crane: [
-    ...box(-1.5, 0, -1.5, 4, 1, 4, "base").filter(
-      (b) => Math.abs(b.p[0]) > 1 || Math.abs(b.p[2]) > 1,
-    ),
-    ...box(-0.5, 0, -0.5, 2, 7, 2, "mast"),
-    ...box(-4.5, 7.02, 0, 12, 1, 1, "jib"),
-    ...box(0, 8.04, 0, 1, 2, 1, "peak"),
-    ...box(-4.5, 6, 0, 2, 1, 1, "weight"),
-    ...box(1.52, 5, 0, 1, 2, 1, "cab"),
-    ...box(6.5, 5.7, 0, 1, 1, 1, "hook"),
-    ...box(5.5, 2.6, 0, 3, 1, 1, "load"),
-    ...box(6, 3.62, 0, 2, 1, 1, "load"),
-  ],
+  lighthouse: drawn("lighthouse"),
   // A straight climb from the first job to the present one: sixteen steps, two blocks deep and two high.
   stairs: row(16, (n) =>
     [0, 1].flatMap((h) =>
@@ -225,15 +190,10 @@ FIG.bridge = [
     ...box(x, 5.02, 0.51, 1, 1, 1, "tower"),
   ]),
 ];
+// A table for two.
+FIG.table = drawn("table");
 const [LK, LD] = P.seq[0],
-  key = DIR[LD],
-  gap = 3;
-FIG.almost = home.map((h, i) => ({
-  p: P.grid[i] === LK ? h.map((v, a) => v + key[a] * gap) : h,
-  q: I,
-  t: P.grid[i],
-  loose: P.grid[i] === LK,
-}));
+  key = DIR[LD];
 // Boxes are the full reach of a block including its fittings.
 // Moves are planned with a slightly larger block than the real one, then checked at real size.
 let H = 0.496,
@@ -392,7 +352,6 @@ const M = {
   slides: [],
   legs: [],
   key,
-  gap,
   names: P.blocks,
   last: P.last,
   tags: {},
@@ -578,7 +537,6 @@ for (const [name, f] of Object.entries(FIG)) {
             qb2: as.map((j) => qm(un, f[j].q)),
             ax,
             w: as.map((j) => f[j].p[1] / hi),
-            loose: as.map((j) => !!f[j].loose),
           };
           let bad = false;
           const at = (t) => clash((i) => legAt(L, i, 0.42 + 0.58 * t)) > 0;
@@ -639,7 +597,7 @@ for (const n of Object.keys(M.work)) {
 console.log("plans done", (Date.now() - t0) / 1000);
 // Independent pass over the whole journey, finer than any search step.
 size(0.488);
-const total = M.slides.length + M.legs.length + 1;
+const total = M.slides.length + M.legs.length;
 let bad = 0,
   inFall = 0,
   deep = 0,
@@ -665,16 +623,8 @@ console.log({
   deepestTouchPercentOfABlock: +(deep * 100).toFixed(1),
   seconds: (Date.now() - t0) / 1000,
 });
-for (const L of M.legs) {
-  L.fall = Buffer.from(L.fall.buffer).toString("base64");
-  delete L.note;
-  delete L.deep;
-}
-for (const L of M.legs)
-  for (const k of ["a", "b2", "qa", "qb2", "ax"]) L[k] = L[k].map(f4);
-{
+const only = (start) => {
   size(0.492);
-  const start = home.map((h) => [h, I]);
   let best = null;
   for (let g = 0; g < 6; g++) {
     const F = topple(start, false, 2.4 + (g % 3) * 0.5);
@@ -686,12 +636,22 @@ for (const L of M.legs)
       );
     if (!best || F.deep < best.deep) best = F;
   }
-  console.log("cube fall, deepest touch %", (best.deep * 100).toFixed(1));
-  M.fall0 = {
+  console.log("fall, deepest touch %", (best.deep * 100).toFixed(1));
+  return {
     n: best.n,
     fall: Buffer.from(best.fall.buffer).toString("base64"),
   };
+};
+// The cube at the beginning and the last build have no recorded move after or before them, only a fall.
+M.fall0 = only(home.map((h) => [h, I]));
+M.fall9 = only(ids64.map((i) => poseAt({ ...M }, total, i)));
+for (const L of M.legs) {
+  L.fall = Buffer.from(L.fall.buffer).toString("base64");
+  delete L.note;
+  delete L.deep;
 }
+for (const L of M.legs)
+  for (const k of ["a", "b2", "qa", "qb2", "ax"]) L[k] = L[k].map(f4);
 writeFileSync(
   new URL("../src/data/motion.json", import.meta.url),
   JSON.stringify(M),

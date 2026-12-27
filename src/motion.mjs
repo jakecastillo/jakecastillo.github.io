@@ -134,19 +134,7 @@ export function poseAt(M, T, i) {
   const l = Math.min(M.legs.length, Math.ceil(T - n)) - 1;
   if (l < M.legs.length && T - n - l <= 1)
     return legAt(M.legs[l], i, T - n - l);
-  const L = M.legs[M.legs.length - 1],
-    [p, q] = legAt(L, i, 1),
-    e = io(T - n - M.legs.length);
-  return [
-    L.loose[i]
-      ? [
-          p[0] - M.key[0] * M.gap * e,
-          p[1] - M.key[1] * M.gap * e,
-          p[2] - M.key[2] * M.gap * e,
-        ]
-      : p,
-    q,
-  ];
+  return legAt(M.legs.at(-1), i, 1);
 }
 
 // Builds that keep working after they are finished. Travellers fade in and out by size at each end, so nothing ever jumps or touches.
@@ -157,7 +145,7 @@ export function working(name, m, phase) {
       ((((m.up ? 1 : -1) * phase * 0.22 + 0.25 + m.k * 0.5) % 1) + 1) % 1;
     return { p: [m.x, 3.56 + u * 2.86, 0], s: ends(u), u };
   }
-  const u = (((phase * 0.075 + (m.k + 0.5) / 6) % 1) + 1) % 1;
+  const u = (((phase * 0.075 + (m.k + 0.5) / 4) % 1) + 1) % 1;
   return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
 }
 

@@ -19,7 +19,8 @@ export const SIGNS = [
           t
             .split("|")[2]
             .split(",")
-            .map((n) => n.trim()),
+            .map((n) => n.trim())
+            .filter(Boolean),
         ),
     ),
   ),
@@ -46,13 +47,21 @@ export const paint = {
     up: ["#2440e0", 0.35],
     down: ["#f4532e", 0.3],
   },
-  robot: {
-    leg: ["#2b2b3a", 0],
+  laptop: {
     body: ["#f2ece0", 0],
-    arm: ["#ffc233", 0],
-    head: ["#2440e0", 0],
-    eye: ["#ffd84d", 0.9],
-    chest: ["#f4532e", 0.35],
+    deck: ["#f2ece0", 0],
+    keys: ["#2b2b3a", 0],
+    stop: ["#f4532e", 0.25],
+    screen: ["#2b2b3a", 0],
+    bar1: ["#7cc4ec", 0.2],
+    bar2: ["#ffc233", 0.2],
+    bar3: ["#f4532e", 0.2],
+    ring: ["#2440e0", 0],
+    handle: ["#2440e0", 0],
+    ai: ["#ffd84d", 0.25],
+    drive: ["#1f9a86", 0],
+    file: ["#f2ece0", 0],
+    files: ["#f2ece0", 0],
   },
   lock: { body: ["#ffc233", 0], key: ["#2b2b3a", 0], shackle: ["#dfe2ea", 0] },
   gate: {
@@ -64,15 +73,18 @@ export const paint = {
     monitor: ["#7cc4ec", 0.7],
     item: ["#f2ece0", 0],
   },
-  crane: {
-    base: ["#2b2b3a", 0],
-    mast: ["#ffc233", 0],
-    jib: ["#ffc233", 0],
-    peak: ["#f4532e", 0.2],
-    weight: ["#2b2b3a", 0],
-    cab: ["#2440e0", 0],
-    hook: ["#dfe2ea", 0],
-    load: ["#f2ece0", 0],
+  lighthouse: {
+    rock: ["#2b2b3a", 0],
+    bandA: ["#f2ece0", 0],
+    bandB: ["#2440e0", 0],
+    gallery: ["#2b2b3a", 0],
+    glow: ["#ffd84d", 0.5],
+    roof: ["#2b2b3a", 0],
+    ray: ["#ffe88a", 0.45],
+    boatA: ["#1f9a86", 0],
+    sailA: ["#fffdf8", 0],
+    boatB: ["#ffc233", 0],
+    sailB: ["#fffdf8", 0],
   },
   stairs: {
     s0: ["#ffc233", 0],
@@ -115,6 +127,15 @@ export const paint = {
     swap: ["#1f9a86", 0],
     tower: ["#f4532e", 0],
   },
+  table: {
+    chairL: ["#f4532e", 0],
+    chairR: ["#ffc233", 0],
+    top: ["#fff3df", 0],
+    stem: ["#fff3df", 0],
+    mugL: ["#ffc233", 0.1],
+    mugR: ["#f4532e", 0.1],
+    letter: ["#fffdf8", 0.12],
+  },
 };
 // The stair of the career climbs from the first job at the bottom to the present one. Longer jobs have more steps, but none has so few that it could be missed. Each entry: first month since January 2020, months, first half step, half steps (32 in all).
 const stair = [],
@@ -141,23 +162,12 @@ const stair = [],
 }
 // The colour of one part of a build.
 export const paintOf = (build, part) =>
-  build === "almost" ? GROUPS[part] : paint[build][part][0];
+  build === "group" ? GROUPS[part] : paint[build][part][0];
 // The blocks a fact is about: parts of the build by name, or "@2023-8" for the step of the stair that stands for that month. Two things in one step share it: "@2023-8/0" and "@2023-9/1".
 export const partsOf = (build, names) =>
   new Set(
     ids.filter((i) =>
       names.some((n) => {
-        // The front of the big robot is a screen of three rows and four columns.
-        if (n === "belly") {
-          const [, y, z] = poseAt(M, 7 + FIGS.indexOf("robot"), i)[0];
-          return z > 0.4 && y > 2 && y < 5;
-        }
-        // The arm it raises.
-        if (n === "hand")
-          return (
-            M.tags.robot[i] === "arm" &&
-            poseAt(M, 7 + FIGS.indexOf("robot"), i)[0][0] > 0
-          );
         // The floors of the cube, counted from below.
         if (build === "cube")
           return Math.floor(poseAt(M, 0, i)[0][1]) === +n[1];
@@ -191,14 +201,14 @@ export const partsOf = (build, names) =>
   );
 export const FIGS = [
   "cloud",
-  "robot",
+  "laptop",
   "lock",
   "gate",
-  "crane",
+  "lighthouse",
   "stairs",
   "camera",
   "arcade",
   "car",
   "bridge",
-  "almost",
+  "table",
 ];

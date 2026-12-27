@@ -36,6 +36,7 @@ npm start        # builds dist/index.html and opens it
 | `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand            |
 | `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                      |
 | `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                        |
+| `plan/figures.json`                  | Builds that were drawn block by block: the laptop, the lighthouse and the table       |
 | `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart in the order of the jobs |
 | `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)             |
 

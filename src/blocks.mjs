@@ -14,12 +14,11 @@ const cubeC = ids.map((i) => [...lin(GROUPS[grid[i]]), 0]),
     ...Array(7).fill(cubeC),
     ...FIGS.map((f) =>
       M.tags[f].map((t) => {
-        const [c, g] = f === "almost" ? [GROUPS[t], 0] : paint[f][t];
+        const [c, g] = paint[f][t];
         return [...lin(c), g];
       }),
     ),
   ];
-tint.push(tint.at(-1));
 export const stops = tint;
 // ---- The 64 machines. Each face is a tray holding one of sixteen kinds of hardware.
 let sd = 7;
@@ -258,12 +257,11 @@ const KIND = [
 const wants = ids.map(() => ({}));
 FIGS.forEach((f) =>
   M.tags[f].forEach((t, i) => {
-    if (["eye", "lens", "lamp"].includes(t)) wants[i][t === "lamp" ? 0 : 4] = 5;
+    if (["lens", "lamp"].includes(t)) wants[i][t === "lamp" ? 0 : 4] = 5;
     if (t === "wheel") {
       wants[i][4] = 5;
       wants[i][5] = 5;
     }
-    if (t === "chest") wants[i][4] = 8;
     if (t === "button") wants[i][2] = 11;
     if (t === "dial") wants[i][2] = 4;
   }),

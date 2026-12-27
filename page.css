@@ -118,7 +118,7 @@ nav {
 }
 /* "on" and "off" take the same room, so that the menu stays where it is. */
 #snd {
-  min-width: 5.3em;
+  min-width: 7.6em;
   text-align: left;
 }
 html:not(.live) #snd {
@@ -138,8 +138,8 @@ html:not(.live) #snd {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 15px;
-  max-width: min(62vw, 900px);
-  font-size: 0.86em;
+  max-width: min(66vw, 960px);
+  font-size: 0.89em;
 }
 #marks[hidden] {
   display: none;
@@ -180,9 +180,16 @@ header #marks a {
   height: 8px;
   border-width: 1.5px;
 }
-/* The next chapter, for phones. */
-header #marks .then {
-  display: none;
+/* The next chapter comes last. */
+header #marks .then i {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+}
+header #marks .then i::before {
+  content: "→";
+  font-style: normal;
 }
 
 /* An entry that is closed opens at a click. */
@@ -658,11 +665,6 @@ html.live {
   font-size: 0.86em;
   font-weight: 500;
 }
-/* What the blocks are, is the one thing to know before scrolling. */
-.live:not(.still) #top .hint {
-  font-size: 1.12em;
-  font-weight: 750;
-}
 .live #cue {
   display: block;
   position: fixed;
@@ -691,6 +693,32 @@ html.live {
 }
 .live #cue.on {
   opacity: 1;
+}
+#cue .icon {
+  margin: 0 0 0 0.3em;
+}
+#cue span + span {
+  display: none;
+}
+@media (max-width: 760px) {
+  #cue span:first-child {
+    display: none;
+  }
+  #cue span + span {
+    display: inline;
+  }
+}
+.live .fact.lit h3 a {
+  text-decoration-thickness: 4px;
+}
+/* The years of a job, as long as its entry is closed. */
+.yr {
+  display: none;
+}
+.live .fact:not(.here) .yr {
+  display: inline;
+  float: right;
+  font-weight: 500;
 }
 .live #tag {
   display: block;
@@ -952,10 +980,9 @@ html.live {
 }
 @media (max-width: 760px), (max-width: 1100px) and (max-aspect-ratio: 20/23) {
   .live #cue {
-    right: 0;
-    left: 0;
-    top: calc(100svh - 40px);
-    text-align: center;
+    right: auto;
+    left: 16px;
+    top: calc(100svh - 34px);
   }
 }
 /* On a phone the marks are where the thumb is, in one row that slides sideways. */

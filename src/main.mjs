@@ -20,7 +20,7 @@ import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, fit, headHeight, park } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 
-for (const L of [...M.legs, M.fall0])
+for (const L of [...M.legs, M.fall0, M.fall9])
   L.fall = new Int16Array(
     Uint8Array.from(atob(L.fall), (c) => c.charCodeAt(0)).buffer,
   );
@@ -31,9 +31,8 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"),
   grid = M.grid,
   LK = M.keyPiece,
   ids = [...Array(64).keys()],
-  // Steps of the journey: 0 to 6 are the toolkit, then one per build, then the closing cube.
-  ALMOST = 6 + FIGS.length,
-  WHOLE = ALMOST + 1;
+  // Steps of the journey: 0 to 6 are the toolkit, then one per build.
+  LAST = 6 + FIGS.length;
 
 root.classList.toggle("still", still);
 
@@ -84,7 +83,7 @@ const WHITE = "#fffdf8",
       p: 0.17,
       l: ["#fff4e4", 2.6, 0.62],
     },
-    robot: {
+    laptop: {
       g: "#f6a9c4",
       f: "#fbc3d6",
       R: 9,
@@ -105,18 +104,22 @@ const WHITE = "#fffdf8",
     gate: {
       g: "#c9b8ff",
       f: "#dbd0ff",
-      R: 10,
-      y: 0.98,
-      p: 0.37,
+      R: 11,
+      y: 0.3,
+      p: 0.24,
       l: ["#fff4e4", 2.4, 0.6],
       k: ["#6df0b2", 26, 0, 2.4, 0],
-      right: true,
+      // The belt runs across the whole screen, below the words. An upright screen sees it from the corner.
+      steep: 0.98,
+      wide: true,
+      aside: 0.055,
       close: 0.96,
     },
-    crane: {
+    // The floor is the sea.
+    lighthouse: {
       g: "#ef7a63",
-      f: "#f79682",
-      R: 9.6,
+      f: "#62bfd8",
+      R: 9.8,
       y: 0.36,
       p: 0.18,
       l: ["#fff4e4", 2.5, 0.62],
@@ -170,12 +173,12 @@ const WHITE = "#fffdf8",
       right: true,
       close: 1.06,
     },
-    whole: {
+    table: {
       g: "#2440e0",
       f: "#3350ef",
-      R: 9.6,
-      y: 0.7,
-      p: 0.3,
+      R: 9,
+      y: 0.5,
+      p: 0.26,
       l: ["#ffc890", 2.7, 0.5],
     },
   };
@@ -271,9 +274,7 @@ const secs = [...document.querySelectorAll("main section")].map((el, i) => {
       b === "cube"
         ? // In the toolkit this many of its seven pieces are still missing.
           +stage
-        : b === "whole"
-          ? WHOLE
-          : 7 + FIGS.indexOf(b),
+        : 7 + FIGS.indexOf(b),
     // The toolkit groups a section is about.
     groups: groups.split(" ").filter(Boolean).map(Number),
     turn: y === undefined ? undefined : +y,
@@ -482,7 +483,7 @@ function measure() {
           ? 80 + roomy * 26
           : stack
             ? 72
-            : s.T === WHOLE
+            : s.look === "table"
               ? 104 + roomy * 26
               : cl(W * 0.05, 46, 74 + roomy * 34);
     let found = null;
@@ -533,7 +534,7 @@ function measure() {
             [0.19, 24, any, [1, 0.94, 0.88]],
           ]
         : [
-            [0, 46, s.c.wide ? ["lone"] : [], [1, 0.94]],
+            [0, 46, s.c.wide ? ["rows", "lone"] : [], [1, 0.94]],
             [0, 46, facts ? ["focus"] : [], [1, 0.94]],
             [0, 34, facts ? ["focus"] : [], [1, 0.94, 0.88]],
             [0, 46, ["all"], [1, 0.94]],
@@ -680,7 +681,9 @@ function measure() {
       l.x = W / 2;
       l.base = top + l.total;
     } else if (s.c.wide) {
-      s.view = [0.5, (H + top) / 2 / H, 0.9, (H - top - 60) / H];
+      // What stands tall in the middle keeps clear of the words.
+      const by = s.c.aside ?? 0;
+      s.view = [0.5 + by, (H + top) / 2 / H, 0.9 - 2 * by, (H - top - 60) / H];
       l.x = side + l.w / 2;
       l.base = top + l.total;
     } else {
@@ -753,7 +756,7 @@ $("snd").onclick = () => {
   sound = !sound;
   ac ||= new AudioContext();
   ac.resume();
-  $("snd").textContent = sound ? "Sound on" : "Sound off";
+  $("snd").textContent = sound ? "Turn sound off" : "Turn sound on";
   if (sound) knock(1);
 };
 function knock(v = 1, p = 1) {
@@ -905,7 +908,7 @@ const LEG = 2400,
     );
   },
   haste = (l) =>
-    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.8 : 1.4,
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 1.9 : 1.6,
   mv = { amt: 1, phase: 0, crank: 0 };
 let kicked = false,
   // The section whose build should fall as soon as it stands.
@@ -991,7 +994,7 @@ function route(A, B) {
       inv = [];
     R.perm.forEach((j, i) => (inv[j] = i));
     return {
-      L: directLeg(A ? M.legs[A - 6] : M.fall0, poses(B), R),
+      L: directLeg(A ? (M.legs[A - 6] ?? M.fall9) : M.fall0, poses(B), R),
       inv,
       perm: R.perm,
     };
@@ -999,7 +1002,7 @@ function route(A, B) {
 }
 const dest = (A) => {
   const t = goal.T;
-  return t < 7 ? (A === 0 || A === 6 ? A : t < 4 ? 0 : 6) : Math.min(t, ALMOST);
+  return t < 7 ? (A === 0 || A === 6 ? A : t < 4 ? 0 : 6) : t;
 };
 const slide = (t, ms, ease = "linear") => {
   sliding = true;
@@ -1034,7 +1037,7 @@ function next() {
     return;
   }
   // Blocks that are out go back to their places before the build as a whole starts to move.
-  if (a <= 6 ? t <= 6 : a >= ALMOST) {
+  if (a <= 6 && t <= 6) {
     const hold = stand();
     if (hold) {
       sliding = true;
@@ -1056,7 +1059,7 @@ function next() {
     const d = Math.abs(t - a);
     slide(
       t,
-      d <= 1.01 ? Math.max(420, 1050 * d) : Math.min(1900, 500 + 330 * d),
+      d <= 1.01 ? Math.max(360, 800 * d) : Math.min(1300, 260 + 180 * d),
       d <= 1.01 ? "linear" : "inOut(1.5)",
     );
     return;
@@ -1064,42 +1067,6 @@ function next() {
   if (a > 0 && a < 6) {
     const e = a < 3 ? 0 : 6;
     slide(e, 260 + 130 * Math.abs(e - a), "inOut(1.5)");
-    return;
-  }
-  if (a >= ALMOST && t >= ALMOST) {
-    slide(t, 950 * Math.abs(t - a) + 150, "inOut(1.6)");
-    return;
-  }
-  if (a > ALMOST && a < WHOLE) {
-    slide(WHOLE, 650 * (WHOLE - a) + 60, "inOut(1.6)");
-    return;
-  }
-  // From here the finished cube, or one that is a single piece short, becomes the opening cube again.
-  if (a === ALMOST) {
-    slide(WHOLE, 700, "inOut(1.6)");
-    return;
-  }
-  if (a === WHOLE) {
-    sliding = true;
-    crew.stomp();
-    let done = 0;
-    animate(fx, {
-      sq: 0.2,
-      duration: 130,
-      ease: "inQuad",
-      onComplete: () => {
-        if (done++) return;
-        // Switched to the plain page in the meantime.
-        if (!sliding) {
-          for (const f of fx) f.sq = 1;
-          return;
-        }
-        S.T = 0;
-        sliding = false;
-        animate(fx, { sq: 1, duration: 260, ease: "outBack" });
-        next();
-      },
-    });
     return;
   }
   S.f = 0;
@@ -1269,7 +1236,7 @@ const square = ([x, y, z, w]) =>
     (v) => Math.min(Math.abs(v), Math.abs(1 - Math.abs(v))) < 0.02,
   );
 function choose(l, rubble, fate, early = false) {
-  if (still || (!l.kick && (l.B < 7 || l.B >= ALMOST))) return [];
+  if (still || (!l.kick && l.B < 7)) return [];
   const work = M.work[FIGS[(l.kick ? l.A : l.B) - 7]] || [],
     out = [],
     eye = [Math.sin(goalV.y), 0.3, Math.cos(goalV.y)],
@@ -1497,7 +1464,7 @@ function travel(t) {
     }
     return;
   }
-  if (S.leg || (sliding && S.T === WHOLE)) return;
+  if (S.leg) return;
   if (sliding) {
     run?.pause();
     sliding = false;
@@ -1506,8 +1473,7 @@ function travel(t) {
 }
 // Click a finished build: the robots stomp, it falls over for real, and they help it back up.
 function kick() {
-  if (still || S.leg || sliding || S.T !== goal.T || S.T < 7 || S.T >= ALMOST)
-    return false;
+  if (still || S.leg || sliding || S.T !== goal.T || S.T < 7) return false;
   kicked = true;
   asked = null;
   show?.pause();
@@ -1521,7 +1487,7 @@ function kick() {
     B: t + 1,
     rate: 1,
     wait: Math.max(0.3, hold / 1000),
-    L: M.legs[t - 6],
+    L: M.legs[t - 6] ?? M.fall9,
     kick: () => {
       const l = S.leg;
       // Down, a moment to pick things up, and up again.
@@ -2156,39 +2122,17 @@ const py_ = new Float32Array(64),
     down: [0, -1, 0],
     rack: [0, 1, 0],
     cloud: [1, 0, 0],
-    chest: "bars",
-    arm: [1, 1, 0],
-    head: [1, 0, 0],
-    eye: [1, 0, 0],
-    post: [0, 1, 0],
-    beam: [0, 1, 0],
-    light: [0, 1, 0],
-    belt: [1, 0, 0],
-    desk: "bars",
-    monitor: "bars",
-    base: "check",
-    weight: "check",
-    mast: [0, 1, 0],
-    cab: [0, 1, 0],
-    jib: [1, 0, 0],
-    hook: [1, 0, 0],
-    load: [1, 0, 0],
-    peak: [1, 0, 0],
+    deck: [1, 0, 0],
+    keys: [1, 0, 0],
+    deck: [1, 0, 0],
+    drive: [0, 1, 0],
+    ring: [1, 1, 0],
+    ray: [1, 0, 0],
+    bandA: "check",
+    bandB: "check",
   },
   signal = (tag, p, i) => {
     const way = RUN[tag];
-    // The belly shows a chart: columns that grow and shrink on a dark screen.
-    if (tag === "chest" || tag === "body") {
-      const n = Math.round(p[0] + 1.5);
-      return p[1] - 2.1 < 1 + 2 * Math.sin(time * 0.6 + n * 1.35) ** 2
-        ? 0.08
-        : -0.72;
-    }
-    // What happened runs through the head, column by column, and then once more.
-    if (tag === "head" || tag === "eye")
-      return Math.floor((time * 2.4) % 6) === Math.round(p[0] + 1.5)
-        ? 0.62
-        : -0.2;
     if (!way) return 0;
     if (way === "bars") return 0.5 * Math.sin(time * 1.6 + i * 2.1) ** 2;
     if (way === "check") return i % 7 === Math.floor(time * 2) % 7 ? 0.5 : 0;
@@ -2202,82 +2146,36 @@ const py_ = new Float32Array(64),
   ),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
-  KEY = lin("#2b2b3a");
+  KEY = lin("#2b2b3a"),
+  NIGHT = lin("#2a3a9c"),
+  SCREEN = lin("#2b2b3a"),
+  LANE = ["#7cc4ec", "#f58fb3", "#ffc233"].map(lin);
 let was = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
-// The crane really carries its load: a rope from the arm to the hook, and four from there to the stack.
-const ropes = new T.Group();
-{
-  const at = (tag) =>
-      ids
-        .filter((i) => M.tags.crane[i] === tag)
-        .map((i) => poseAt(M, 7 + FIGS.indexOf("crane"), i)[0]),
-    [hook] = at("hook"),
-    load = at("load"),
-    top = Math.max(...load.map((p) => p[1])),
-    upper = load.filter((p) => p[1] > top - 0.3),
-    xs = upper.map((p) => p[0]),
-    m = new T.MeshStandardMaterial({ color: "#2b2b3a", roughness: 0.8 }),
-    rope = (a, b) => {
-      const d = new T.Vector3().subVectors(b, a),
-        q = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, d.length(), 6), m);
-      q.position.copy(a).addScaledVector(d, 0.5);
-      q.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        d.clone().normalize(),
-      );
-      q.castShadow = true;
-      q.userData.y = q.position.y;
-      ropes.add(q);
-    },
-    v = (x, y, z) => new T.Vector3(x, y, z);
-  rope(v(hook[0], hook[1] + 0.45, hook[2]), v(hook[0], hook[1] + 0.9, hook[2]));
-  for (const x of [Math.min(...xs) - 0.4, Math.max(...xs) + 0.4])
-    for (const z of [-0.4, 0.4])
-      rope(
-        v(hook[0], hook[1] - 0.45, hook[2]),
-        v(x, top + 0.48, upper[0][2] + z),
-      );
-}
-ropes.visible = false;
-scene.add(ropes);
-// What some parts do while the words are about them: the crane lowers its load and lifts it again, the robot waves, and the last piece is tried in its place.
-// Once the cube is rebuilt at the end, other blocks lie in the places of the first one. They take over what belongs there.
-const SEAT = ids.map((i) => {
-  const p = poseAt(M, WHOLE, i)[0];
-  return ids.reduce((a, b) => {
-    const far = (j) => Math.hypot(...M.home[j].map((v, n) => v - p[n]));
-    return far(b) < far(a) ? b : a;
-  });
-});
 const plates = { v: 0, ink: 1 },
-  // Parts that are not being talked about have covers over their machines. So the shape is calm, and what is explained opens. Screens, lenses and lamps are never covered, and here and there one block stays open.
+  // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Lenses, lamps and wheels are never covered.
   covers = new Float32Array(64),
   tagged = new Float32Array(64),
-  BARE = new Set([
-    ...["eye", "chest", "key", "light", "monitor", "item"],
-    ...["lens", "button", "screen", "sign", "lamp", "tail", "wheel", "stick"],
-  ]),
+  BARE = new Set([...["lens", "lamp", "tail", "wheel"]]),
   acts = new Float32Array(64),
-  HOOK = ids.find((i) => M.tags.crane[i] === "hook"),
-  // The foot of the crane, once around.
-  ROUND = ids
-    .filter((i) => M.tags.crane[i] === "base")
-    .map((i) => [poseAt(M, 7 + FIGS.indexOf("crane"), i)[0], i])
-    .sort(([a], [b]) => Math.atan2(a[2], a[0]) - Math.atan2(b[2], b[0]))
-    .map(([, i]) => i),
+  UP = new T.Vector3(0, 1, 0),
+  turn = new T.Quaternion(),
   swing = () => 0.5 - 0.5 * Math.cos(time * 1.15);
 // Where such parts get to. Robots have to leave room there for the blocks they carry.
 const swept = (s) => {
   const fig = FIGS[s.T - 7],
     move =
-      fig === "crane"
-        ? { on: /hook|load/, by: [0, -0.8, 0] }
-        : s.el.id === "credentials"
-          ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
-          : null;
+      fig === "laptop"
+        ? { on: /^file$/, by: [1.9, -1, 0.4] }
+        : fig === "table"
+          ? { on: /chairR/, by: [1, 0, 0] }
+          : fig === "lighthouse"
+            ? { on: /boat|sail/, by: [0.8, 0, 0] }
+            : s.el.id === "credentials"
+              ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
+              : null;
   return !move
     ? []
     : ids
@@ -2291,13 +2189,35 @@ const swept = (s) => {
 };
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
-  if (fig === "crane" && (tag === "hook" || tag === "load"))
-    p[1] -= 0.8 * swing() * k;
-  else if (tag === "base") {
-    // One after the other is taken up, looked at and put back.
-    const at = (time * 0.9) % ROUND.length;
-    if (ROUND[Math.floor(at)] === i)
-      p[1] += 0.75 * Math.sin(Math.PI * (at % 1)) ** 2 * k;
+  if (tag === "file") {
+    // A file goes from the store to the application, over the edge and down, and back.
+    const u = 0.5 - 0.5 * Math.cos(time * 0.9),
+      over = cl(u / 0.4),
+      down = cl((u - 0.4) / 0.6);
+    p[0] += 1.9 * over * k;
+    p[1] += (0.25 * Math.sin(Math.PI * over) - down) * k;
+    p[2] += 0.4 * over * k;
+  } else if (tag === "ring" || tag === "handle") {
+    // The glass comes a little closer to look.
+    p[2] += 0.3 * swing() * k;
+  } else if (tag === "stop") {
+    // Nothing goes past this key by itself.
+    p[2] += 0.35 * Math.max(0, Math.sin(time * 1.6)) * k;
+  } else if (tag === "ray") {
+    // The light turns over the sea and back.
+    const a = 0.34 * Math.sin(time * 0.8) * k,
+      [x, , z] = p;
+    p[0] = x * Math.cos(a) + z * Math.sin(a);
+    p[2] = z * Math.cos(a) - x * Math.sin(a);
+    q4.fromArray(q).premultiply(turn.setFromAxisAngle(UP, a)).toArray(q);
+  } else if (fig === "lighthouse" && /boat|sail/.test(tag)) {
+    // Both boats sail out along the light, up and down with the waves.
+    const second = tag.endsWith("B");
+    p[0] += 0.8 * swing() * k;
+    p[1] += 0.07 * (1 + Math.sin(time * 1.7 + (second ? 2 : 0))) * k;
+  } else if (tag === "chairR") {
+    // The seat for the visitor is offered.
+    p[0] += Math.min(1, 1.6 * swing()) * k;
   } else if (fig === "stairs" && goal.s.el.id === "credentials") {
     // What was earned comes out of the stair, towards the visitor.
     p[2] += 1.5 * k;
@@ -2309,30 +2229,7 @@ function act(fig, i, p, q, k) {
     // One section after the other is lifted out and put back, and the bridge stands.
     const at = Math.sin(time * 1.1 + (p[0] > 0 ? 0 : Math.PI));
     p[1] += 1.5 * Math.max(0, at) ** 2 * k;
-  } else if (fig === "robot" && tag === "arm" && p[0] > 0) {
-    // Around the shoulder, away from the head.
-    const a = -0.32 * swing() * k,
-      x = p[0] - 2.9,
-      y = p[1] - 4.3;
-    p[0] = 2.9 + x * Math.cos(a) - y * Math.sin(a);
-    p[1] = 4.3 + x * Math.sin(a) + y * Math.cos(a);
-    const [x1, y1, z1, w1] = q,
-      s = Math.sin(a / 2),
-      c = Math.cos(a / 2);
-    q[0] = c * x1 - s * y1;
-    q[1] = c * y1 + s * x1;
-    q[2] = c * z1 + s * w1;
-    q[3] = c * w1 - s * z1;
   }
-}
-// The slings go with the hook, and the rope above it gets longer.
-const hook0 = poseAt(M, 7 + FIGS.indexOf("crane"), HOOK)[0][1];
-function reel(y) {
-  const [main, ...slings] = ropes.children,
-    d = y - hook0;
-  main.scale.y = (0.45 - d) / 0.45;
-  main.position.y = hook0 + 0.9 - (0.45 - d) / 2;
-  for (const r of slings) r.position.y = r.userData.y + d;
 }
 const m4 = new T.Matrix4(),
   bx = new T.Box3(
@@ -2416,8 +2313,8 @@ const letterAt = (x, y) => {
 };
 // The step the visitor is in. Going back it only changes a little later, so that a resting hand on the border does not flip it to and fro.
 const SLACK = 0.06,
-  // Every step is this much of a screen, whether it opens an entry or starts a rebuild.
-  STEP = 0.55,
+  // Every step is this much of a screen, whether it opens an entry or starts a rebuild. More than half: the browser's own search puts what it finds in the middle of the screen, and that has to be the same step.
+  STEP = 0.53,
   // The very first one is shorter: one ordinary swipe has to show that something happens.
   FIRST = 0.45;
 let beats = [];
@@ -2487,6 +2384,21 @@ function grip() {
 const gp = new T.Plane(new T.Vector3(0, 1, 0), -0.6),
   aim = new T.Vector3();
 
+// In the overview one floor after the other answers the scroll, with its card. Until then all four are lit.
+const tier = { n: -1 };
+function floorOf(s, { from, to }) {
+  const own = s.see === "floors",
+    n = own ? Math.floor(cl((scrollY - from) / (to - from), 0, 0.999) * 5) : 0;
+  if (n - 1 !== tier.n) {
+    tier.n = n - 1;
+    secs
+      .find((q) => q.see === "floors")
+      .boards.forEach((b, i) => b.el.classList.toggle("lit", i === tier.n));
+  }
+  const b = own && s.boards[tier.n];
+  // Every floor keeps the colour of its card, also while it steps back.
+  return b ? { ...s.lit[0], has: b.lit, tiers: true } : null;
+}
 let loop = 0;
 function frame(t) {
   if (!live) return;
@@ -2559,7 +2471,7 @@ function draw(t) {
     n = Math.floor(S.T),
     f = l ? S.f : S.T - n,
     A = stops[l ? l.A : n],
-    Bc = stops[l ? Math.max(l.B, 0) : Math.min(WHOLE, n + 1)],
+    Bc = stops[l ? Math.max(l.B, 0) : Math.min(LAST, n + 1)],
     flying = !!l,
     mid = flying ? Math.sin(Math.PI * cl((f - 0.12) / 0.88)) : 0,
     rest = !l && S.T === goal.T,
@@ -2575,7 +2487,7 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   // In the toolkit it is what the cube consists of so far.
-  const lit = JOB.get(s) ?? s.lit[k],
+  const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
     racks =
       s.el.id === "toolkit" && shelf >= 0 && S.T === goal.T
@@ -2584,7 +2496,7 @@ function draw(t) {
   ajar += (+!!(racks && !l) - ajar) * (still ? 1 : 1 - Math.exp(-dt * 8));
   // To tell what is given from what is only assumed, the blocks move apart.
   // As long as the blocks are a cube they show which tools they are.
-  const cube_ = (t) => t <= 6 || t >= WHOLE,
+  const cube_ = (t) => t <= 6,
     tools_ = +(!l && cube_(S.T) && cube_(goal.T));
   plates.v = still
     ? tools_
@@ -2685,12 +2597,6 @@ function draw(t) {
     if (fig) {
       const tg = M.tags[fig][i];
       if (!still) {
-        if (tg === "eye" && time % 3.4 < 0.13) g = -0.4;
-        if (tg === "screen")
-          g =
-            0.25 +
-            0.75 *
-              (Math.sin(time * 5 + pp[0] * 2.1) * 2.2 + 5.5 > pp[1] ? 1 : 0);
         if (tg === "lens") g = 0.6;
         if (tg === "button")
           g = Math.sin(time * 6 + pp[0] * 2) > 0.4 ? 0.8 : 0.1;
@@ -2700,13 +2606,31 @@ function draw(t) {
               ? 0.2
               : 1;
       }
+      // The chart on the laptop is alive: each column has as many lit blocks as it needs.
+      if (tg.startsWith("bar") && !still && lit?.has.has(i)) {
+        const n = +tg[3],
+          top =
+            1.1 +
+            (n === 2 ? 3 : n === 3 ? 2 : 1) *
+              (0.5 + 0.5 * Math.sin(time * 0.9 + n * 1.9));
+        if ((pp[1] - 1.63) / 0.978 > top - 0.5) hue = SCREEN;
+      }
+      // Notes fall down the screen of the machine, a lane for each button.
+      if (fig === "arcade" && tg === "screen") {
+        const lane = Math.round(pp[0]) + 1,
+          row = Math.round(pp[1] - 4.5),
+          note =
+            2 - (Math.floor((still ? 1 : time * 3.2) + lane * 2.3) % 4) === row;
+        hue = note ? LANE[lane] : NIGHT;
+        g = note ? 0.9 : 0.12;
+      }
       if (tg === "key") {
         // Red while something is still open.
         const warn = goal.b.k === s.n - 2 && !shut.on ? 1 : 0;
         hue = KEY.map(
           (v, a) => v + ((warn ? RED : MINT)[a] - v) * Math.max(warn, shut.v),
         );
-        g = 0.9 * Math.max(warn, shut.v);
+        g = 0.25 * Math.max(warn, shut.v);
       }
       if (wu >= 0 && fig === "gate") {
         const bad = wk.k % 3 === 1,
@@ -2734,14 +2658,17 @@ function draw(t) {
               ? 0.85
               : s.groups.length || racks
                 ? 0.72
-                : fig !== "stairs"
-                  ? 0.55
-                  : now.hue
-                    ? 0.45
-                    : 0.62,
+                : // Without its dark screen a laptop would not be one.
+                  fig === "laptop"
+                  ? 0.3
+                  : fig !== "stairs"
+                    ? 0.55
+                    : now.hue
+                      ? 0.45
+                      : 0.62,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
-      tone[i] += (+!!(mine && now.hue) - tone[i]) * soon;
+      tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
       if (tone[i] > 0.004 || dim[i] > 0.004)
         hue ??= [0, 1, 2].map((a) => A[i][a] + (to[a] - A[i][a]) * k);
       if (tone[i] > 0.004 && now?.hue) {
@@ -2778,6 +2705,10 @@ function draw(t) {
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
+    // On the belt a change goes into the gate, and an application comes out of it.
+    if (fig === "gate" && wu >= 0)
+      wish[i] =
+        wu < 0.415 ? CHANGE : wu > 0.585 ? APP : wk.k % 3 === 1 ? CROSS : PASS;
     // A sign goes before the next one comes to the same block.
     if (token[i] !== wish[i] && drawn[i] < 0.02) token[i] = wish[i];
     drawn[i] = still
@@ -2790,13 +2721,7 @@ function draw(t) {
         );
     // The logos of the tools, one block after the other.
     const logo = out(cl(plates.v * 1.6 - (i % 9) * 0.075)),
-      cover = +!(
-        !fig ||
-        l ||
-        lit?.has.has(i) ||
-        BARE.has(M.tags[fig][i]) ||
-        (i * 11) % 9 === 0
-      );
+      cover = +!(!fig || l || BARE.has(M.tags[fig][i]));
     const signed = +(wish[i] >= 0 && !l),
       pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l && !signed);
     tagged[i] = still
@@ -2807,12 +2732,12 @@ function draw(t) {
       (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
-      logo > 0.01
-        ? (S.T >= ALMOST ? SEAT[i] : i) +
+      logo > 0.01 && !(goal.s.see && drawn[i] > 0.004)
+        ? i +
           0.05 +
           // With one group open, only its logos stay strong. White blocks would not stand out otherwise.
           0.9 * plates.ink * (s.el.id === "toolkit" ? 1 - 1.15 * dim[i] : 1)
-        : fig && drawn[i] > 0.004 && token[i] >= 0
+        : (fig || goal.s.see) && drawn[i] > 0.004 && token[i] >= 0
           ? token[i] + 0.05 + 0.9 * drawn[i]
           : fig && badge[i] >= 0
             ? badge[i] + 0.05 + 0.9 * tagged[i]
@@ -2834,8 +2759,6 @@ function draw(t) {
     hits.length = 0;
   }
   alarmed = alarm;
-  ropes.visible = fig === "crane";
-  if (ropes.visible) reel(data[HOOK * 4 + 1]);
   // The camera glides to its place and then holds still, so the words can be read.
   const e = still || !V.on ? 1 : 1 - Math.exp(-dt * 4.2);
   for (const k in goalV) {
@@ -3055,29 +2978,47 @@ const tokens = new Map(
           return {
             when: when.split(",").map(Number),
             all: all === "all",
+            // One after the other, from the first block on.
+            line: all === "line",
             own: [...partsOf(s.el.dataset.b, parts.split(" "))].sort((a, b) => {
               const [p, q] = [place(a), place(b)];
               // Row by row from the top, each from left to right.
-              return Math.round(q[1] - p[1]) || p[0] - q[0];
+              return Math.round(q[1] * 2) - Math.round(p[1] * 2) || p[0] - q[0];
             }),
-            list: list.split(",").map((n) => 64 + SIGNS.indexOf(n.trim())),
+            list: list
+              .split(",")
+              .map((n) => (n.trim() ? 64 + SIGNS.indexOf(n.trim()) : -1)),
           };
         }),
       ]),
   ),
   CROSS = 64 + SIGNS.indexOf("x"),
+  CHANGE = 64 + SIGNS.indexOf("git-commit"),
+  APP = 64 + SIGNS.indexOf("app-window"),
+  PASS = 64 + SIGNS.indexOf("check"),
   // Which sign a block has, which it should have, and how far it is there.
   token = new Int16Array(64).fill(-1),
   wish = new Int16Array(64).fill(-1),
   drawn = new Float32Array(64);
 let wished = null;
+// Once the address is copied, the letter on the table says so.
+document.addEventListener("copied", () => {
+  const letter = M.tags.table.indexOf("letter"),
+    before = wish[letter];
+  if (goal.s?.look !== "table" || before < 0 || before === PASS) return;
+  wish[letter] = PASS;
+  setTimeout(() => {
+    if (wish[letter] === PASS) wish[letter] = before;
+  }, 2600);
+});
 function mean(b) {
   if (wished === b) return;
   wished = b;
   wish.fill(-1);
-  for (const { when, all, own, list } of (b && tokens.get(b.s)) || []) {
+  for (const { when, all, line, own, list } of (b && tokens.get(b.s)) || []) {
     if (!when.includes(b.k)) continue;
     if (all) own.forEach((i, n) => (wish[i] = list[n % list.length]));
+    else if (line) list.forEach((t, n) => t >= 64 && (wish[own[n]] = t));
     else
       scatter(
         own.filter((i) => badge[i] < 0 && wish[i] < 0),
@@ -3488,7 +3429,7 @@ addEventListener("pointerup", (e) => {
       ease: "outExpo",
     });
     knock(1, 1.3);
-  } else if (S.T >= 7 && S.T < ALMOST && S.T === goal.T) kick();
+  } else if (S.T >= 7 && S.T === goal.T) kick();
   else {
     if (e.pointerType !== "mouse" && goal.s.look === "tools")
       tapped = { i, until: clock + 2.4, at: [e.clientX, e.clientY] };
