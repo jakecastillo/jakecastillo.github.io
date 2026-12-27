@@ -3356,7 +3356,8 @@ function mode() {
   // After a failure the same button brings the scene back.
   $("plain").hidden = !ok && !plain && !broken;
   $("plain").setAttribute("aria-pressed", plain || broken);
-  $("snd").hidden = !ok;
+  // On the text page it keeps its place, so that the menu does not move away under the pointer.
+  $("snd").hidden = !ok && !plain;
   if (!ok) {
     root.classList.remove("live");
     root.style.removeProperty("--g");

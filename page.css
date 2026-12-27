@@ -113,6 +113,9 @@ nav {
 #snd {
   font-weight: 500;
 }
+html:not(.live) #snd {
+  visibility: hidden;
+}
 #plain {
   padding-left: clamp(14px, 1.9vw, 28px);
   background: linear-gradient(currentColor 0 0) 0 50% / 2px 1em no-repeat;
