@@ -1600,7 +1600,7 @@ function finish() {
   survey();
   crew.fixed = M.work[fig];
   crew.hands = !!s.apart;
-  crew.settle(posesFor(s), sign, fig);
+  crew.settle(posesFor(s), sign, fig, swept(s));
   if (still) return;
   if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
   if (c.k && c.k[1]) animate(lamp, { intensity: c.k[1], duration: 700 });
@@ -2258,6 +2258,26 @@ const plates = { v: 0, ink: 1 },
     .sort(([a], [b]) => Math.atan2(a[2], a[0]) - Math.atan2(b[2], b[0]))
     .map(([, i]) => i),
   swing = () => 0.5 - 0.5 * Math.cos(time * 1.15);
+// Where such parts get to. Robots have to leave room there for the blocks they carry.
+const swept = (s) => {
+  const fig = FIGS[s.T - 7],
+    move =
+      fig === "crane"
+        ? { on: /hook|load/, by: [0, -0.8, 0] }
+        : s.el.id === "credentials"
+          ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
+          : null;
+  return !move
+    ? []
+    : ids
+        .filter(
+          (i) => move.on.test(M.tags[fig][i]) && (move.only?.has(i) ?? true),
+        )
+        .map((i) => {
+          const [p, q] = poseAt(M, s.T, i);
+          return [p.map((v, n) => v + move.by[n]), q];
+        });
+};
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (fig === "crane" && (tag === "hook" || tag === "load"))
@@ -2383,11 +2403,10 @@ const letterAt = (x, y) => {
 };
 // The step the visitor is in. Going back it only changes a little later, so that a resting hand on the border does not flip it to and fro.
 const SLACK = 0.06,
-  // Every step is this much of a screen. One that starts a rebuild gets more, so there is time to see it.
+  // Every step is this much of a screen, whether it opens an entry or starts a rebuild.
   STEP = 0.55,
   // The very first one is shorter: one ordinary swipe has to show that something happens.
-  FIRST = 0.55,
-  BUILD = 0.55;
+  FIRST = 0.45;
 let beats = [];
 function lengths() {
   let y = 0,
@@ -2405,9 +2424,7 @@ function lengths() {
     s.chapter = chapter;
     s.steps = Array.from({ length: s.n }, (_, k) => {
       const from = y;
-      const large =
-        !k && fresh && !(old?.look === "tools" && s.look === "tools");
-      y += (!i ? FIRST : large ? BUILD : STEP) * H;
+      y += (!i ? FIRST : STEP) * H;
       const b = { s, k, n: beats.length, from, to: y };
       beats.push(b);
       return b;
@@ -2506,7 +2523,7 @@ function draw(t) {
     if (s.T !== goal.T) travel(s.T);
     else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
       crew.clear();
-      crew.settle(posesFor(s), sign, FIGS[S.T - 7]);
+      crew.settle(posesFor(s), sign, FIGS[S.T - 7], swept(s));
     }
     if (still) finish();
   }
@@ -3622,7 +3639,7 @@ function mode() {
     survey();
     if (crew.ready) {
       crew.clear();
-      crew.settle(posesFor(goal.s), sign, FIGS[S.T - 7]);
+      crew.settle(posesFor(goal.s), sign, FIGS[S.T - 7], swept(goal.s));
     }
   }
 }

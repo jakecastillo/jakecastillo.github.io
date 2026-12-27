@@ -9,6 +9,18 @@ const bad = [],
   phone = { width: 393, height: 760 },
   desk = { width: 1440, height: 900 };
 const need = (ok, what) => ok || bad.push(what);
+// Where WebKit has no graphics process, asking for WebGL blocks every page for 15 seconds, even an empty one, and clicks never arrive. That says nothing about this page.
+let skipped = "";
+const able = async (b) => {
+  const p = await b.newPage();
+  await p.setContent("<button>ok</button>");
+  const ok = await p.click("button", { timeout: 4000 }).then(
+    () => true,
+    () => false,
+  );
+  await p.close();
+  return ok;
+};
 const visit = async ([name, engine]) => {
   const b = await engine.launch(
     // Without a window, Firefox draws on the processor unless it is told not to.
@@ -23,6 +35,11 @@ const visit = async ([name, engine]) => {
         }
       : {},
   );
+  if (!(await able(b))) {
+    skipped += `, ${name} NOT TESTED: it cannot even click a button on an empty page here`;
+    await b.close();
+    return;
+  }
   // Without a window, WebKit loses its graphics after a long wait. One look at its plain page is enough.
   for (const [kind, viewport] of name === "webkit"
     ? [["phone", phone]]
@@ -142,5 +159,5 @@ await Promise.all(
     ["webkit", webkit],
   ].map(visit),
 );
-console.log(bad.length ? bad.join("\n") : "other: all good");
+console.log(bad.length ? bad.join("\n") : `other: all good${skipped}`);
 process.exitCode = bad.length ? 1 : 0;

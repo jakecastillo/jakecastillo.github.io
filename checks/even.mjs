@@ -75,7 +75,7 @@ const visit = async (screen, options) => {
   if (ways.length > 2 || beats.some((x) => x.share > 1.05))
     bad.push(`${screen}: steps of ${ways.join(", ")} screens`);
   console.log(
-    `${screen}: ${beats.length} steps of ${ways.join(" or ")} screens, ${beats.reduce((s, x) => s + x.share, 0).toFixed(1)} screens in all`,
+    `${screen}: ${beats.length} steps, the first of ${beats[0].share.toFixed(2)} and the others of ${ways.join(" or ")} screens, ${beats.reduce((s, x) => s + x.share, 0).toFixed(1)} screens in all`,
   );
   // Resting on a border must not flip the page to and fro.
   await p.evaluate(() =>

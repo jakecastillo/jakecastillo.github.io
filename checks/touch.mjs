@@ -1,5 +1,5 @@
 // Uses the page the way visitors do: clicks, taps, drags, the keyboard, reduced motion, no JavaScript and no WebGL.
-import { launch, url } from "./page.mjs";
+import { launch, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   desk = { viewport: { width: 1440, height: 900 } },
   hand = { viewport: { width: 393, height: 760 }, ...touch },
@@ -519,14 +519,19 @@ const jobs = {
     );
   },
 };
-await Promise.all(
+await together(
   // "node checks/touch.mjs keys phone" runs only those.
   Object.entries(jobs)
     .filter(([k]) => process.argv.length < 3 || process.argv.includes(k))
-    .map(([k, f]) =>
-      f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
+    .map(
+      ([k, f]) =>
+        () =>
+          f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
     ),
 );
+// A name that fits no test must not look like a pass.
+for (const k of process.argv.slice(2))
+  if (!jobs[k]) bad.push(`there is no test called "${k}"`);
 await b.close();
 console.log(bad.length ? [...new Set(bad)].join("\n") : "touch: all good");
 process.exitCode = bad.length ? 1 : 0;

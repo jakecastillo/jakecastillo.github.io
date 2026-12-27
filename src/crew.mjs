@@ -740,7 +740,8 @@ export class Crew {
             b = q.z + (z / d) * push * s;
           if (
             Math.max(Math.abs(a), Math.abs(b)) < R &&
-            this.open(cellOf(a, b)) &&
+            // With a block overhead there has to be room for that, too.
+            this.open(cellOf(a, b), q.reach > 0.3) &&
             // Never out of the picture or in front of the words.
             this.veil[cellOf(a, b)] <=
               Math.max(2.5, this.veil[cellOf(q.x, q.z)]) &&
@@ -797,8 +798,8 @@ export class Crew {
     m.squash = 1;
   }
   *hop(m, high = 0.42) {
-    // Next to the words only a small one, so that nobody jumps in front of them.
-    if (!m.on && !this.clears(m.x, m.z)) high = 0.08;
+    // Next to the words or under a block only a small one.
+    if (!m.on && !this.free(m.x, m.z)) high = 0.08;
     yield* this.leap(m, () => [m.x, m.on ? m.y : 0, m.z], high, 0.34);
   }
   // The odd shortcut under the floor.
@@ -1507,8 +1508,8 @@ export class Crew {
     m.busy = true;
     const side = this.spot(m, o.x + (m.x > o.x ? 1.2 : -1.2), o.z, 1);
     if (side) yield* this.walk(m, ...side, { easy: true });
-    // Up there it would be in front of words that it does not cover from the floor.
-    if (!this.meets(m, o) || !this.clears(o.x, o.z)) {
+    // Up there it would be in front of words, or in a block, that it does not touch from the floor.
+    if (!this.meets(m, o) || !this.free(o.x, o.z)) {
       m.busy = false;
       return;
     }
@@ -1523,8 +1524,8 @@ export class Crew {
     yield* this.leap(m, top, 0.9, 0.42);
     m.on = top;
     const end = this.spot(o, -o.x * 0.7, Math.max(o.z, 1), 0.3);
-    if (end && this.clears(...end)) {
-      const w = this.walk(o, ...end, { pace: 2.4, easy: true });
+    if (end && this.free(...end)) {
+      const w = this.walk(o, ...end, { pace: 2.4, easy: true, wide: true });
       let dt = 0.016;
       while (!w.next(dt).done) {
         m.want = o.yaw;
@@ -1665,6 +1666,10 @@ export class Crew {
       (w) => a > w[0] - e && a < w[2] + e && b > w[1] && t < w[3] + 4,
     );
   }
+  // Is there room above a robot here, for a jump or for another one on its head?
+  free(x, z) {
+    return this.clears(x, z) && !this.fat?.[cellOf(x, z)];
+  }
   *slam(m) {
     const a = m.y;
     m.down = null;
@@ -1687,12 +1692,12 @@ export class Crew {
     m.squash = 1;
   }
   // The build stands: finish carrying, then share out the rest of the work.
-  settle(blocks, sign, name) {
+  settle(blocks, sign, name, swept = []) {
     this.blocks = blocks;
     this.ready = true;
-    this.fat = this.floor(blocks, 1.42, 1.62 + 0.98 * this.big);
+    this.fat = this.floor([...blocks, ...swept], 1.42, 1.62 + 0.98 * this.big);
     // Tossed blocks go higher than carried ones.
-    this.arch = this.floor(blocks, 1.42, 2.65 + 0.98 * this.big);
+    this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
     for (const load of this.loads.values()) load.go = !load.gone;
     for (const m of this.all)

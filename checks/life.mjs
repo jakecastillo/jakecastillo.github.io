@@ -1,5 +1,5 @@
 // The page's life outside a tidy first visit: reloading, going back, rotating, printing, losing the graphics, and browsers that cannot show the scene.
-import { launch, url } from "./page.mjs";
+import { launch, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   desk = { viewport: { width: 1280, height: 800 } },
   hand = { viewport: { width: 393, height: 760 }, ...touch },
@@ -36,13 +36,13 @@ const jobs = {
     const p = await open(desk);
     for (const words of [
       "Fujifilm",
-      "external vendors",
+      "outside vendors",
       "Kubernetes",
       "GR86",
       "Sound Voltex",
       "Python",
-      "authoring shared",
-      "Complex systems",
+      "different languages",
+      "Multi-agent",
     ]) {
       const [found, shown] = await p.evaluate(async (words) => {
         getSelection().removeAllRanges();
@@ -164,7 +164,7 @@ const jobs = {
       (await p.evaluate(() => scrollY)) < 300,
       "Back does nothing on the plain page",
     );
-    for (const name of ["Work history", "Contact"]) {
+    for (const name of ["Career", "Contact"]) {
       await p.locator("nav a", { hasText: name }).click();
       await p.waitForTimeout(250);
     }
@@ -203,7 +203,7 @@ const jobs = {
       [":~:text=Honolulu", "top"],
       [":~:text=existing%20systems", "work"],
       [":~:text=evaluation%20tooling", "ai-work"],
-      [":~:text=secure%20path", "security"],
+      [":~:text=stays%20practical", "security"],
       [":~:text=Prisma", "skills"],
       [":~:text=Prove%20the%20unknown", "approach"],
       [":~:text=Photography", "away"],
@@ -434,7 +434,7 @@ const jobs = {
       await p.waitForTimeout(5000);
       await p.tap("#menu");
       need(await shown(), "the phone menu does not open");
-      await p.touchscreen.tap(size.viewport.width / 3, 420);
+      await p.touchscreen.tap(12, 420);
       await p.waitForTimeout(200);
       need(!(await shown()), "a tap next to the phone menu leaves it open");
       need(
@@ -443,7 +443,7 @@ const jobs = {
       );
       await p.tap("#menu");
       await c.send("Input.synthesizeScrollGesture", {
-        x: 100,
+        x: 12,
         y: 560,
         yDistance: -300,
         speed: 1600,
@@ -764,14 +764,19 @@ const jobs = {
     );
   },
 };
-await Promise.all(
+await together(
   // "node checks/life.mjs start places" runs only those.
   Object.entries(jobs)
     .filter(([k]) => process.argv.length < 3 || process.argv.includes(k))
-    .map(([k, f]) =>
-      f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
+    .map(
+      ([k, f]) =>
+        () =>
+          f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
     ),
 );
+// A name that fits no test must not look like a pass.
+for (const k of process.argv.slice(2))
+  if (!jobs[k]) bad.push(`there is no test called "${k}"`);
 await b.close();
 console.log(bad.length ? [...new Set(bad)].join("\n") : "life: all good");
 process.exitCode = bad.length ? 1 : 0;

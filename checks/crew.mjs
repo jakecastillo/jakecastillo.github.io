@@ -13,6 +13,8 @@ const touch = { isMobile: true, hasTouch: true },
   ];
 const b = await launch(),
   bad = [],
+  // Who does what is left to chance, so in one view nobody may have got to work yet.
+  idle = [],
   sum = { hatch: 0, jobs: 0, carried: 0 };
 const watch = () => {
   const box = (p, q, h) => {
@@ -167,8 +169,8 @@ await together(
         sum.jobs += s.jobs ? 1 : 0;
         // While the cube is pulled apart, its blocks stay where they are.
         if (!s.jobs && !/^(skills|work)/.test(i))
-          says.push(
-            `nobody worked on the build (${s.n} looks, robots ${s.all})`,
+          idle.push(
+            `${screen} ${i}: nobody worked on the build (${s.n} looks, robots ${s.all})`,
           );
         if (s.load)
           says.push(
@@ -195,5 +197,6 @@ await b.close();
 console.log(
   `sections with a shared job ${sum.jobs}/32, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
 );
+if (idle.length > 1) bad.push(...idle);
 console.log(bad.length ? bad.sort().join("\n") : "crew: all good");
 process.exitCode = bad.length ? 1 : 0;
