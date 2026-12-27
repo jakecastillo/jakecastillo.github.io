@@ -15,7 +15,7 @@ export const GROUPS = [
   "#f4532e",
   "#1f9a86",
   "#7cc4ec",
-  "#2b2b3a",
+  "#8583b8",
 ];
 const paint = {
   cube: (g) => [GROUPS[g], 0],

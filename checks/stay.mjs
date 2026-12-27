@@ -94,7 +94,9 @@ const lane = (kind, stops, seed) => async () => {
           const d = Math.hypot(
             ...[0, 1, 2].map((k) => at[i * 4 + k] - was[i * 4 + k]),
           );
-          if (d > 0.8)
+          // On its way with a robot under the floor nobody can see it move.
+          const below = [at, was].every((v) => v[i * 4 + 1] < -0.6);
+          if (d > 0.8 && !below)
             o.bad.push(
               `section ${test.id()}: block ${i} jumps ${d.toFixed(1)}`,
             );

@@ -181,7 +181,8 @@ export class Sign {
     lit(this.front, lay.ink, lay.night ? 0.9 : 0.5);
     lit(this.trim, lay.trim, lay.night ? 0.8 : 0.55);
     this.wood.color.set(lay.wood);
-    this.strip.scale.set(lay.w + 2 * lay.out + lay.bay, lay.fit.rise, THICK);
+    this.long = lay.w + 2 * lay.out + lay.bay;
+    this.strip.scale.set(this.long, lay.fit.rise, THICK);
     this.strip.position.set(
       (lay.inner * lay.bay) / 2,
       lay.h + lay.fit.rise / 2,
@@ -201,7 +202,12 @@ export class Sign {
       deep = size * DEEP;
     lines.forEach((text, row) => {
       const y =
-        lay.h + 1 + lay.fit.rise + (lines.length - 1 - row) * size * LEAD;
+        // Round letters reach a little below their line.
+        lay.h +
+        1 +
+        size * 0.03 +
+        lay.fit.rise +
+        (lines.length - 1 - row) * size * LEAD;
       let x = -lay.w / 2 + (lay.pad || 0);
       this.rows.push({ y, end: x + w[row] });
       for (const ch of text) {
@@ -264,6 +270,13 @@ export class Sign {
       if (b.lead) b.el.style.color = k ? this.lay.pale : this.lay.ink;
     for (const b of [...bits, ...boards]) b.on = false;
     for (const { of: b, x, y, h } of flow[k]) {
+      // Measuring takes the large type off again, so only the page itself knows what is set.
+      const big = !!this.lay.focus && b.board?.turn === k;
+      if (b.board && b.el.classList.contains("big") !== big) {
+        b.el.classList.toggle("big", big);
+        // In its new size it comes in again, so nobody sees it jump.
+        if (!now) b.v = 0;
+      }
       b.on = true;
       b.x = x;
       b.to = [y, h];
@@ -277,7 +290,16 @@ export class Sign {
     const { w, h, legs, out } = this.lay;
     [0, 1].forEach((k) => {
       const b = this.bars[k];
-      b.visible = legs;
+      b.visible = !!legs && this.show > 0.4;
+      if (legs === "ropes") {
+        b.scale.set(5, 3000, 5);
+        b.position.set(
+          (k ? 1 : -1) * (w / 2 + out - 4),
+          h + this.lay.fit.rise + 1500,
+          -8,
+        );
+        return;
+      }
       b.scale.set(8, up + h, 8);
       // The landing sticks out over the post like a diving board.
       b.position.set((k ? 1 : -1) * (w / 2 + out - 4), (h - up) / 2, -8);
@@ -380,6 +402,9 @@ export class Sign {
     this.show = this.still
       ? want
       : Math.max(0, Math.min(1, this.show + (want ? dt / 0.14 : -dt / 0.06)));
+    // The plank comes when the old one has gone.
+    this.strip.visible = this.show > 0.01;
+    this.strip.scale.x = this.long * (1 - (1 - this.show) ** 3);
   }
   // Lays the HTML over the sign and returns the areas on screen that belong to words.
   print() {
@@ -410,7 +435,7 @@ export class Sign {
           left - lay.out,
           top - lay.fit.rise,
           left + lay.w + lay.out,
-          lay.legs ? lay.foot : top,
+          lay.legs === "posts" ? lay.foot : top,
         ],
       ],
       under = at.filter((p) => p.y >= 0);
@@ -441,7 +466,7 @@ export class Sign {
         : { from, x: -w / 2 - need * 0.7, y, row, side: 1 };
     }
     // Along the plank from the edge of the screen.
-    const x = right + need * 0.62;
+    const x = right + need * 0.95;
     // Its head must not reach into the menu.
     return x + need * 0.5 > w / 2 + out ||
       this.lay.total - y + this.lay.top - 50 < need * 1.35
