@@ -28,6 +28,7 @@ import {
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park } from "./words.mjs";
 import { Crew } from "./crew.mjs";
+import { climb, FRONT } from "./glass.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9])
   L.fall = new Int16Array(
@@ -170,7 +171,7 @@ const WHITE = "#fffdf8",
       k: ["#fff6e0", 0, 1, 3, 6],
       right: true,
       close: 1.06,
-      near: 1.12,
+      near: 1.02,
     },
     arcade: {
       g: "#1d1544",
@@ -659,11 +660,11 @@ function measure() {
       flow,
       top,
       ink: dark ? "#fffaf0" : INK,
-      // The edge of the letters: on a light ground in the white of the plank. A darker tone of the ground looked like a blurred shadow.
-      side: dark ? mix(s.c.g, "#000000", 0.5) : "#fffef2",
+      // The edge of the letters: a lighter shade of their own colour, so that they look solid. A tone of the ground looked like a blurred shadow, white like a cut-out.
+      side: dark ? mix(s.c.g, "#000000", 0.5) : mix(INK, s.c.g, 0.42),
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
-      out: small ? side : 26,
+      out: small ? side : 4,
       // A landing at the end of the plank next to the build. Robots get on there.
       bay: stack ? 0 : cl(W * 0.045, 52, 88),
       inner: s.c.right ? -1 : 1,
@@ -1646,12 +1647,17 @@ function finish() {
   crew.arrive();
   survey();
   // Nobody pulls out a block that moves by itself in every step. What only moves with its entry is left alone as the topic.
-  const go = ["cloud", "car"].includes(fig)
-    ? parting(s)
-    : fig === "table"
-      ? new Set([LETTER])
-      : null;
+  const go =
+    // The steps of the stair are to scale: none may be missing.
+    fig === "stairs"
+      ? new Set(ids)
+      : ["cloud", "car", "laptop"].includes(fig)
+        ? parting(s)
+        : fig === "table"
+          ? new Set([LETTER])
+          : null;
   crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
+  crew.signed = (i) => wish[i] >= 0 || badge[i] >= 0;
   crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
   if (still) return;
@@ -1914,7 +1920,9 @@ function marks(s, k, chapter) {
       const a = document.createElement("a");
       a.href = then.hash;
       a.className = "then";
-      a.append(document.createElement("i"), then.textContent);
+      const next = document.createElement("em");
+      next.textContent = "Next: ";
+      a.append(document.createElement("i"), next, then.textContent);
       box.append(a);
     }
   }
@@ -2011,7 +2019,7 @@ function progress() {
 // Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
 let filled = "";
 function fill({ s, k, from, to }) {
-  const b = s.boards.find((q) => q.entry && q.on && q.entry.at === k),
+  const b = s.boards.findLast((q) => q.entry && q.on && q.entry.at === k),
     l = s.lay;
   let is = "";
   // Before anybody has scrolled there is nothing to show.
@@ -2131,7 +2139,8 @@ function frameFor(
   const [cx0, cy0, w0, h0] = s.view,
     // Some builds come so near that they run off the outer side of the screen. The words keep their distance.
     near = (stack ? s.c.close : s.c.near) ?? 1,
-    fw = w0 * room * near,
+    // On a phone nothing may be cut off at the sides.
+    fw = Math.min(w0 * room * near, stack ? 1 - 20 / W : 1),
     fh = h0 * room * near,
     cx = stack ? cx0 : cx0 + ((s.c.right ? -1 : 1) * (fw - w0)) / 2,
     cy = cy0 - (s.c.lift ?? 0) * (stack ? 0.5 : 1),
@@ -2139,7 +2148,7 @@ function frameFor(
     show = [
       ...(s.groups.length ? poses(0) : posesFor(s)),
       // The whole road, not only where the car starts.
-      ...(s.look === "car" && !still ? swept(s) : []),
+      ...((s.look === "car" && !still) || s.look === "laptop" ? swept(s) : []),
     ].map(([p]) => p),
     mid = [0, 1, 2].map((a) => {
       const v = show.map((p) => p[a]);
@@ -2228,12 +2237,13 @@ function lean(s, k, v) {
   // The shackle needs the room above it.
   if (!part?.size || part.size > 48 || s.look === "lock") return v;
   const { x: lx, w: lw, base } = s.lay,
-    all = posesFor(s).map(([p]) => p),
+    front = s.look === "laptop" && k === 1 ? swept(s) : [],
+    all = [...posesFor(s), ...front].map(([p]) => p),
     own = all.filter((_, i) => part.has(i)),
     c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
     [cx, cy, w, h] = s.view,
-    x0 = (cx - w * 0.53) * W,
-    x1 = (cx + w * 0.53) * W,
+    x0 = Math.max(stack ? 8 : 20, (cx - w * 0.53) * W),
+    x1 = Math.min(W - (stack ? 8 : 20), (cx + w * 0.53) * W),
     y0 = (cy - h * 0.53) * H,
     // In front of the build there is still some floor for the robots.
     y1 = Math.max((cy + h / 2) * H, safe - (stack ? 74 : 90));
@@ -2438,7 +2448,10 @@ const SAIL = {
 const moving = (s) => {
   const fig = FIGS[s.T - 7];
   return fig === "laptop"
-    ? { on: /^file$/, by: [1.9, -1, 0.4] }
+    ? {
+        on: /^(file|ring|handle)$/,
+        by: { file: [1.9, -1, 0.4], ring: FRONT, handle: FRONT },
+      }
     : fig === "table"
       ? { on: /chairR/, by: [1, 0, 0] }
       : fig === "lighthouse"
@@ -2489,9 +2502,9 @@ const dock = { app1: 0, vendor: 0, svc: 0 },
     app3: 0,
     vendor: 1,
     prong: 1,
-    svc: 2,
-    data: 2,
-    tab: 2,
+    svc: 1,
+    data: 1,
+    tab: 1,
   };
 // Nothing drives off before the last block is in its place and nobody stands in the way.
 let clear_ = false;
@@ -2509,9 +2522,20 @@ function ready(fig, since) {
 }
 let driven = 0,
   smoked = 0;
+// The magnifying glass: 0 is behind the screen, 1 in front of it.
+let glass = 0;
+function looking(fig, k, dt) {
+  const look = fig === "laptop" && k === 1;
+  glass =
+    fig !== "laptop" ? 0 : still ? +look : cl(glass + (look ? dt : -dt) / 1.9);
+}
 function docking(fig, k, dt) {
   for (const n in dock) {
-    const want = fig === "cloud" && k >= WITH[n];
+    // First the service from outside plugs in, then the new one lands.
+    const want =
+      fig === "cloud" &&
+      k >= WITH[n] &&
+      (n !== "svc" || still || dock.vendor > 0.8);
     dock[n] =
       fig !== "cloud"
         ? 0
@@ -2553,9 +2577,8 @@ function act(fig, i, p, q, k) {
     p[1] += (0.25 * Math.sin(Math.PI * over) - down) * k;
     p[2] += 0.4 * over * k;
   } else if (tag === "ring" || tag === "handle") {
-    // The glass waits beside the screen, slides over the part it looks at, and comes closer with the scroll.
-    p[0] -= 2.25 * k;
-    p[2] += 0.45 * swing() * k;
+    // In front of the part it looks at, the glass comes closer with the scroll.
+    p[2] += 0.45 * swing() * k * sm(cl(glass * 5 - 4));
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
     p[2] += 0.35 * swing() * k;
@@ -2852,6 +2875,7 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   docking(fig, k, ready(fig, since) ? dt : 0);
+  looking(fig, k, dt);
   roll(fig, dt);
   {
     const on = fig === "table",
@@ -2927,10 +2951,20 @@ function draw(t) {
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
       if (fig === "cloud") {
         const tag = M.tags.cloud[i],
-          own = ["app1", "vendor", "svc"][WITH[tag]];
+          own = /app/.test(tag)
+            ? "app1"
+            : /vendor|prong/.test(tag)
+              ? "vendor"
+              : /svc|data|tab/.test(tag) && "svc";
         if (own)
           for (const a of [0, 1, 2]) pp[a] += DOCK[tag][a] * sm(dock[own]);
-      } else if (fig === "car") pp[0] += driven;
+      } else if (
+        fig === "laptop" &&
+        glass &&
+        /ring|handle/.test(M.tags.laptop[i])
+      )
+        climb(p0, glass).forEach((v, a) => (pp[a] += v));
+      else if (fig === "car") pp[0] += driven;
       else if (fig === "table" && i === LETTER && sent.v)
         slip(p0, q, sent.v).forEach((v, n) =>
           n ? (q = v) : pp.splice(0, 3, ...v),
@@ -3207,7 +3241,7 @@ function draw(t) {
   }
   // Somebody has looked at the result long enough: it gets its tick, and loses it on the way back.
   if (fig === "laptop" && k === 1) {
-    if (prog.v > 0.62 && wish[RESULT] !== PASS) {
+    if (prog.v > 0.62 && glass > 0.95 && wish[RESULT] !== PASS) {
       wish[RESULT] = PASS;
       if (!still) {
         animate(fx[RESULT], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
@@ -3264,7 +3298,7 @@ function draw(t) {
     if (Math.abs(dp) < 0.0006) dp = 0;
   }
   const other = signs[signs.indexOf(sign) ^ 1],
-    turn = intro.y - dy + hand.y;
+    turn = (V.turn = intro.y - dy + hand.y);
   pose(
     V,
     turn,
@@ -3795,6 +3829,9 @@ const NEAR = {
     );
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
+  // The glass gets its name when it is there.
+  if (goal.s.look === "laptop" && goal.b.k === 1 && glass < 1)
+    now = now.filter((n) => M.tags.laptop[n.own[0]] !== "ring");
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
     for (const n of posted) if (!now.includes(n)) n.a.classList.remove("on");
     for (const n of now) n.a.classList.add("on");
@@ -3817,11 +3854,11 @@ function signpost(now) {
   if (stack && goal.s.el.id === "top") now = [];
   if (stack) {
     const open = goal.s.boards
-      .find((b) => b.entry && b.entry.at === goal.b.k)
-      ?.el?.querySelector("h3")
-      ?.textContent.trim()
-      .toLowerCase();
-    now = now.filter((n) => n.a.textContent.trim().toLowerCase() !== open);
+      .filter((b) => b.entry?.at === goal.b.k)
+      .map((b) => b.el.querySelector("h3")?.textContent.trim().toLowerCase());
+    now = now.filter(
+      (n) => !open.includes(n.a.textContent.trim().toLowerCase()),
+    );
   }
   // On a phone two names are enough, first those of the parts in question. In the career only the open job has its dates there.
   if (stack && goal.s.el.id === "history")
@@ -3839,7 +3876,17 @@ function signpost(now) {
       .slice(0, 2)
       .map(([n]) => n);
   for (const n of posted) n.a.classList.toggle("on", now.includes(n));
-  const put = [];
+  // While the camera is still on its way, places are chosen in the picture it will arrive at.
+  if (gliding() && now.some((n) => n.zone !== crew.zone || n.wide !== W)) {
+    pose(goalV, V.turn);
+    place_(now, true);
+    pose(V, V.turn, dp, intro.d);
+  }
+  place_(now, false);
+}
+function place_(now, ahead) {
+  const D = ahead ? goalV.d : V.d,
+    put = [];
   for (const n of now) {
     const short = [...n.own].every((i) => goal.s.lit[goal.b.k]?.has.has(i));
     if (n.a.lastChild.nodeType === 1 && short !== n.short) {
@@ -3860,7 +3907,7 @@ function signpost(now) {
       t = Math.min(t, y);
       b = Math.max(b, y);
     }
-    const e = (0.5 * H) / (FOV * V.d);
+    const e = (0.5 * H) / (FOV * D);
     put.push({ n, box: [l - e, t, R + e, b + 2.2 * e], mid: (l + R) / 2, e });
   }
   // Above its piece, or below, or beside it: wherever it covers least of the other pieces and names.
@@ -3873,12 +3920,20 @@ function signpost(now) {
         l_.foot + 8,
       ],
     ],
-    over = stack ? 52 : 124,
+    // Below the menu. Where a chapter has no topics, the menu is one row only.
+    over = stack ? 52 : $("marks").hidden ? 64 : 124,
     // Every block on the screen, so that names stand beside the build and not on it.
     cubes = Array.from({ length: 64 }, (_, i) => {
       const [x, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
-      return [x, y, (0.6 * H) / (FOV * V.d)];
+      return [x, y, (0.6 * H) / (FOV * D)];
     }),
+    robots = crew.all
+      .filter((m) => !m.hidden)
+      .map((m) => {
+        const [x, y] = toPx(v3.set(m.x, m.y + 0.45, m.z)),
+          e = (0.39 * crew.big * H) / (FOV * D);
+        return [x - e, y - e * 1.3, x + e, y + e * 1.2];
+      }),
     // Room for the line between a name and its part.
     far = stack ? 16 : 24;
   for (const p of put) {
@@ -3900,6 +3955,11 @@ function signpost(now) {
         [R + far, t - h - far],
         [l - w - far, b + far],
         [R + far, b + far],
+        [l, t - h - far * 3],
+        [R - w, t - h - far * 3],
+        [l, b + far * 3],
+        [R - w, b + far * 3],
+        [p.mid - w / 2, t - h - far * 5],
       ];
     // Right at the block it points at, where the others of its kind are far away.
     if (p.n.end) {
@@ -3921,7 +3981,7 @@ function signpost(now) {
         Math.max(0, Math.min(y + h, f) - Math.max(y, c)),
       on = (x, y, [a, c, e], part) =>
         meet(x, y, [a - e * part, c - e * part, a + e * part, c + e * part]),
-      judge = ([x_, y_], k) => {
+      judge = ([x_, y_], k, first) => {
         const x = cl(x_, 24, W - w - 24),
           y = cl(y_, over, H - h - (bar || 10) - 24),
           long =
@@ -3934,7 +3994,11 @@ function signpost(now) {
         const wrong =
           taken.reduce((t, b) => t + meet(x, y, b), 0) * 20 +
           signs.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
-          own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4;
+          own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
+          // Nor a robot, when the place is chosen. Later they keep out of its way.
+          (first === true
+            ? robots.reduce((t, b) => t + meet(x, y, b), 0) * 3
+            : 0);
         // A long line would run right through the build.
         let q = Math.min(k, 9) * 40 + (stack ? 12 : 8) * Math.max(0, long);
         for (const c of cubes) q += 0.4 * on(x, y, c, 1);
@@ -3951,21 +4015,18 @@ function signpost(now) {
     // It is looked for once for every step. From then on it goes with its part, unless something comes in its way for longer.
     const kept_ = p.n.zone === crew.zone && p.n.wide === W && at[p.n.k];
     let place = kept_ && judge(at[p.n.k], p.n.k);
-    // Before the camera has nearly arrived, nobody can tell where there will be room.
-    if (!place && gliding()) {
-      p.n.a.classList.remove("on");
-      continue;
-    }
-    if (place && place.wrong <= 40) p.n.bad = 0;
+    if (place && (place.wrong <= 40 || gliding())) p.n.bad = 0;
     else if (place) p.n.bad ||= time;
     const fresh =
       !place ||
       (p.n.bad && (place.hit || time > Math.max(p.n.bad + 0.4, p.n.since + 2)));
     if (fresh) {
-      place = at.map(judge).reduce((a, b) => (b.q < a.q ? b : a));
+      place = at
+        .map((v, k) => judge(v, k, true))
+        .reduce((a, b) => (b.q < a.q ? b : a));
       // It glides over to the new place, if it was to be seen at the old one.
       p.n.off =
-        p.n.seen > time - 0.1 && !still
+        p.n.seen > time - 0.1 && !still && !ahead
           ? [p.n.at[0] - place.x, p.n.at[1] - place.y]
           : [0, 0];
       p.n.zone = crew.zone;
@@ -3973,6 +4034,17 @@ function signpost(now) {
       p.n.k = place.k;
       p.n.bad = 0;
       p.n.since = time;
+    }
+    if (ahead) {
+      p.n.full = stack && place.wrong > 40;
+      if (!p.n.full)
+        taken.push([
+          place.x - 4,
+          place.y - 4,
+          place.x + w + 4,
+          place.y + h + 4,
+        ]);
+      continue;
     }
     p.n.seen = time;
     const rest_ = still ? 0 : Math.exp(-(time - p.n.since) * 18),
@@ -4024,6 +4096,7 @@ function signpost(now) {
       `${Math.atan2(to[1], to[0]).toFixed(3)}rad`,
     );
   }
+  if (ahead) return;
   // Robots stand neither behind a name, nor in front of the block it points at, nor in front of the part the words are about.
   crew.names = [
     ...topic(),

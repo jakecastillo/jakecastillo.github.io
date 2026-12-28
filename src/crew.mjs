@@ -1345,7 +1345,7 @@ export class Crew {
     this.blocks.forEach(([home, turn], id) => {
       if (home[1] > 1.6 || !own[id] || this.fixed?.[id]) return;
       // The part the words are about stays whole.
-      if (this.topic?.has(id)) return;
+      if (this.topic?.has(id) || this.signed?.(id)) return;
       for (const dir of own[id].flatMap((s) => [s, s.map((v) => -v)])) {
         const seen = dir[0] * eye[0] + dir[2] * eye[1];
         if (seen < 0.25) continue;
@@ -1983,7 +1983,15 @@ export class Crew {
       }
     }
     // The work comes first: for that, whoever only strolls about or tidies up its own place drops what it is doing. While the last blocks are carried in, the one who is nearest already walks to the block that is up next.
-    if (!this.guest && !this.served && !this.hands && this.none !== this.zone) {
+    // A new build is left whole for a while: a hole in it looks like a mistake as long as nobody has seen it finished.
+    const due = t > this.whole + (this.topic ? 4.2 : 0);
+    if (
+      !this.guest &&
+      !this.served &&
+      !this.hands &&
+      this.none !== this.zone &&
+      t > this.whole + (this.topic ? 3.2 : -1.1)
+    ) {
       const able = fit.filter((m) => !m.job || m.job.light);
       this.next = t + 0.2;
       if (able.length > 1) {
@@ -1993,7 +2001,7 @@ export class Crew {
           const far = (m) =>
               Math.hypot(m.x - next.front[0], m.z - next.front[1]),
             [a, b] = able.sort((p, q) => far(p) - far(q));
-          if (!this.loads.size && t > this.whole) {
+          if (!this.loads.size && due) {
             for (const m of [a, b]) if (m.job) this.stop(m);
             a.job = this.service(a, b);
             return;
@@ -2054,7 +2062,7 @@ export class Crew {
       pal &&
       !this.loads.size &&
       !this.hands &&
-      this.time() > (this.whole ?? 0) &&
+      due &&
       // One pair at a time, also while the first is still on its way to the block.
       !this.out?.crew?.some((r) => r.busy) &&
       (!this.served || dice < 0.12)

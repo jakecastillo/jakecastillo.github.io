@@ -47,7 +47,12 @@ await together(
           )
             return;
           w.n++;
-          if (w.got === null && [...c.loads.values()].some((l) => l.crew))
+          // Either a block is out, or somebody is on the way to the part the open entry is about.
+          if (
+            w.got === null &&
+            ([...c.loads.values()].some((l) => l.crew) ||
+              (c.topic?.size && c.tended === c.zone))
+          )
             w.got = w.n / 60;
           if (
             w.n <= 510 &&

@@ -358,6 +358,22 @@ header #marks a {
 header #marks .was {
   display: none;
 }
+/* The arrow is for phones, where there is no room for the word. */
+#marks .then em {
+  margin-right: -2px;
+  font-style: normal;
+  font-weight: 500;
+}
+@media (min-width: 761px) {
+  header #marks .then i {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #marks .then em {
+    display: none;
+  }
+}
 header #marks .then i {
   width: auto;
   height: auto;
@@ -891,7 +907,6 @@ html.live {
   font-size: 1.12em;
   font-weight: 650;
   opacity: 0;
-  transition: opacity 0.25s;
   pointer-events: none;
 }
 /* Above the bar at the bottom. */
@@ -909,8 +924,10 @@ html.live {
     top: calc(100svh - 34px);
   }
 }
+/* It comes slowly and is gone at once: after a jump it must not lie over other words. */
 .live #cue.on {
   opacity: 1;
+  transition: opacity 0.25s;
 }
 #cue .icon {
   margin: 0 0 0 0.3em;
@@ -1388,4 +1405,16 @@ html.live {
 /* The sheet of symbols takes no room. */
 #icons {
   position: absolute;
+}
+
+/* A thumb needs more room than a line of text is high. */
+@media (max-width: 760px) {
+  .live :is(.fact h3 a, .knob, .also a, .mail button) {
+    position: relative;
+  }
+  .live :is(.fact h3 a, .knob, .also a, .mail button)::after {
+    content: "";
+    position: absolute;
+    inset: -11px -4px;
+  }
 }
