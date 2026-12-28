@@ -26,6 +26,7 @@ const stops = [
 let close = 0,
   rows = 0,
   holes = 0;
+const shown = [];
 await together(
   Object.keys(kinds).flatMap((kind) =>
     [11, 12, 13, 14, 15].map((seed) => async () => {
@@ -82,6 +83,9 @@ await together(
             })
           )
             w.row++;
+          // Does somebody go to the part the open entry is about?
+          if (c.topic?.size) w.topic = true;
+          if (w.topic && c.tended === c.zone) w.shown ??= w.n / 60;
           w.hatch ??= c.stats?.hatch ?? 0;
           if (w.n === 480) w.holes = (c.stats?.hatch ?? 0) - w.hatch;
         };
@@ -100,6 +104,7 @@ await together(
         if (w.close > 51) close++;
         if (w.row > 60) rows++;
         holes += w.holes ?? 0;
+        if (w.topic) shown.push(w.shown ?? 20);
       }
       await p.close();
     }),
@@ -114,6 +119,12 @@ console.log(
   `robots begin after ${all[all.length >> 1].toFixed(1)} s, later than 8.5 s in ${late} of ${all.length}, two in one place for a while in ${close}, three lined up in ${rows}, trips under the floor ${holes}`,
 );
 if (all[all.length >> 1] > 3) bad.push("robots begin too late");
+const slow = shown.filter((v) => v > 4).length;
+console.log(
+  `the part in question gets a visit in ${shown.length - slow} of ${shown.length} within 4 s`,
+);
+if (slow > shown.length * 0.05)
+  bad.push(`nobody goes to the part in question in ${slow}`);
 if (late > 5) bad.push(`robots begin late in ${late} of ${all.length}`);
 if (close > 5) bad.push(`robots stand in one place in ${close}`);
 if (rows > 5) bad.push(`three robots stand lined up in ${rows}`);

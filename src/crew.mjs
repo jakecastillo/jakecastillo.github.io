@@ -1652,6 +1652,39 @@ export class Crew {
     this.tap(p);
     yield* this.wait(0.7);
   }
+  // The block of the part in question that is easiest to reach: low, and on the side of the visitor.
+  part() {
+    const cost = ([x, y, z]) =>
+      Math.max(0, y - 0.6) * 2 -
+      (x * Math.sin(this.facing) + z * Math.cos(this.facing)) * 0.5;
+    return [...this.topic]
+      .map((i) => this.blocks[i]?.[0])
+      .filter(Boolean)
+      .reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  }
+  // Goes there, looks up at it, knocks, and points it out to the visitor.
+  *tend(m, p) {
+    const s = this.spot(
+      m,
+      p[0] + Math.sin(this.facing) * 1.7,
+      p[2] + Math.cos(this.facing) * 1.7,
+      0.9,
+    );
+    if (!s) return;
+    yield* this.walk(m, ...s, { pace: 5, easy: true });
+    yield* this.face(m, p[0], p[2]);
+    m.nod = p[1] > 2 ? -0.6 : -0.42;
+    yield* this.wait(0.35);
+    m.wave = 0.5;
+    yield* this.wait(0.25);
+    this.knock(0.4, 1.9);
+    this.tap(p);
+    yield* this.wait(0.5);
+    m.nod = 0;
+    m.want = this.viewer;
+    m.joy = 0.6;
+    yield* this.wait(0.9);
+  }
   *wander(m) {
     const a = Math.random() * 6.28,
       s = this.spot(m, m.x + Math.sin(a) * 3.4, m.z + Math.cos(a) * 3.4, 0.5);
@@ -1928,6 +1961,27 @@ export class Crew {
         (m) => !m.busy && !m.load && !m.on && !m.hidden && !m.fly && !m.down,
       ),
       free = fit.filter((m) => !m.job);
+    // On every step somebody goes to the part the words are about, and shows it.
+    if (
+      this.topic?.size &&
+      this.tended !== this.zone &&
+      !this.guest &&
+      !this.hands &&
+      t > this.whole - 0.6
+    ) {
+      const p = this.part(),
+        far = (m) => Math.hypot(m.x - p[0], m.z - p[2]),
+        m = fit
+          .filter((m) => !m.job || m.job.light)
+          .sort((a, b) => far(a) - far(b))[0];
+      if (m) {
+        this.tended = m.had = this.zone;
+        if (m.job) this.stop(m);
+        m.job = this.tend(m, p);
+        this.next = t + 0.2;
+        return;
+      }
+    }
     // The work comes first: for that, whoever only strolls about or tidies up its own place drops what it is doing. While the last blocks are carried in, the one who is nearest already walks to the block that is up next.
     if (!this.guest && !this.served && !this.hands && this.none !== this.zone) {
       const able = fit.filter((m) => !m.job || m.job.light);

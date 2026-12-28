@@ -135,12 +135,13 @@ export const paint = {
   car: {
     wheel: ["#2b2b3a", 0],
     well: ["#2b2b3a", 0],
-    body: ["#f4532e", 0],
-    roof: ["#f4532e", 0],
-    glass: ["#2440e0", 0],
+    body: ["#fdfcf8", 0],
+    roof: ["#fdfcf8", 0],
+    glass: ["#2b2b3a", 0],
     grille: ["#2b2b3a", 0],
-    lamp: ["#ffd84d", 0.6],
-    tail: ["#f4532e", 0],
+    lamp: ["#ffe88a", 0.6],
+    tail: ["#f4532e", 0.35],
+    exhaust: ["#2b2b3a", 0],
     inside: ["#2b2b3a", 0],
   },
   bridge: {

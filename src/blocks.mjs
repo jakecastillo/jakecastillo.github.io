@@ -49,13 +49,15 @@ const put = (s, x, y, z, a, b, c, col, o = {}) =>
     s: [a, b, c],
     r: o.r || 0,
     c: col,
-    a: o.spin
-      ? [1, o.spin, 0, 0]
-      : o.press
-        ? [2, o.press, 0.035, R() * 6]
-        : o.bar
-          ? [3, o.bar, 0, R() * 6]
-          : [0, 0, 0, 0],
+    a: o.wheel
+      ? [4, 0, 0, 0]
+      : o.spin
+        ? [1, o.spin, 0, 0]
+        : o.press
+          ? [2, o.press, 0.035, R() * 6]
+          : o.bar
+            ? [3, o.bar, 0, R() * 6]
+            : [0, 0, 0, 0],
     m: o.m ?? 0.55,
     g: o.g || 0,
   });
@@ -259,15 +261,52 @@ FIGS.forEach((f) =>
   M.tags[f].forEach((t, i) => {
     if (["lens", "lamp"].includes(t)) wants[i][t === "lamp" ? 0 : 4] = 5;
     if (t === "wheel") {
-      wants[i][4] = 5;
-      wants[i][5] = 5;
+      wants[i][4] = 17;
+      for (const side of [0, 1, 2, 5]) wants[i][side] ??= 18;
     }
+    if (t === "exhaust") wants[i][1] = 19;
     if (t === "button") wants[i][2] = 11;
     if (t === "dial") wants[i][2] = 4;
   }),
 );
 KIND.push(() => {
   put("box", 0, 0, 0, 0.8, 0.128, 0.8, B(1), { m: 0.62 });
+});
+// A wheel, larger than the side of its block: tyre, rim and six split spokes. It turns as the car drives, and is only there while the car stands.
+const BRONZE = [...lin("#b8803f"), 1];
+KIND.push(() => {
+  const o = { wheel: true, m: 0.32 },
+    bar = (r0, a0, r1, a1, wide) => {
+      const [x0, z0, x1, z1] = [
+          r0 * Math.cos(a0),
+          -r0 * Math.sin(a0),
+          r1 * Math.cos(a1),
+          -r1 * Math.sin(a1),
+        ],
+        long = Math.hypot(x1 - x0, z1 - z0);
+      put("box", (x0 + x1) / 2, 0.19, (z0 + z1) / 2, long, 0.03, wide, BRONZE, {
+        ...o,
+        r: Math.atan2(z0 - z1, x1 - x0),
+      });
+    };
+  put("cyl", 0, 0.1, 0, 1.41, 0.09, 1.41, INK, { ...o, m: 0.8 });
+  put("cyl", 0, 0.18, 0, 0.96, 0.02, 0.96, BRONZE, o);
+  put("cyl", 0, 0.2, 0, 0.84, 0.004, 0.84, INK, { ...o, m: 0.8 });
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.0472;
+    bar(0.04, a, 0.27, a, 0.1);
+    for (const s of [-1, 1]) bar(0.21, a + s * 0.05, 0.45, a + s * 0.24, 0.055);
+  }
+  put("cyl", 0, 0.2, 0, 0.2, 0.05, 0.2, BRONZE, o);
+});
+KIND.push(() => {
+  put("box", 0, 0, 0, 0.8, 0.05, 0.8, INK);
+});
+// The end of an exhaust pipe, there while the car stands.
+KIND.push(() => {
+  const o = { wheel: true, m: 0.22 };
+  put("cyl", 0, 0.1, 0, 0.46, 0.72, 0.46, MET, o);
+  put("cyl", 0, 0.82, 0, 0.35, 0.004, 0.35, INK, { ...o, m: 0.9 });
 });
 ids.forEach((i) => {
   if (M.tags.cloud[i].startsWith("app") && wants[i][4] === undefined)

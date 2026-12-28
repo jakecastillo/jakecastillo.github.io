@@ -154,8 +154,8 @@ const WHITE = "#fffdf8",
       g: "#b2e695",
       f: "#c7eeb0",
       R: 10.4,
-      y: 0.5,
-      p: 0.24,
+      y: 0.22,
+      p: 0.3,
       l: ["#fff4e4", 2.5, 0.62],
       wide: true,
       aside: 0.07,
@@ -659,7 +659,8 @@ function measure() {
       flow,
       top,
       ink: dark ? "#fffaf0" : INK,
-      side: mix(s.c.g, "#000000", dark ? 0.5 : 0.34),
+      // The edge of the letters: on a light ground in the white of the plank. A darker tone of the ground looked like a blurred shadow.
+      side: dark ? mix(s.c.g, "#000000", 0.5) : "#fffef2",
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
       out: small ? side : 26,
@@ -1810,21 +1811,26 @@ function fade(to, hex, duration) {
   const a = wheel([to.x, to.y, to.z]),
     b = wheel(end),
     way = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])),
-    at = { k: 0 };
+    at = { k: 0 },
+    // Between opposite colours the way round would show a third one at full strength, which belongs to another topic. They meet in a pale tone instead.
+    far = Math.abs(way) > 2.3;
   fades.set(
     to,
     animate(at, {
       k: 1,
       duration,
       ease: "inOutSine",
-      onUpdate: () =>
+      onUpdate: () => {
+        const { k } = at,
+          mid = far ? Math.sin(Math.PI * k) : 0;
         to.set(
           ...unwheel([
-            a[0] + (b[0] - a[0]) * at.k,
-            a[1] + (b[1] - a[1]) * at.k,
-            a[2] + way * at.k,
+            a[0] + (b[0] - a[0]) * k + 0.08 * mid,
+            (a[1] + (b[1] - a[1]) * k) * (1 - 0.8 * mid),
+            a[2] + (far ? +(k > 0.5) : k) * way,
           ]),
-        ),
+        );
+      },
       onComplete: () => to.set(...end),
     }),
   );
@@ -2501,7 +2507,8 @@ function ready(fig, since) {
         ));
   return clear_;
 }
-let driven = 0;
+let driven = 0,
+  smoked = 0;
 function docking(fig, k, dt) {
   for (const n in dock) {
     const want = fig === "cloud" && k >= WITH[n];
@@ -2516,9 +2523,25 @@ function docking(fig, k, dt) {
     fig !== "car" || still
       ? 0
       : driven + (road() * swing() - driven) * (1 - Math.exp(-dt * 5));
+  // Every now and then on the way forward the exhaust lets go of a little cloud.
+  if (driven < smoked) smoked = driven;
+  else if (driven > smoked + 0.45) {
+    smoked = driven;
+    puff(driven - 6.2, 1.5, 3, 0.5);
+  }
 }
 // How far each block is from its place in the finished build. When the build goes, that fades instead of jumping.
 const off = new Float32Array(192);
+function roll(fig, dt) {
+  // The wheels turn as far as the car drives. While it is built or falls, only their blocks are there.
+  const there = +(fig === "car" && !S.leg);
+  U.uW.value.set(
+    -driven / 0.7,
+    still
+      ? there
+      : U.uW.value.y + (there - U.uW.value.y) * (1 - Math.exp(-dt * 9)),
+  );
+}
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (tag === "file") {
@@ -2829,6 +2852,7 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   docking(fig, k, ready(fig, since) ? dt : 0);
+  roll(fig, dt);
   {
     const on = fig === "table",
       want = on ? cl((prog.v - 0.5) / 0.4) : 0;
@@ -3755,10 +3779,20 @@ const twins = () => {
       .map((i) => around(i, e)),
   );
 };
-const gliding = () =>
-  Object.keys(goalV).some(
-    (k) => Math.abs(goalV[k] - V[k]) > (k === "d" ? 0.012 * V.d : 0.015),
-  );
+// More than a few pixels away from where the camera will come to rest.
+const NEAR = {
+    y: 0.015,
+    p: 0.015,
+    cx: 0.006,
+    cy: 0.006,
+    tx: 0.1,
+    ty: 0.1,
+    tz: 0.1,
+  },
+  gliding = () =>
+    Object.keys(goalV).some(
+      (k) => Math.abs(goalV[k] - V[k]) > (NEAR[k] ?? 0.012 * V.d),
+    );
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {

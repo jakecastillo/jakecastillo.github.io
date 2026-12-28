@@ -75,13 +75,13 @@
   },
   "size": [490, 472],
   "fills": [
-    ["#fbeed7", "#ffffff", "#fff7e8"],
-    ["#fe93ae", "#ffb9db", "#ff98ba"],
-    ["#ffc540", "#fff555", "#ffcb40"],
+    ["#fbeed7", "#ffffff", "#fff7e9"],
+    ["#fe93ae", "#ffb9db", "#ff98bb"],
+    ["#ffc540", "#fff555", "#ffca40"],
     ["#fd5d3d", "#f76146", "#ff5e3c"],
-    ["#389e85", "#48c6a9", "#32a48e"],
-    ["#92d9e1", "#a6f6ff", "#85ccf3"],
-    ["#9c97c6", "#b1abe0", "#8f8cc0"]
+    ["#389e85", "#48c6a9", "#32a28d"],
+    ["#92d9e1", "#a6f6ff", "#85cdf3"],
+    ["#9c97c6", "#b1abe0", "#8f8cbf"]
   ],
   "blocks": [
     {
