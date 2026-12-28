@@ -59,7 +59,7 @@ export const paint = {
     app1: ["#2b2b3a", 0],
     app2: ["#2b2b3a", 0],
     app3: ["#2b2b3a", 0],
-    cloud: ["#eef1f8", 0],
+    cloud: ["#dfe5f2", 0],
     vendor: ["#1f9a86", 0.1],
     prong: ["#2440e0", 0.2],
     svc: ["#f4532e", 0.1],

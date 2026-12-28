@@ -721,7 +721,13 @@ function measure() {
         (safe - 224) / H,
       ];
       l.x = left ? side + l.w / 2 : W - side - l.w / 2;
-      l.base = Math.min(safe - 28, (safe + top + l.total) / 2 + 6);
+      // Every heading starts at the same height, so the eye finds it without looking. Only the first screen is centred.
+      l.base = Math.min(
+        safe - 28,
+        s.el.id === "top"
+          ? (safe + top + l.total) / 2 + 6
+          : top + 0.17 * (safe - top) + l.total,
+      );
     }
   }
   return true;
@@ -1666,23 +1672,11 @@ function enter(s, k = 0) {
   if (old?.c !== c) {
     animate(sun, { color: c.l[0], intensity: c.l[1], duration: dur });
     animate(scene, { environmentIntensity: c.l[2], duration: dur });
-    const s3 = (h) => {
-      const n = parseInt(h.slice(1), 16);
-      return {
-        x: (n >> 16) / 255,
-        y: ((n >> 8) & 255) / 255,
-        z: (n & 255) / 255,
-      };
-    };
     for (const [u, h] of [
       [U.uFl, c.f],
       [U.uBg, c.g],
     ])
-      animate(u.value, {
-        ...s3(h),
-        duration: still || !old ? 1 : 420,
-        ease: "inOutSine",
-      });
+      fade(u.value, h, still || !old ? 0 : 420);
     animate(U.uS, { value: c.R, duration: dur, ease: "outExpo" });
     if (c.k) {
       lamp.color.set(c.k[0]);
@@ -1698,6 +1692,67 @@ function enter(s, k = 0) {
   if (still) Object.assign(apart, openAs(s));
   else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
     animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
+}
+// One ground turns into the next round the colour wheel. Straight across it would go through grey.
+const wheel = ([r, g, b]) => {
+    const f = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+      [R, G, B_] = [f(r), f(g), f(b)],
+      l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B_),
+      m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B_),
+      s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B_),
+      a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      c = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      Math.hypot(a, c),
+      Math.atan2(c, a),
+    ];
+  },
+  unwheel = ([L, C, h]) => {
+    const a = C * Math.cos(h),
+      b = C * Math.sin(h),
+      l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3,
+      m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3,
+      s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ].map((v) => {
+      const u = cl(v);
+      return u <= 0.0031308 ? u * 12.92 : 1.055 * u ** (1 / 2.4) - 0.055;
+    });
+  },
+  fades = new Map();
+function fade(to, hex, duration) {
+  fades.get(to)?.cancel();
+  const n = parseInt(hex.slice(1), 16),
+    end = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  if (!duration) {
+    to.set(...end);
+    return;
+  }
+  const a = wheel([to.x, to.y, to.z]),
+    b = wheel(end),
+    way = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])),
+    at = { k: 0 };
+  fades.set(
+    to,
+    animate(at, {
+      k: 1,
+      duration,
+      ease: "inOutSine",
+      onUpdate: () =>
+        to.set(
+          ...unwheel([
+            a[0] + (b[0] - a[0]) * at.k,
+            a[1] + (b[1] - a[1]) * at.k,
+            a[2] + way * at.k,
+          ]),
+        ),
+      onComplete: () => to.set(...end),
+    }),
+  );
 }
 // The topics of a chapter, with the sections that belong to each. All names are words of the page.
 const TOPICS = {
@@ -1717,7 +1772,7 @@ const TOPICS = {
     ["I build with", "skills"],
     ["I ship with", "skills-cloud"],
     ["AI tools", "skills-ai"],
-    ["The whole toolkit", "toolkit", "All tools"],
+    ["The whole toolkit", "toolkit", "Whole toolkit"],
   ],
   approach: [
     ["How I work", "approach"],
@@ -2240,12 +2295,16 @@ const plates = { v: 0, ink: 1 },
   // Parts move with the scroll, and hardly at all by themselves.
   swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
-const DOCK = {
-    vendor: [1.2, 0, 0],
-    prong: [1.2, 0, 0],
-    svc: [-1.2, 0, 0],
-    data: [-1.2, 0, 0],
-    tab: [-1.2, 0, 0],
+const down_ = [0, -1.2, 0],
+  DOCK = {
+    app1: down_,
+    app2: down_,
+    app3: down_,
+    svc: down_,
+    data: down_,
+    tab: down_,
+    vendor: [1, 0, 0],
+    prong: [1, 0, 0],
   },
   DRIVE = 0.9;
 const moving = (s) => {
@@ -2257,7 +2316,7 @@ const moving = (s) => {
       : fig === "lighthouse"
         ? { on: /boat|sail/, by: [0.8, 0, 0] }
         : fig === "cloud"
-          ? { on: /vendor|prong|svc|data|tab/, by: DOCK }
+          ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
           : fig === "car"
             ? { on: /./, by: [DRIVE, 0, 0] }
             : s.el.id === "credentials"
@@ -2284,8 +2343,17 @@ const swept = (s) => {
   });
 };
 // The parts of the architecture come together one entry after the other, and stay together: each knows from which step on.
-const dock = { cloud: 0, vendor: 0, svc: 0 },
-  WITH = { cloud: 0, vendor: 1, prong: 1, svc: 2, data: 2, tab: 2 };
+const dock = { app1: 0, vendor: 0, svc: 0 },
+  WITH = {
+    app1: 0,
+    app2: 0,
+    app3: 0,
+    vendor: 1,
+    prong: 1,
+    svc: 2,
+    data: 2,
+    tab: 2,
+  };
 // Nothing drives off before the last block is in its place and nobody stands in the way.
 let clear_ = false;
 function ready(fig, since) {
@@ -2676,9 +2744,8 @@ function draw(t) {
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
       if (fig === "cloud") {
         const tag = M.tags.cloud[i],
-          own = ["cloud", "vendor", "svc"][WITH[tag]];
-        if (tag === "cloud") pp[1] -= sm(dock.cloud);
-        else if (own) pp[0] += DOCK[tag][0] * sm(dock[own]);
+          own = ["app1", "vendor", "svc"][WITH[tag]];
+        if (own) for (const a of [0, 1]) pp[a] += DOCK[tag][a] * sm(dock[own]);
       } else if (fig === "car") pp[0] += driven;
       for (let a = 0; a < 3; a++)
         if (fig) off[i * 3 + a] = pp[a] - p0[a];
@@ -3342,7 +3409,8 @@ function signpost(now) {
   crew.topic = part_?.size < 26 ? part_ : null;
   crew.twins = twins();
   if (!now.length) return;
-  // On a phone a name would cover what it names, and the open entry says it already.
+  // On a phone a name would cover what it names, and the open entry says it already. For the first cube the line below does.
+  if (stack && goal.s.el.id === "top") now = [];
   if (stack) {
     const open = goal.s.boards
       .find((b) => b.entry && b.entry.at === goal.b.k)
