@@ -60,9 +60,7 @@ const pics = {
   "lead-work": ["lighthouse", { yaw: 0.36, tip: 0.18 }],
   history: ["stairs", { yaw: -0.16, tip: 0.2 }],
   skills: ["cube", { yaw: 0.5, stage: 4 }],
-  "skills-cloud": ["cube", { yaw: 0.5, stage: 3 }],
-  "skills-delivery": ["cube", { yaw: 0.5, stage: 2 }],
-  "skills-security": ["cube", { yaw: 0.5, stage: 1 }],
+  "skills-cloud": ["cube", { yaw: 0.5, stage: 1 }],
   "skills-ai": ["cube", { yaw: 0.5 }],
   approach: ["bridge", { yaw: 0.5, tip: 0.26 }],
   away: ["camera", { yaw: 0.25, tip: 0.14 }],
@@ -130,8 +128,19 @@ for (const [id, [name, view]] of Object.entries(pics)) {
 }
 {
   const all = motion.names.flatMap((g) => g.items);
-  if ([...told].sort().join() !== [...all].sort().join())
-    throw new Error("every tool must appear once in the sentences");
+  // The list of the whole toolkit has all of them. The topics before it name the main ones, each once.
+  for (const t of told)
+    if (!all.includes(t) || told.indexOf(t) !== told.lastIndexOf(t))
+      throw new Error(`"${t}" is unknown or named twice`);
+  // "20 more in the whole toolkit" has to be true.
+  for (const [, groups, words] of page.matchAll(
+    /data-groups="([\d ]+)"([\s\S]*?)<\/section>/g,
+  )) {
+    const own = groups.split(" ").flatMap((k) => motion.names[k].items),
+      left = own.filter((t) => !words.includes(`data-t="${escape(t)}"`)).length,
+      said = +(words.match(/(\d+) more in the whole toolkit/)?.[1] ?? 0);
+    if (left !== said) throw new Error(`${left} tools are left, not ${said}`);
+  }
 }
 // The signs on the parts of the builds: data-signs="step|parts|icon,icon".
 for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))

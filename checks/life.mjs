@@ -363,7 +363,7 @@ const jobs = {
   },
   async turn() {
     const t = await open({ viewport: { width: 820, height: 1180 }, ...touch });
-    for (const i of ["architecture", "skills-delivery", "away"]) {
+    for (const i of ["architecture", "skills-cloud", "away"]) {
       await t.setViewportSize({ width: 820, height: 1180 });
       await t.waitForTimeout(500);
       await go(t, i);
@@ -388,7 +388,7 @@ const jobs = {
     }
     const d = await open(desk);
     for (const [i, h] of [
-      ["skills-delivery", 1000],
+      ["skills-cloud", 1000],
       ["credentials", 700],
     ]) {
       await d.setViewportSize({ width: 1280, height: 800 });
@@ -649,7 +649,7 @@ const jobs = {
       for (const i of [
         "work",
         "security",
-        "skills-delivery",
+        "skills-cloud",
         "security",
         "work",
         "ai-work",
@@ -697,7 +697,7 @@ const jobs = {
       );
     }
     const t = await open(hand);
-    await go(t, "skills-delivery");
+    await go(t, "skills-cloud");
     await t.waitForFunction(() => test.settled(), null, { timeout: 12000 });
     await t.waitForTimeout(500);
     const [x, y] = await t.evaluate(() => {

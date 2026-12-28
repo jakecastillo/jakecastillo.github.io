@@ -194,8 +194,7 @@ html:not(.live):not(.boot) {
   }
   #ai-work,
   #lead-work,
-  #skills-cloud,
-  #skills-security {
+  #skills-cloud {
     .in {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     }
@@ -311,9 +310,7 @@ html:not(.live):not(.boot) {
 
   /* The toolkit: the cube grows from job to job, then every tool has its tile. */
   #skills,
-  #skills-cloud,
-  #skills-delivery,
-  #skills-security {
+  #skills-cloud {
     padding-bottom: 0;
   }
   .job {
@@ -443,16 +440,7 @@ html:not(.live):not(.boot) {
     --edge: 4px;
 
     .in,
-    :is(
-        #ai-work,
-        #lead-work,
-        #skills-cloud,
-        #skills-security,
-        #away,
-        #games,
-        #cars
-      )
-      .in {
+    :is(#ai-work, #lead-work, #skills-cloud, #away, #games, #cars) .in {
       display: flex;
       flex-direction: column;
     }

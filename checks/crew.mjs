@@ -8,7 +8,7 @@ const touch = { isMobile: true, hasTouch: true },
   lanes = [
     ["top", "work", "ai-work", "security"],
     ["delivery", "lead-work", "history", "skills"],
-    ["skills-security", "skills-ai", "skills-cloud", "approach"],
+    ["skills-ai", "skills-cloud", "approach"],
     ["away", "games", "cars", "contact"],
   ];
 const b = await launch(),
@@ -174,7 +174,10 @@ await together(
           says = [];
         sum.jobs += s.jobs ? 1 : 0;
         // While the cube is pulled apart, its blocks stay where they are.
-        if (!s.jobs && !/^(skills|work)/.test(i))
+        // The first picture stays whole as well.
+        if (s.jobs && i === "top")
+          says.push("a robot took a block out of the first picture");
+        if (!s.jobs && !/^(skills|work|top)/.test(i))
           idle.push(
             `${screen} ${i}: nobody worked on the build (${s.n} looks, robots ${s.all})`,
           );
@@ -202,7 +205,7 @@ await together(
 );
 await b.close();
 console.log(
-  `sections with a shared job ${sum.jobs}/32, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
+  `sections with a shared job ${sum.jobs}/${2 * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
 );
 if (idle.length > 1) bad.push(...idle);
 console.log(bad.length ? bad.sort().join("\n") : "crew: all good");

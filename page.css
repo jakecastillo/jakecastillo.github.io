@@ -203,6 +203,19 @@ header #marks .then i::before {
   font-style: normal;
 }
 
+/* The title of an entry is a button, so the keyboard gets there, too. */
+.live .knob {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: inherit;
+}
 /* An entry that is closed opens at a click. */
 .live .fact h3 {
   cursor: pointer;
@@ -278,9 +291,8 @@ h3 {
   list-style: none;
 }
 .live #top .who b {
-  text-wrap: balance;
-  font-size: 2.05em;
-  line-height: 1.2;
+  font-size: 1.12em;
+  line-height: 1.35;
   font-weight: 750;
 }
 .go .main {
@@ -297,8 +309,8 @@ h3 {
   align-items: center;
 }
 .copy img.face {
-  width: 84px;
-  height: 84px;
+  width: 104px;
+  height: 104px;
 }
 @media (max-width: 760px) {
   .copy img.face {
@@ -439,7 +451,7 @@ html:not(.live) .shelf,
   margin-left: 0.2em;
 }
 /* The square of a closed entry has the colour of its part. Open, the whole entry has it, and the square is filled like the one in the menu. */
-.live .fact:has([data-only]) h3::before {
+.live .knob::before {
   content: "";
   display: inline-block;
   width: 0.68em;
@@ -448,7 +460,7 @@ html:not(.live) .shelf,
   background: var(--p);
   box-shadow: 0 0 0 1.5px currentColor;
 }
-.live .fact.here h3::before {
+.live .fact.here .knob::before {
   background: currentColor;
 }
 .shelf button {
@@ -748,15 +760,28 @@ html.live {
 .live .slim .fact:not(.here) .yr {
   display: inline;
   float: right;
+  font-size: 0.88em;
+  line-height: 1.55;
   font-weight: 500;
 }
 .yr i {
   font-style: normal;
 }
-/* A phone has room for the years only. */
+/* The long name of the present employer has a line of its own. */
+.live .slim #current:not(.here) .yr {
+  display: none;
+}
+/* On a phone the title of the present job leaves room for one word only. */
 @media (max-width: 760px) {
-  .yr i {
+  .live .slim #current:not(.here) .yr {
+    display: inline;
+    float: right;
+  }
+  #current .yr i {
     display: none;
+  }
+  .live #top .who b {
+    font-size: 1em;
   }
 }
 .live #tag {

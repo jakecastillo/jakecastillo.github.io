@@ -96,7 +96,7 @@ export const paint = {
     ray: ["#ffe88a", 0.45],
     boatA: ["#1f9a86", 0],
     sailA: ["#fffdf8", 0],
-    boatB: ["#ffc233", 0],
+    boatB: ["#1f9a86", 0],
     sailB: ["#fffdf8", 0],
   },
   stairs: {

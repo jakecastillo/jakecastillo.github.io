@@ -364,7 +364,14 @@ function timing(s, way) {
     b.to_ = b.only ? b.at : Infinity;
     if (way === "keep" && fact) b.at = b.to_ = own;
     if ((way === "list" || way === "rows") && !b.only) b.at = 0;
-    if (way === "rows" && entry && b.when) b.at = b.to_ = entry.given - bare;
+    // Closed rows say employer and years on the right. The present employer's name is too long for that, so its line stays, where there is room.
+    if (
+      way === "rows" &&
+      entry &&
+      b.when &&
+      (stack || b.board.el.id !== "current")
+    )
+      b.at = b.to_ = entry.given - bare;
     if (way === "lone" && entry) b.at = b.to_ = entry.given - bare;
     if (/swap|focus/.test(way) && (fact || (entry && !b.only))) b.at = first;
     if (way === "swap" && entries && b.head) b.at = first;
@@ -428,6 +435,8 @@ function stackUp(s, h) {
         at.push((open = { of: b.board, x: 0, y, h: 0 }));
         y += air(b.board);
       } else if (b.board) y += 2;
+      // The first screen has few words and room for them.
+      else if (!s.i && was) y += stack ? (b.go ? 14 : 12) : b.go ? 26 : 22;
       else y += was ? (b.head ? 18 : b.go ? 12 : 10) : 14;
       const tall = (s.focus && b.board?.turn === k && h.big.get(b)) || h.get(b);
       at.push({ of: b, x: b.board ? PAD : 0, y, h: tall });
@@ -1687,16 +1696,14 @@ const TOPICS = {
     ["Technical leadership", "lead-work", "Leadership"],
   ],
   history: [
-    ["Career", "history"],
+    ["Jobs", "history"],
     ["Credentials", "credentials"],
   ],
   skills: [
-    ["Build it", "skills"],
-    ["Run it", "skills-cloud"],
-    ["Prove it", "skills-delivery"],
-    ["Secure it", "skills-security"],
-    ["Bring in AI", "skills-ai"],
-    ["The whole toolkit", "toolkit", "All 64"],
+    ["I build with", "skills"],
+    ["I ship with", "skills-cloud"],
+    ["AI tools", "skills-ai"],
+    ["The whole toolkit", "toolkit", "All tools"],
   ],
   approach: [
     ["How I work", "approach"],
@@ -1774,7 +1781,29 @@ function ticks(k, s) {
   if (b) [...b.children].forEach((e, n) => e.classList.toggle("on", n <= k));
   // A filled square means "here", in the menu and on the entries.
   for (const e of s.boards)
-    if (e.entry) e.el.classList.toggle("here", e.entry.at === k);
+    if (e.entry) {
+      e.el.classList.toggle("here", e.entry.at === k);
+      e.knob?.setAttribute("aria-expanded", `${e.entry.at === k}`);
+    }
+}
+// While the scene is up, the title of an entry is a button: it can be reached with the keyboard and says whether it is open.
+function knobs(on) {
+  for (const s of secs)
+    for (const b of s.boards) {
+      const h3 = b.entry && b.el.querySelector("h3");
+      if (!h3 || on === !!b.knob) continue;
+      if (on) {
+        b.knob = document.createElement("button");
+        b.knob.type = "button";
+        b.knob.className = "knob";
+        b.knob.setAttribute("aria-expanded", "false");
+        b.knob.append(...h3.childNodes);
+        h3.append(b.knob);
+      } else {
+        b.knob.replaceWith(...b.knob.childNodes);
+        b.knob = null;
+      }
+    }
 }
 // The chapter of every section, and of the entry in the career that has an address of its own.
 const PART = {
@@ -2492,7 +2521,9 @@ function draw(t) {
   prog.v += (u_ - prog.v) * near;
   // On the first screen the scroll itself lifts the floors of the cube apart, as far as there is room below the menu. The next stop goes on from there.
   if (!s.i && !still && !S.T && !goal.T && !S.leg && !sliding && !kicked)
-    apart.floors += ((stack ? 0.13 : 0.24) * u_ - apart.floors) * near;
+    // Most of it comes with the first notch, so that the answer cannot be missed.
+    apart.floors +=
+      ((stack ? 0.13 : 0.24) * (1 - (1 - u_) ** 2.4) - apart.floors) * near;
   const moved_ = (g_.u - hand.u) * near;
   hand.u += moved_;
   hand.y += (g_.y - hand.y) * near;
@@ -2682,7 +2713,8 @@ function draw(t) {
         if (inn) [hue, g] = [bad ? RED : MINT, 0.8];
         else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
       }
-      if (tg === "monitor" && alarmed) [hue, g] = [RED, 0.9];
+      // The monitor answers with light, and keeps the colour of its entry.
+      if (tg === "monitor" && alarmed) g = 1.1;
     }
     // The part the words are about has the colour of their board. The others step back a little and keep their colour.
     {
@@ -3129,7 +3161,8 @@ let shelf = -1,
   // How far the cube has moved apart for it.
   ajar = 0;
 // While the blocks stand apart nobody takes one of them.
-const loose = (s) => !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
+// The first picture stays whole: there the scroll opens the cube.
+const loose = (s) => !s.i || !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
 const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
 const shelves = [...document.querySelectorAll("[data-shelf]")];
 const openShelf = (k) => {
@@ -3171,6 +3204,28 @@ const around = (i, e) => {
   const [x, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));
   return [x - e, y - e, x + e, y + e];
 };
+// The blocks the open entry is about, on the screen. A part that is most of the build cannot be kept free.
+const topic = () => {
+  const has = goal.s.lit[goal.b.k]?.has;
+  return S.T === goal.T && !S.leg && has && has.size < 26
+    ? [...has].map((i) => around(i, (0.3 * H) / (FOV * V.d)))
+    : [];
+};
+// In front of blocks of its own colour a robot cannot be made out: for each of the four, the blocks that look like it.
+const COATS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"].map(lin);
+const twins = () => {
+  if (S.T !== goal.T || S.leg) return null;
+  const e = (0.4 * H) / (FOV * V.d);
+  return COATS.map((c) =>
+    ids
+      .filter(
+        (i) =>
+          Math.hypot(...[0, 1, 2].map((a) => data[512 + i * 4 + a] - c[a])) <
+          0.24,
+      )
+      .map((i) => around(i, e)),
+  );
+};
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
@@ -3184,7 +3239,9 @@ function signpost(now) {
       ? ids
           .filter((i) => goal.s.groups.includes(grid[i]))
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
-      : [];
+      : topic();
+  crew.zone = goal.s.i * 10 + goal.b.k;
+  crew.twins = twins();
   if (!now.length) return;
   // On a phone a name would cover what it names, and the open entry says it already.
   if (stack) {
@@ -3375,8 +3432,9 @@ function signpost(now) {
       `${Math.atan2(to[1], to[0]).toFixed(3)}rad`,
     );
   }
-  // Robots stand neither behind a name nor in front of the block it points at.
+  // Robots stand neither behind a name, nor in front of the block it points at, nor in front of the part the words are about.
   crew.names = [
+    ...topic(),
     ...taken.slice(1),
     ...put.flatMap(({ n, e }) => (n.end ? [around(n.end[0], e * 0.5)] : [])),
   ];
@@ -3780,6 +3838,7 @@ function mode() {
     for (const k in links) links[k].removeAttribute("aria-current");
     $("marks").hidden = true;
     if (live) settleDown();
+    knobs(false);
     live = false;
     for (const s of secs) {
       s.copy.removeAttribute("style");
@@ -3806,6 +3865,7 @@ function mode() {
   }
   const was = live;
   live = true;
+  knobs(true);
   goal.b = null;
   jump(mark);
   goal.b = here();

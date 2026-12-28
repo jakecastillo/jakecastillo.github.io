@@ -343,7 +343,7 @@ const jobs = {
   async keys() {
     const p = await open(desk),
       seen = [];
-    for (let k = 0; k < 46; k++) {
+    for (let k = 0; k < 80; k++) {
       await p.keyboard.press("Tab");
       await p.waitForTimeout(260);
       const s = await p.evaluate(() => {
@@ -374,6 +374,24 @@ const jobs = {
     need(
       seen.includes("jakecast@hawaii.edu"),
       "the keyboard never reaches the email address",
+    );
+    // The titles of the entries are buttons: Enter opens one, and it says so.
+    await go(p, "architecture");
+    const knob = p.locator("#architecture .knob").nth(2),
+      said = () => knob.getAttribute("aria-expanded");
+    await knob.focus();
+    need((await said()) === "false", "a closed entry says it is open");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(900);
+    need(
+      (await said()) === "true" &&
+        (await p.evaluate(() => test.id())) === "architecture",
+      "Enter does not open an entry",
+    );
+    need(
+      (await p.locator("#architecture .knob[aria-expanded=true]").count()) ===
+        1,
+      "more than one entry says it is open",
     );
   },
   // The ring on the present chapter's tab has to stand out from every ground, in the pixels and not only in the styles.
@@ -599,7 +617,8 @@ const jobs = {
       const p = await b.newPage({ ...options, javaScriptEnabled: false });
       await p.goto(url);
       need(
-        (await p.locator("section h1, section h2").count()) >= 20,
+        (await p.locator("section h1, section h2").count()) ===
+          (await p.locator("main section").count()),
         `no JavaScript, ${name}: headings missing`,
       );
       need(

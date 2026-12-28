@@ -54,9 +54,9 @@
               width="60"
               height="60"
             /><span
-              ><span class="one">Honolulu, Hawaiʻi.</span>
-              <span class="one">DevSecOps today,</span>
-              <span class="one">in engineering since 2020.</span></span
+              ><b>DevSecOps Software Engineer</b>
+              <span class="one">Honolulu, Hawaiʻi.</span>
+              <span class="one">In engineering since 2020.</span></span
             >
           </p>
           <p class="go">
@@ -116,7 +116,7 @@
       id="architecture"
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0|cloud|cloud infrastructure;1|up|third-party services;2|rack|existing applications;2|down|services and data models"
+      data-notes="0|cloud|cloud infrastructure;1|up|third-party services;2|rack|existing applications;2|down|new services"
       data-signs="1|up|plugs-connected,plugs-connected,plugs-connected;2|rack|app-window,app-window,app-window,app-window;2|down|database,gear-six,database,gear-six"
     >
       <span class="was" id="platforms"></span
@@ -156,8 +156,8 @@
       id="ai-work"
       data-b="laptop"
       data-tools="screen:React,Next.js;drive:Node.js,PostgreSQL"
-      data-notes="0|bar3|dashboard;1|file|a file;1|drive|storage;2|ai|AI part;2|ring|inspection;3|stop|stops here"
-      data-signs="1|file|file-text|all;2|ai|sparkle|all;3|deck|robot,code,test-tube,seal-check,arrow-right,arrow-right|line;3|stop|hand-palm|all"
+      data-notes="0|bar3|dashboard;0|file|a file;0|drive|storage;1|ai|AI part;1|ring|inspection;2|stop|stops here"
+      data-signs="0|file|file-text|all;1|ai|sparkle|all;2|deck|robot,code,test-tube,seal-check,arrow-right,arrow-right|line;2|stop|hand-palm|all"
     >
       <span class="was" id="ai"></span><span class="was" id="applied-ai"></span
       ><span class="was" id="trust-record"></span
@@ -170,33 +170,27 @@
           </p>
           <ul>
             <li class="fact" data-at="1" data-paint="laptop bar2">
-              <h3>Dashboards and portals</h3>
+              <h3>Dashboards, portals and APIs</h3>
               <p
                 class="bit"
                 data-at="1"
                 data-only
-                data-lit="screen bar1 bar2 bar3"
+                data-lit="screen bar1 bar2 bar3 drive file"
               >
-                I build the screens where people find the information they need.
-              </p>
-            </li>
-            <li class="fact" data-at="1" data-paint="laptop drive">
-              <h3>APIs and data flows</h3>
-              <p class="bit" data-at="2" data-only data-lit="drive file">
-                My APIs store and deliver files, and move the data applications
-                rely on.
+                I build the screens where people find information, and the APIs
+                that store files and move the data behind them.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop ring">
               <h3>AI with results people can inspect</h3>
-              <p class="bit" data-at="3" data-only data-lit="ring handle ai">
+              <p class="bit" data-at="2" data-only data-lit="ring handle ai">
                 I build the application around the AI, and the evaluation tools
                 that let people check its results.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop stop">
               <h3>Open-source tools, in my own time</h3>
-              <p class="bit" data-at="4" data-only data-lit="deck stop keys">
+              <p class="bit" data-at="3" data-only data-lit="deck stop keys">
                 Some let AI agents do software work: tested, checked
                 independently, and stopped before anything that can’t be undone.
                 <a href="https://github.com/jakecastillo">See them on GitHub</a>
@@ -210,8 +204,8 @@
       id="delivery"
       data-b="gate"
       data-tools="post beam:GitHub Actions,Docker,Helm;desk monitor:k6"
-      data-notes="0|@first|a repository change;0|@last|a running application;1|light|checks;2|desk monitor|load and cost"
-      data-signs="0,1,2|@first|git-commit,git-commit;0,1,2|@last|app-window,app-window;1|post beam|check,scan,database,check;0,1,2|light|check|all;2|desk monitor|gauge,coins"
+      data-notes="0|@first|a repository change;0|@last|a running application;0|light|checks;1|desk monitor|load and cost"
+      data-signs="0,1|@first|git-commit,git-commit;0,1|@last|app-window,app-window;0|post beam|check,scan,database,check;0,1|light|check|all;1|desk monitor|gauge,coins"
     >
       <span class="was" id="delivery-detail"></span>
       <div class="in">
@@ -221,23 +215,22 @@
             {icon:git-branch}With GitHub Actions, Docker and Helm
           </p>
           <ul>
-            <li class="fact" data-at="1" data-paint="gate belt">
-              <h3>Automation that projects can share</h3>
-              <p class="bit" data-at="1" data-only data-lit="belt item">
-                I build automation that takes a change from the repository to a
-                running application, for more than one project.
-              </p>
-            </li>
             <li class="fact" data-at="1" data-paint="gate post">
-              <h3>Pipelines that verify end to end</h3>
-              <p class="bit" data-at="2" data-only data-lit="post beam light">
-                My pipelines analyze the code, run the database migrations, then
-                check the whole application.
+              <h3>Pipelines that projects can share</h3>
+              <p
+                class="bit"
+                data-at="1"
+                data-only
+                data-lit="belt item post beam light"
+              >
+                They take a change from the repository to a running application:
+                analyze the code, run the database migrations, then check the
+                whole application.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="gate monitor">
               <h3>Load-testing and cost tools</h3>
-              <p class="bit" data-at="3" data-only data-lit="desk monitor">
+              <p class="bit" data-at="2" data-only data-lit="desk monitor">
                 I build tools for load testing and cost management, and use
                 performance data to improve maintenance.
               </p>
@@ -249,7 +242,7 @@
     <section
       id="security"
       data-b="lock"
-      data-notes="0|shackle|shared checks;1|key|early feedback"
+      data-notes="0|shackle|shared checks;0|key|a warning;1|key|early feedback"
       data-signs="0|shackle|check|all;0|key|warning|all;1|key|chat-circle-text|all"
     >
       <span class="was" id="trust"></span>
@@ -337,7 +330,9 @@
           <div class="fact" id="current" data-at="1" data-paint="stairs s3">
             <h3>
               DevSecOps Software Engineer
-              <span class="yr" aria-hidden="true">now</span>
+              <span class="yr" aria-hidden="true"
+                ><i>Pacific Impact Zone Solutions, </i>now</span
+              >
             </h3>
             <p class="when">
               Pacific Impact Zone Solutions, October 2025 to present<span
@@ -439,16 +434,13 @@
       ><span class="was" id="skills-fullstack"></span
       ><span class="was" id="skills-backend"></span>
       <div class="in">
-        <h2><span>Build it</span></h2>
+        <h2><span>I build with</span></h2>
         <div class="copy">
           <p class="label">{icon:code}Languages, frameworks and data</p>
           <div class="kit job">
             <p>
               <b>Interfaces</b>
-              <span
-                >{tool:TypeScript}, {tool:React}, {tool:Next.js}, {tool:Tailwind
-                CSS}</span
-              >
+              <span>{tool:TypeScript}, {tool:React}, {tool:Next.js}</span>
             </p>
             <p><b>Services</b> <span>{tool:Node.js}, {tool:Python}</span></p>
             <p>
@@ -456,16 +448,8 @@
               <span>{tool:PostgreSQL}, {tool:Prisma}, {tool:SQL}</span>
             </p>
           </div>
-          <p class="also">
-            Also: {tool:JavaScript}, {tool:Go}, {tool:C#}, {tool:Rust},
-            {tool:Redis}, {tool:Vue}<span class="more"
-              >, {tool:Angular}, {tool:C / C++}, {tool:FastAPI}, {tool:NestJS},
-              {tool:Express}, {tool:Fastify}, {tool:.NET}, {tool:shadcn/ui},
-              {tool:Three.js}, {tool:MySQL}, {tool:PostGIS}, {tool:Supabase},
-              {tool:Drizzle}</span
-            ><span class="rest"
-              >, and <a href="#toolkit">13 more in the whole toolkit</a></span
-            >.
+          <p class="also rest">
+            <a href="#toolkit">20 more in the whole toolkit</a>
           </p>
         </div>
       </div>
@@ -474,88 +458,40 @@
       id="skills-cloud"
       data-b="cube"
       data-tone="tools"
-      data-stage="3"
-      data-groups="0"
+      data-stage="1"
+      data-groups="0 5 6"
     >
+      <span class="was" id="skills-delivery"></span
+      ><span class="was" id="skills-security"></span>
       <div class="in">
-        <h2><span>Run it</span></h2>
+        <h2><span>I ship with</span></h2>
         <div class="copy">
-          <p class="label">{icon:cloud}Cloud and infrastructure</p>
+          <p class="label">{icon:cloud}Cloud, testing and security</p>
           <div class="kit job">
             <p>
               <b>Cloud</b>
-              <span>{tool:AWS}, {tool:EKS}, {tool:Lambda}, {tool:S3}</span>
+              <span>{tool:AWS}, {tool:Terraform}</span>
             </p>
             <p>
               <b>Containers</b>
               <span>{tool:Docker}, {tool:Kubernetes}, {tool:Helm}</span>
             </p>
             <p>
-              <b>Automation</b>
-              <span>{tool:Terraform}, {tool:GitHub Actions}</span>
+              <b>Delivery</b>
+              <span>{tool:GitHub Actions}, {tool:CI/CD}</span>
             </p>
-          </div>
-          <p class="also">
-            Also: {tool:Azure}, {tool:Vercel}, {tool:Serverless}, {tool:GitOps}.
-          </p>
-        </div>
-      </div>
-    </section>
-    <section
-      id="skills-delivery"
-      data-b="cube"
-      data-tone="tools"
-      data-stage="2"
-      data-groups="5"
-    >
-      <div class="in">
-        <h2><span>Prove it</span></h2>
-        <div class="copy">
-          <p class="label">
-            {icon:check-circle}Testing and engineering practices
-          </p>
-          <div class="kit job">
             <p>
               <b>Tests</b>
-              <span>{tool:Vitest}, {tool:Playwright}, {tool:k6}</span>
+              <span>{tool:Playwright}, {tool:Vitest}, {tool:k6}</span>
             </p>
             <p>
-              <b>Monitoring</b> <span>{tool:Prometheus}, {tool:Grafana}</span>
-            </p>
-            <p>
-              <b>Practices</b>
-              <span
-                >{tool:CI/CD}, {tool:IaC}, {tool:Observability}, {tool:Agile /
-                Scrum}</span
-              >
+              <b>Security</b>
+              <span>{tool:DevSecOps}, {tool:Policy-as-Code}</span>
             </p>
           </div>
-        </div>
-      </div>
-    </section>
-    <section
-      id="skills-security"
-      data-b="cube"
-      data-tone="tools"
-      data-stage="1"
-      data-groups="6"
-    >
-      <div class="in">
-        <h2><span>Secure it</span></h2>
-        <div class="copy">
-          <p class="label">{icon:shield-check}Security and governance</p>
-          <div class="kit job">
-            <p><b>Code</b> <span>{tool:SAST / Secret Scanning}</span></p>
-            <p>
-              <b>Infrastructure</b>
-              <span>{tool:IaC Security}, {tool:Cloud Security}</span>
-            </p>
-            <p><b>Dependencies</b> <span>{tool:Supply-Chain Security}</span></p>
-            <p>
-              <b>Practices</b>
-              <span>{tool:DevSecOps}, {tool:Policy-as-Code}, {tool:GRC}</span>
-            </p>
-          </div>
+          <p class="also rest">
+            <a href="#toolkit">17 more in the whole toolkit</a>
+          </p>
         </div>
       </div>
     </section>
@@ -567,7 +503,7 @@
       data-groups="1"
     >
       <div class="in">
-        <h2><span>Bring in AI</span></h2>
+        <h2><span>AI tools</span></h2>
         <div class="copy">
           <p class="label">{icon:robot}AI and agent tooling</p>
           <div class="kit job">
