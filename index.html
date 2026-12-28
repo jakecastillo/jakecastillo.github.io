@@ -115,8 +115,8 @@
       id="architecture"
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0|cloud|cloud infrastructure;1|up|third-party services;2|rack|existing applications;2|down|new services"
-      data-signs="1|up|plugs-connected,plugs-connected,plugs-connected;2|rack|app-window,app-window,app-window,app-window;2|down|database,gear-six,database,gear-six"
+      data-notes="0|cloud|cloud infrastructure;1|vendor|third-party service;2|svc|new service;2|data|data model"
+      data-signs="1|vendor|handshake;1|prong|plug|all;1|app1|app-window,app-window;2|app3|app-window,app-window;2|svc|gear-six;2|data|database|all;2|tab|link|all"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -133,16 +133,16 @@
                 runs on.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="cloud up">
+            <li class="fact" data-at="1" data-paint="cloud vendor">
               <h3>Integrations with outside services</h3>
-              <p class="bit" data-at="2" data-only data-lit="up">
+              <p class="bit" data-at="2" data-only data-lit="vendor prong app1">
                 I connect existing applications with third-party services and
                 coordinate the work with their vendors.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="cloud down">
+            <li class="fact" data-at="1" data-paint="cloud svc">
               <h3>Services and data models</h3>
-              <p class="bit" data-at="3" data-only data-lit="rack down">
+              <p class="bit" data-at="3" data-only data-lit="svc data tab app3">
                 I build new services and shape the data models behind them, next
                 to applications that already run.
               </p>
@@ -578,7 +578,7 @@
         </div>
       </div>
     </section>
-    <section id="away" data-b="camera">
+    <section id="away" data-b="camera" data-notes="0|shutter|X100VI">
       <div class="in">
         <h2><span>Photography</span></h2>
         <div class="copy">
@@ -616,7 +616,7 @@
         </div>
       </div>
     </section>
-    <section id="cars" data-b="car" data-notes="0|roof|GR86">
+    <section id="cars" data-b="car" data-notes="0|glass|GR86">
       <div class="in">
         <h2><span>Cars</span></h2>
         <div class="copy">

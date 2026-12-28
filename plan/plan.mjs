@@ -45,32 +45,8 @@ const DRAWN = JSON.parse(
       t,
     }));
 export const FIG = {
-  // Existing servers on the ground, the cloud above, and traffic between them.
-  cloud: [
-    ...[-3.6, -1.2, 1.2, 3.6].flatMap((x) => box(x, 0, -0.5, 1, 3, 2, "rack")),
-    ...[
-      [7, -3, 7.3, -0.5],
-      [8, -3.5, 8.3, -0.5],
-      [3, -2.5, 9.3, -0.5],
-      [1, 1.5, 9.3, -0.5],
-      [5, -2, 7.3, 0.5],
-      [6, -2.5, 8.3, 0.5],
-      [2, -2, 9.3, 0.5],
-    ].flatMap(([n, x, y, z]) =>
-      row(n, (i) => ({ p: [x + i, y, z], q: FRONT, t: "cloud" })),
-    ),
-    ...[-3.6, -1.2, 1.2, 3.6].flatMap((x, c) =>
-      [0, 1].map((k) => {
-        const m = { x, k, up: c % 2 === 0 };
-        return {
-          p: working("cloud", m, 0).p,
-          q: I,
-          t: c % 2 ? "down" : "up",
-          m,
-        };
-      }),
-    ),
-  ],
+  // Applications that run on the cloud. Someone else’s service plugs in on the left, a new one docks on the right.
+  cloud: drawn("cloud"),
   laptop: drawn("laptop"),
   lock: [
     ...box(-2.5, 0, -0.5, 6, 4, 2, "body").map((b) =>

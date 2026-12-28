@@ -140,11 +140,6 @@ export function poseAt(M, T, i) {
 // Builds that keep working after they are finished. Travellers fade in and out by size at each end, so nothing ever jumps or touches.
 const ends = (u) => sm(Math.min(u, 1 - u) / 0.09);
 export function working(name, m, phase) {
-  if (name === "cloud") {
-    const u =
-      ((((m.up ? 1 : -1) * phase * 0.22 + 0.25 + m.k * 0.5) % 1) + 1) % 1;
-    return { p: [m.x, 3.56 + u * 2.86, 0], s: ends(u), u };
-  }
   const u = (((phase * 0.075 + (m.k + 0.5) / 4) % 1) + 1) % 1;
   return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
 }

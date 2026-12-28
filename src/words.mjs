@@ -346,7 +346,8 @@ export class Sign {
       this.type.scale.set(k, k, 1);
       this.type.position.set(x * (1 - k), y * (1 - k), 0);
     }
-    const near = this.still ? 1 : 1 - Math.exp(-dt * 16),
+    // Nothing slides into the place of old words before they have gone.
+    const near = this.still ? 1 : this.swap ? 0 : 1 - Math.exp(-dt * 16),
       go = (b, up, down) => {
         const want =
           b.on && !this.hold && this.live && !(this.swap && !b.v && b.el);

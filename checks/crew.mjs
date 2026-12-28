@@ -188,10 +188,10 @@ await together(
           says = [];
         sum.jobs += s.jobs ? 1 : 0;
         // While the cube is pulled apart, its blocks stay where they are.
-        // The first picture stays whole as well.
+        // The first picture stays whole as well, and nobody takes a block out of a car that drives.
         if (s.jobs && i === "top")
           says.push("a robot took a block out of the first picture");
-        if (!s.jobs && !/^(skills|work|top)/.test(i))
+        if (!s.jobs && !/^(skills|work|top|cars)/.test(i))
           idle.push(
             `${screen} ${i}: nobody worked on the build (${s.n} looks, robots ${s.all})`,
           );

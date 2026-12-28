@@ -192,6 +192,9 @@ header #marks a {
   opacity: 1;
 }
 /* The next chapter comes last. */
+header #marks .was {
+  display: none;
+}
 header #marks .then i {
   width: auto;
   height: auto;
@@ -1082,7 +1085,7 @@ html.live {
     min-height: 44px;
     padding: 0 10px;
   }
-  .live header #marks a:first-child {
+  .live header #marks .was + a {
     margin-left: auto;
   }
   .live header #marks a:last-child {

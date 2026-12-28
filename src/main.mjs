@@ -2,7 +2,16 @@ import { menu, trouble, whereabouts } from "./page.mjs";
 import * as T from "three";
 import { animate, createTimeline, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
-import { poseAt, legAt, directLeg, working, FALL, cl, out } from "./motion.mjs";
+import {
+  poseAt,
+  legAt,
+  directLeg,
+  working,
+  FALL,
+  cl,
+  out,
+  sm,
+} from "./motion.mjs";
 import ROUTES from "./data/direct.json";
 import {
   name,
@@ -79,7 +88,7 @@ const WHITE = "#fffdf8",
       g: "#ffbf2b",
       f: "#ffd057",
       R: 9.4,
-      y: -0.5,
+      y: 0.32,
       p: 0.17,
       l: ["#fff4e4", 2.6, 0.62],
     },
@@ -1583,7 +1592,9 @@ function finish() {
     fig = FIGS[t - 7];
   crew.arrive();
   survey();
-  crew.fixed = M.work[fig];
+  // Nobody pulls out a block that moves by itself.
+  const go = parting(s);
+  crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
   crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
   if (still) return;
@@ -1716,7 +1727,10 @@ let marked = "";
 // A small block for every topic of this chapter. The present one is filled, says its name and shows its steps.
 function marks(s, k, chapter) {
   const box = $("marks"),
-    list = TOPICS[chapter];
+    // The last chapter has only one topic. Phones still show the way back from it.
+    list =
+      TOPICS[chapter] ??
+      (small && chapter === "contact" ? [["Contact", "contact"]] : null);
   box.hidden = !list;
   if (!list) {
     marked = "";
@@ -1743,7 +1757,20 @@ function marks(s, k, chapter) {
       }),
     );
     // Phones only have room for the present topic and the next one. After the last topic that is the next chapter.
-    const then = Object.values(links)[Object.keys(links).indexOf(chapter) + 1];
+    const at = Object.keys(links).indexOf(chapter),
+      then = Object.values(links)[at + 1];
+    // Before the first topic comes the last one of the chapter before. Only phones show it, as an arrow.
+    const [name, id] = TOPICS[Object.keys(links)[at - 1]]?.at(-1) ?? [
+      "Beginning",
+      "top",
+    ];
+    const was = document.createElement("a"),
+      word = document.createElement("span");
+    was.href = "#" + id;
+    was.className = "was";
+    word.textContent = name;
+    was.append(document.createElement("i"), word);
+    box.prepend(was);
     if (then) {
       const a = document.createElement("a");
       a.href = then.hash;
@@ -1753,7 +1780,8 @@ function marks(s, k, chapter) {
     }
   }
   list.forEach(([name, id, short], n) => {
-    const a = box.children[n],
+    // The first one is the way back.
+    const a = box.children[n + 1],
       on = id === s.el.id;
     // On a phone the names have less room.
     a.querySelector("span").textContent = stack && short ? short : name;
@@ -2139,7 +2167,7 @@ function survey() {
         l.foot - l.h,
       ],
     ],
-    posesFor(s),
+    [...posesFor(s), ...swept(s)],
     // On the first screen the scroll hint has the bottom edge to itself.
     [70, H - safe + (!s.i ? (stack ? 48 : 76 + bar) : bar || 6)],
   );
@@ -2155,9 +2183,6 @@ const py_ = new Float32Array(64),
   CHALK = lin("#efe9dd"),
   // How a signal runs through a part while it is meant: along a direction, as bars that go up and down, or block by block.
   RUN = {
-    up: [0, 1, 0],
-    down: [0, -1, 0],
-    rack: [0, 1, 0],
     cloud: [1, 0, 0],
     keys: [1, 0, 0],
     deck: [1, 0, 0],
@@ -2213,30 +2238,85 @@ const plates = { v: 0, ink: 1 },
   prog = { v: 0 },
   // Parts move with the scroll, and hardly at all by themselves.
   swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
-// Where such parts get to. Robots have to leave room there for the blocks they carry.
-const swept = (s) => {
-  const fig = FIGS[s.T - 7],
-    move =
-      fig === "laptop"
-        ? { on: /^file$/, by: [1.9, -1, 0.4] }
-        : fig === "table"
-          ? { on: /chairR/, by: [1, 0, 0] }
-          : fig === "lighthouse"
-            ? { on: /boat|sail/, by: [0.8, 0, 0] }
+// Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
+const DOCK = {
+    vendor: [1.2, 0, 0],
+    prong: [1.2, 0, 0],
+    svc: [-1.2, 0, 0],
+    data: [-1.2, 0, 0],
+    tab: [-1.2, 0, 0],
+  },
+  DRIVE = 0.9;
+const moving = (s) => {
+  const fig = FIGS[s.T - 7];
+  return fig === "laptop"
+    ? { on: /^file$/, by: [1.9, -1, 0.4] }
+    : fig === "table"
+      ? { on: /chairR/, by: [1, 0, 0] }
+      : fig === "lighthouse"
+        ? { on: /boat|sail/, by: [0.8, 0, 0] }
+        : fig === "cloud"
+          ? { on: /vendor|prong|svc|data|tab/, by: DOCK }
+          : fig === "car"
+            ? { on: /./, by: [DRIVE, 0, 0] }
             : s.el.id === "credentials"
               ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
               : null;
-  return !move
-    ? []
-    : ids
-        .filter(
-          (i) => move.on.test(M.tags[fig][i]) && (move.only?.has(i) ?? true),
-        )
-        .map((i) => {
-          const [p, q] = poseAt(M, s.T, i);
-          return [p.map((v, n) => v + move.by[n]), q];
-        });
 };
+// The blocks that do so.
+const parting = (s) => {
+  const move = moving(s),
+    tags = M.tags[FIGS[s.T - 7]];
+  return (
+    move &&
+    new Set(
+      ids.filter((i) => move.on.test(tags[i]) && (move.only?.has(i) ?? true)),
+    )
+  );
+};
+const swept = (s) => {
+  const { by } = moving(s) ?? {};
+  return [...(parting(s) ?? [])].map((i) => {
+    const [p, q] = poseAt(M, s.T, i),
+      way = by[M.tags[FIGS[s.T - 7]][i]] ?? by;
+    return [p.map((v, n) => v + way[n]), q];
+  });
+};
+// The parts of the architecture come together one entry after the other, and stay together: each knows from which step on.
+const dock = { cloud: 0, vendor: 0, svc: 0 },
+  WITH = { cloud: 0, vendor: 1, prong: 1, svc: 2, data: 2, tab: 2 };
+// Nothing drives off before the last block is in its place and nobody stands in the way.
+let clear_ = false;
+function ready(fig, since) {
+  if (fig !== "cloud" && fig !== "car") clear_ = false;
+  else
+    clear_ ||=
+      still ||
+      (since > 0.35 &&
+        ![...crew.loads.values()].some((l) => !l.crew) &&
+        crew.all.every(
+          (m) => m.hidden || m.on || !crew.solid?.[crew.cell(m.x, m.z)],
+        ));
+  return clear_;
+}
+let driven = 0;
+function docking(fig, k, dt) {
+  for (const n in dock) {
+    const want = fig === "cloud" && k >= WITH[n];
+    dock[n] =
+      fig !== "cloud"
+        ? 0
+        : still
+          ? +want
+          : cl(dock[n] + (want ? dt : -dt) / 0.7);
+  }
+  driven =
+    fig !== "car" || still
+      ? 0
+      : driven + (DRIVE * swing() - driven) * (1 - Math.exp(-dt * 5));
+}
+// How far each block is from its place in the finished build. When the build goes, that fades instead of jumping.
+const off = new Float32Array(192);
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (tag === "file") {
@@ -2553,6 +2633,7 @@ function draw(t) {
     mv.crank += moved_ * s.chapter.n * 4.4;
   }
   if (fig === "lock") clasp();
+  docking(fig, k, ready(fig, since) ? dt : 0);
   // In the toolkit it is the groups the words are about.
   const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
@@ -2599,6 +2680,18 @@ function draw(t) {
       const part = fig && !still && lit?.has.has(i) ? 1 : 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
+      if (fig === "cloud") {
+        const tag = M.tags.cloud[i],
+          own = ["cloud", "vendor", "svc"][WITH[tag]];
+        if (tag === "cloud") pp[1] -= sm(dock.cloud);
+        else if (own) pp[0] += DOCK[tag][0] * sm(dock[own]);
+      } else if (fig === "car") pp[0] += driven;
+      for (let a = 0; a < 3; a++)
+        if (fig) off[i * 3 + a] = pp[a] - p0[a];
+        else {
+          off[i * 3 + a] *= still ? 0 : Math.exp(-dt * 11);
+          pp[a] += off[i * 3 + a];
+        }
     }
     data.set(q, 256 + o);
     const wk =
@@ -3239,7 +3332,9 @@ function signpost(now) {
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
       : topic();
   crew.zone = goal.s.i * 10 + goal.b.k;
-  crew.topic = goal.s.lit[goal.b.k]?.has;
+  // Where the open entry is about nearly all of it, that would leave them nothing to do.
+  const part_ = goal.s.lit[goal.b.k]?.has;
+  crew.topic = part_?.size < 26 ? part_ : null;
   crew.twins = twins();
   if (!now.length) return;
   // On a phone a name would cover what it names, and the open entry says it already.

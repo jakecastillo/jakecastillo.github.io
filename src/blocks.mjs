@@ -270,7 +270,7 @@ KIND.push(() => {
   put("box", 0, 0, 0, 0.8, 0.128, 0.8, B(1), { m: 0.62 });
 });
 ids.forEach((i) => {
-  if (M.tags.cloud[i] === "rack" && wants[i][4] === undefined)
+  if (M.tags.cloud[i].startsWith("app") && wants[i][4] === undefined)
     wants[i][4] = i % 3 ? 6 : 0;
   wants[i][3] = 16;
 });

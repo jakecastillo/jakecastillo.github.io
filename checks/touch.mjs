@@ -232,9 +232,11 @@ const jobs = {
       "the scene does not turn back after a drag",
     );
     const m = await p.evaluate(() => {
-      const m = test.crew.all.find(
-        (m) => !m.hidden && !m.on && !test.crew.behind(m.x, m.z),
-      );
+      // One that stands still, if there is one: a walking robot is gone before the click arrives.
+      const seen = test.crew.all.filter(
+          (m) => !m.hidden && !m.on && !test.crew.behind(m.x, m.z),
+        ),
+        m = seen.find((m) => !m.job) ?? seen[0];
       m.busy = false;
       window.pal = m;
       return test.toPx([m.x, 0.55, m.z]);
