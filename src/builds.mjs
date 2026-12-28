@@ -204,6 +204,13 @@ export const partsOf = (build, names) =>
             M.tags[build][i] === "belt" && (n === "@last" ? x > 5 : x < -5)
           );
         }
+        // The three rows of the gate's front posts, counted from below. The lowest row stands behind the belt.
+        if (n.startsWith("@row")) {
+          const [, y, z] = poseAt(M, 7 + FIGS.indexOf(build), i)[0];
+          return (
+            M.tags[build][i] === "post" && z > 0 && Math.floor(y) === +n[4]
+          );
+        }
         if (n[0] !== "@") return String(M.tags[build][i]) === n;
         const [y, m, half] = n.slice(1).split(/[-/]/).map(Number),
           month = (y - 2020) * 12 + m - 1,

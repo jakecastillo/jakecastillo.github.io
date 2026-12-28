@@ -9,7 +9,8 @@ const touch = { isMobile: true, hasTouch: true },
   },
   b = await launch(),
   bad = new Set();
-let looks = 0;
+let looks = 0,
+  moved = 0;
 const none = {};
 const meet = (a, c) =>
   Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 2 &&
@@ -38,7 +39,8 @@ await together(
             bad.add(`${screen} ${id}, step ${n}: no names at all`);
         });
       // The belt runs and the stage turns, so once is not enough.
-      const wrong = {};
+      const wrong = {},
+        spots = {};
       for (let i = 0; i < 6; i++) {
         await p.waitForTimeout(200);
         const { names, words, W, H } = await p.evaluate(() => ({
@@ -53,6 +55,8 @@ await together(
           const say = (what) =>
             (wrong[`"${m.text}" ${what}`] =
               (wrong[`"${m.text}" ${what}`] ?? 0) + 1);
+          // Its place among those it can choose from: it may follow its part, but not hop about.
+          (spots[m.text] ??= []).push(m.spot);
           if (!m.right) say("has no line to its part");
           if (at.some((o, j) => j > k && meet(at[k], o)))
             say("covers another name");
@@ -60,6 +64,12 @@ await together(
           const [l, t, r, u] = at[k];
           if (l < 0 || t < 0 || r > W || u > H) say("is past the edge");
         });
+      }
+      for (const [text, all] of Object.entries(spots)) {
+        const hops = all.filter((k, i) => i && k !== all[i - 1]).length;
+        moved += hops;
+        if (hops > 1)
+          bad.add(`${screen} ${id}, step ${n}: "${text}" hops about (${hops})`);
       }
       for (const [what, times] of Object.entries(wrong))
         if (times > 1)
@@ -69,6 +79,6 @@ await together(
   }),
 );
 await b.close();
-console.log(`${looks} looks`);
+console.log(`${looks} looks, ${moved} names changed their place`);
 console.log(bad.size ? [...bad].sort().join("\n") : "names: all good");
 process.exitCode = bad.size ? 1 : 0;

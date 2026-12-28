@@ -24,8 +24,8 @@ const parts = {
       skip(2300, () => {
         const u = test.belt(),
           size = test.data[crate * 4 + 3],
-          alarm = u > 0.43 && u < 0.57,
-          calm = u < 0.4 || u > 0.6;
+          alarm = u > 0.54 && u < 0.57,
+          calm = u < 0.51 || u > 0.6;
         out.n++;
         if (u > 0.72 && size > 0.01) out.late++;
         if (u > 0.2 && u < 0.6 && size > 0.8) out.big++;

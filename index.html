@@ -271,9 +271,9 @@
     <section
       id="delivery"
       data-b="gate"
-      data-tools="post beam:GitHub Actions,Docker,Helm;desk monitor:k6"
+      data-tools="beam:GitHub Actions,Docker,Helm;desk monitor:k6"
       data-notes="0|@first|a repository change;0|@last|a running application;0|light|checks;1|desk monitor|load and cost"
-      data-signs="0,1|@first|git-commit,git-commit;0,1|@last|app-window,app-window;0|post beam|check,scan,database,check;0,1|light|check|all;1|desk monitor|gauge,coins"
+      data-signs="0,1|@first|git-commit,git-commit;0,1|@last|app-window,app-window;0,1|@row1|scan|all;0,1|@row2|database|all;0,1|@row3|check|all;0,1|light|check|all;1|desk monitor|gauge,coins"
     >
       <span class="was" id="delivery-detail"></span>
       <div class="in">
@@ -292,7 +292,9 @@
                 data-lit="belt item post beam light"
               >
                 They take a change from the repository to a running application:
-                analyze the code, run the database migrations, then check the
+                <span class="st">{icon:scan}analyze</span> the code,
+                <span class="st">{icon:database}run</span> the database
+                migrations, then <span class="st">{icon:check}check</span> the
                 whole application.
               </p>
             </li>
@@ -327,7 +329,7 @@
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lock body">
-              <h3>Practical security</h3>
+              <h3>Security feedback every day</h3>
               <p class="bit" data-at="2" data-only data-lit="body key">
                 Developers get security feedback every day, while there’s still
                 time to act on it. It has to work for the people who build the
@@ -344,8 +346,8 @@
     <section
       id="lead-work"
       data-b="lighthouse"
-      data-notes="0|ray|guidance;1|bandA bandB|review and documentation;2|boatB|developers;2|boatA|releases"
-      data-signs="0|ray|clipboard-text,arrow-right,arrow-right,blueprint|line;1|bandA|magnifying-glass,check,file-text;2|boatA|package,package|level;2|boatB|users-three,users-three|level"
+      data-notes="0|ray|guidance;0|boatB|developers;1|sailB|code review;1|bandA bandB|documentation;2|boatA|a release"
+      data-signs="0|ray|clipboard-text,arrow-right,arrow-right,blueprint|line;0,1,2|boatB|users-three,users-three|level;1|sailB|code|all;1|bandA|file-text|all;2|boatA|package,package|level;2|sailA|app-window|level"
     >
       <span class="was" id="leadership"></span
       ><span class="was" id="handoff"></span
@@ -369,7 +371,12 @@
             </li>
             <li class="fact" data-at="1" data-paint="lighthouse bandB">
               <h3>Code review and documentation</h3>
-              <p class="bit" data-at="2" data-only data-lit="bandA bandB">
+              <p
+                class="bit"
+                data-at="2"
+                data-only
+                data-lit="bandA bandB sailB boatB"
+              >
                 I stayed hands-on: I reviewed code against our standards and
                 owned the technical documentation.
               </p>
@@ -380,7 +387,7 @@
                 class="bit"
                 data-at="3"
                 data-only
-                data-lit="boatA sailA boatB sailB glow ray"
+                data-lit="boatA sailA boatB sailB glow"
               >
                 I’ve guided developers, and managed releases of services that
                 several applications share.

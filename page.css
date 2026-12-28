@@ -717,6 +717,14 @@ html:not(.live) .shelf,
   fill: currentColor;
 }
 
+/* An icon in the middle of a sentence never parts from its word. */
+.st {
+  white-space: nowrap;
+}
+.st .icon {
+  margin-right: 0.28em;
+}
+
 /* Without the scene: a plain page */
 canvas,
 #tag {

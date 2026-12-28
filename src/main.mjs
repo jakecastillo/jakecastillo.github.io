@@ -2372,10 +2372,15 @@ let was = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
+let reviewed = false;
 const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // One change in four does not pass.
   fails = (wk) => wk.k === 1,
+  // Where on the belt the gate begins, where its last check begins, and where it ends.
+  GATE = { from: 0.415, last: 0.528, to: 0.585 },
+  ROWS = [1, 2, 3].map((n) => partsOf("gate", [`@row${n}`])),
   RESULT = M.tags.laptop.indexOf("ai"),
+  SAILS = ids.filter((i) => M.tags.lighthouse[i] === "sailB"),
   // The last build shows what it is made of: from the letter outwards, the tools appear on the table and its chairs.
   LETTER = M.tags.table.indexOf("letter"),
   kit = {
@@ -2417,6 +2422,13 @@ const down_ = [0, -0.7, 0],
   },
   // How far the car goes: across the road, or a little nearer on an upright screen.
   road = () => (stack ? 0.9 : 2);
+// How far the boats sail: the release goes all along the rock, the developers' boat stays in the light.
+const SAIL = {
+  boatA: [3.2, 0, 0],
+  sailA: [3.2, 0, 0],
+  boatB: [0.8, 0, 0],
+  sailB: [0.8, 0, 0],
+};
 const moving = (s) => {
   const fig = FIGS[s.T - 7];
   return fig === "laptop"
@@ -2424,7 +2436,7 @@ const moving = (s) => {
     : fig === "table"
       ? { on: /chairR/, by: [1, 0, 0] }
       : fig === "lighthouse"
-        ? { on: /boat|sail/, by: [0.8, 0, 0] }
+        ? { on: /boat|sail/, by: SAIL }
         : fig === "cloud"
           ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
           : fig === "car"
@@ -2525,9 +2537,9 @@ function act(fig, i, p, q, k) {
     // Nothing goes past this key by itself.
     p[2] += 0.35 * swing() * k;
   } else if (fig === "lighthouse" && /boat|sail/.test(tag)) {
-    // Both boats sail out along the light, up and down with the waves.
+    // Both boats sail, up and down with the waves.
     const second = tag.endsWith("B");
-    p[0] += 0.8 * swing() * k;
+    p[0] += SAIL[tag][0] * swing() * k;
     p[1] += 0.07 * (1 + Math.sin(time * 1.7 + (second ? 2 : 0))) * k;
   } else if (tag === "chairR") {
     // The seat for the visitor is offered.
@@ -2855,6 +2867,16 @@ function draw(t) {
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
+  // The gate checks one thing after the other, from the bottom up: which row is at work, and does it find something?
+  let row = 0,
+    found = false;
+  if (S.T === 10 && !l)
+    for (const wk of M.work.gate) {
+      const u = wk ? working("gate", wk, mv.phase + mv.crank).u : 0;
+      if (u <= GATE.from || u >= GATE.to) continue;
+      row = 1 + Math.floor((3 * (u - GATE.from)) / (GATE.to - GATE.from));
+      found = row === 3 && fails(wk);
+    }
   const falling = flying && f < FALL && f > was;
   was = f;
   for (let i = 0; i < 64; i++) {
@@ -3012,12 +3034,13 @@ function draw(t) {
         g = 0.25 * Math.max(warn, shut.v);
       }
       if (wu >= 0 && fig === "gate") {
-        const bad = fails(wk),
-          inn = wu > 0.415 && wu < 0.585;
+        const bad = fails(wk) && wu > GATE.last,
+          inn = wu > GATE.from && wu < GATE.to;
         if (inn && bad) alarm = 1;
-        if (inn || (bad && wu >= 0.585)) [hue, g] = [bad ? RED : MINT, 0.8];
-        else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
+        if (inn || bad) [hue, g] = [bad ? RED : MINT, 0.8];
+        else if (wu >= GATE.to) [hue, g] = [MINT, 0.12];
       }
+      if (row && ROWS[row - 1].has(i)) [hue, g] = [found ? RED : MINT, 0.8];
       // The monitor answers with light, and keeps the colour of its entry.
       if (tg === "monitor" && alarmed) g = 1.1;
     }
@@ -3089,7 +3112,7 @@ function draw(t) {
     // On the belt a change goes into the gate, and an application comes out of it.
     if (fig === "gate" && wu >= 0)
       wish[i] =
-        wu < 0.415 ? CHANGE : fails(wk) ? CROSS : wu > 0.585 ? APP : PASS;
+        wu < GATE.last ? CHANGE : fails(wk) ? CROSS : wu > GATE.to ? APP : PASS;
     // The two lights on top say what the gate has found.
     if (fig === "gate" && M.tags.gate[i] === "light")
       wish[i] = alarmed ? CROSS : PASS;
@@ -3179,6 +3202,20 @@ function draw(t) {
       }
     } else if (prog.v < 0.5 && wish[RESULT] === PASS) wish[RESULT] = SPARK;
   }
+  // The same for code on the sail: reviewed, it carries a tick.
+  if (fig === "lighthouse" && k === 1) {
+    const ok = prog.v > 0.62;
+    if (ok ? wish[SAILS[0]] !== PASS : prog.v < 0.5)
+      for (const i of SAILS) wish[i] = ok ? PASS : CODE;
+    if (ok && !reviewed && !still) {
+      animate(
+        SAILS.map((i) => fx[i]),
+        { gl: [0.9, 0], sq: [0.9, 1], duration: 520, delay: stagger(40) },
+      );
+      knock(0.9, 1.2);
+    }
+    if (ok || prog.v < 0.5) reviewed = ok;
+  } else reviewed = false;
   // The camera glides to its place and then holds still, so the words can be read.
   const e = still || !V.on ? 1 : 1 - Math.exp(-dt * 4.2);
   for (const k in goalV) {
@@ -3573,6 +3610,7 @@ const tokens = new Map(
   APP = signed_("app-window"),
   PASS = signed_("check"),
   SPARK = signed_("sparkle"),
+  CODE = signed_("code"),
   // Which sign a block has, which it should have, and how far it is there.
   token = new Int16Array(64).fill(-1),
   wish = new Int16Array(64).fill(-1),
@@ -3717,6 +3755,10 @@ const twins = () => {
       .map((i) => around(i, e)),
   );
 };
+const gliding = () =>
+  Object.keys(goalV).some(
+    (k) => Math.abs(goalV[k] - V[k]) > (k === "d" ? 0.012 * V.d : 0.015),
+  );
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
@@ -3837,66 +3879,81 @@ function signpost(now) {
         [a - w / 2, c + d + far * 3],
       );
     }
-    // A name in the way of a robot looks for another place, once in a while.
-    if (!p.n.near || time > p.n.turn) {
-      p.n.turn = time + 0.9;
-      p.n.near = crew.all
-        .filter((m) => !m.hidden)
-        .map((m) => {
-          const [x, y] = toPx(v3.set(m.x, m.y + 0.45, m.z)),
-            e = (0.62 * crew.big * H) / (FOV * V.d) / 1.6;
-          return [x - e, y - e * 1.2, x + e, y + e * 1.1];
-        });
+    // How bad a place is. What a name must never do counts so much that any other place is better.
+    const own = p.n.own.map((i) => cubes[i]),
+      signs = cubes.filter((_, i) => wish[i] >= 0 || badge[i] >= 0),
+      meet = (x, y, [a, c, d, f]) =>
+        Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
+        Math.max(0, Math.min(y + h, f) - Math.max(y, c)),
+      on = (x, y, [a, c, e], part) =>
+        meet(x, y, [a - e * part, c - e * part, a + e * part, c + e * part]),
+      judge = ([x_, y_], k) => {
+        const x = cl(x_, 24, W - w - 24),
+          y = cl(y_, over, H - h - (bar || 10) - 24),
+          long =
+            Math.min(
+              ...(p.n.end ? [cubes[p.n.end[0]]] : own).map((c) =>
+                Math.hypot(c[0] - x - w / 2, c[1] - y - h / 2),
+              ),
+            ) - (stack ? 90 : 150);
+        // The words, another name, a sign, its own part: none of these may be covered.
+        const wrong =
+          taken.reduce((t, b) => t + meet(x, y, b), 0) * 20 +
+          signs.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
+          own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4;
+        // A long line would run right through the build.
+        let q = Math.min(k, 9) * 40 + (stack ? 12 : 8) * Math.max(0, long);
+        for (const c of cubes) q += 0.4 * on(x, y, c, 1);
+        for (const o of put) q += meet(x, y, o.box);
+        return {
+          x,
+          y,
+          k,
+          wrong,
+          hit: taken.some((b) => meet(x, y, b) > 0),
+          q: q + wrong + (wrong > 40 ? 4000 : 0),
+        };
+      };
+    // It is looked for once for every step. From then on it goes with its part, unless something comes in its way for longer.
+    const kept_ = p.n.zone === crew.zone && p.n.wide === W && at[p.n.k];
+    let place = kept_ && judge(at[p.n.k], p.n.k);
+    // Before the camera has nearly arrived, nobody can tell where there will be room.
+    if (!place && gliding()) {
+      p.n.a.classList.remove("on");
+      continue;
     }
-    let least = 1e9,
-      best = at[0];
-    at.forEach(([x, y], k) => {
-      x = cl(x, 8, W - w - 8);
-      y = cl(y, over, H - h - (bar || 10) - 6);
-      let q = Math.min(k, 9) * 40 + (p.n.k === k ? -400 : 0);
-      // A long line would run right through the build.
-      q +=
-        (stack ? 12 : 8) *
-        Math.max(
-          0,
-          Math.min(
-            ...(p.n.end ? [p.n.end[0]] : p.n.own).map((i) =>
-              Math.hypot(cubes[i][0] - x - w / 2, cubes[i][1] - y - h / 2),
-            ),
-          ) - (stack ? 70 : 130),
-        );
-      for (const [a, c, e] of cubes)
-        q +=
-          0.4 *
-          Math.max(0, Math.min(x + w, a + e) - Math.max(x, a - e)) *
-          Math.max(0, Math.min(y + h, c + e) - Math.max(y, c - e));
-      for (const [n, [a, c, d, f]] of [
-        ...taken,
-        ...put.map((o) => o.box),
-      ].entries())
-        q +=
-          // Nothing is worth covering the words, or another name.
-          (n < taken.length ? 20 : 1) *
-          Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
-          Math.max(0, Math.min(y + h, f) - Math.max(y, c));
-      for (const [a, c, d, f] of p.n.near)
-        q +=
-          0.8 *
-          Math.max(0, Math.min(x + w, d) - Math.max(x, a)) *
-          Math.max(0, Math.min(y + h, f) - Math.max(y, c));
-      if (q < least) {
-        least = q;
-        best = [x, y, k];
-      }
-    });
-    const [x, y, k] = best;
-    p.n.k = k;
+    if (place && place.wrong <= 40) p.n.bad = 0;
+    else if (place) p.n.bad ||= time;
+    const fresh =
+      !place ||
+      (p.n.bad && (place.hit || time > Math.max(p.n.bad + 0.4, p.n.since + 2)));
+    if (fresh) {
+      place = at.map(judge).reduce((a, b) => (b.q < a.q ? b : a));
+      // It glides over to the new place, if it was to be seen at the old one.
+      p.n.off =
+        p.n.seen > time - 0.1 && !still
+          ? [p.n.at[0] - place.x, p.n.at[1] - place.y]
+          : [0, 0];
+      p.n.zone = crew.zone;
+      p.n.wide = W;
+      p.n.k = place.k;
+      p.n.bad = 0;
+      p.n.since = time;
+    }
+    p.n.seen = time;
+    const rest_ = still ? 0 : Math.exp(-(time - p.n.since) * 18),
+      x = place.x + p.n.off[0] * rest_,
+      y = place.y + p.n.off[1] * rest_;
+    p.n.at = [x, y];
+    // On a phone there is not always room. The open entry says it anyway.
+    if (stack && fresh) p.n.full = place.wrong > 40;
+    p.n.a.classList.toggle("on", !p.n.full);
+    if (p.n.full) continue;
     taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
     p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     // The line ends on the nearest side of its part that can be seen, and stays there while it can.
-    // Now and then it looks whether another one is much nearer.
     const kept = p.n.end && seen(...p.n.end);
-    if (!kept || time > (p.n.look ?? 0)) {
+    if (!kept || fresh) {
       const long = ([i, side]) => {
         const [a, b] = sideAt(i, side);
         // Rather a longer line to a block with a sign than a short one to a block that shows something else.
@@ -3905,7 +3962,6 @@ function signpost(now) {
           (wish[i] >= 0 ? 0.25 : 1)
         );
       };
-      p.n.look = time + 0.8;
       let near = kept ? long(p.n.end) * 0.6 : 1e9;
       if (!kept) p.n.end = null;
       for (const i of p.n.own)
@@ -4529,6 +4585,7 @@ window.test = {
       .filter((n) => n.a.classList.contains("on"))
       .map((n) => ({
         text: n.a.textContent,
+        spot: n.k,
         box: n.a.getBoundingClientRect().toJSON(),
         right: !!n.end && seen(...n.end),
       })),
