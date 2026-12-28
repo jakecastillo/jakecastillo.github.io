@@ -100,6 +100,8 @@ const WHITE = "#fffdf8",
       p: 0.2,
       l: ["#ffe6bd", 1.9, 0.46],
       k: ["#6df0b2", 0, 0, 2, 3],
+      // Planks and closed entries. The warm light adds the red they lack.
+      bars: "#00543f",
     },
     gate: {
       g: "#c9b8ff",
@@ -112,7 +114,7 @@ const WHITE = "#fffdf8",
       // The belt runs across the whole screen, below the words. An upright screen sees it from the corner.
       steep: 0.98,
       wide: true,
-      aside: 0.055,
+      aside: 0.09,
       close: 0.96,
     },
     // The floor is the sea.
@@ -594,7 +596,7 @@ function measure() {
         (s.groups.length === 1 && TRIM[s.groups[0]]) ||
         // The letters hang over its edge here and there, so it has to stand out from them.
         (dark
-          ? mix(s.c.g, "#000000", 0.42)
+          ? (s.c.bars ?? mix(s.c.g, "#000000", 0.42))
           : s.look === "tools"
             ? WHITE
             : CREAM),
@@ -645,7 +647,8 @@ function measure() {
       b.cold = b.quiet
         ? s.c.g
         : b.entry
-          ? mix(s.c.g, dark ? "#000000" : "#ffffff", dark ? 0.35 : 0.6)
+          ? (s.c.bars ??
+            mix(s.c.g, dark ? "#000000" : "#ffffff", dark ? 0.35 : 0.6))
           : b.paint;
       b.warm = b.hot ?? b.cold;
       b.inks = [reads(b.cold), reads(b.warm)];
@@ -969,6 +972,8 @@ const spread = (p, { all, floors }) => {
   p[0] += x * all;
   p[2] += z * all;
   p[1] += (y - 0.5) * (all + floors);
+  // The second floor stands for two kinds of work, so it comes apart in the middle as well.
+  if (Math.floor(y) === 1) p[0] += Math.sign(x) * 0.6 * floors;
 };
 // The amounts for a section, or for the closed cube.
 const openAs = (s) => {
@@ -1679,7 +1684,7 @@ const TOPICS = {
     ["Applications & AI", "ai-work", "Apps & AI"],
     ["Delivery", "delivery"],
     ["Security", "security"],
-    ["Technical leadership", "lead-work"],
+    ["Technical leadership", "lead-work", "Leadership"],
   ],
   history: [
     ["Career", "history"],
@@ -1691,7 +1696,7 @@ const TOPICS = {
     ["Prove it", "skills-delivery"],
     ["Secure it", "skills-security"],
     ["Bring in AI", "skills-ai"],
-    ["The whole toolkit", "toolkit"],
+    ["The whole toolkit", "toolkit", "All 64"],
   ],
   approach: [
     ["How I work", "approach"],
@@ -1743,8 +1748,8 @@ function marks(s, k, chapter) {
   list.forEach(([name, id, short], n) => {
     const a = box.children[n],
       on = id === s.el.id;
-    // On a phone the name of the next topic has less room.
-    a.querySelector("span").textContent = stack && !on && short ? short : name;
+    // On a phone the names have less room.
+    a.querySelector("span").textContent = stack && short ? short : name;
     if (on) a.setAttribute("aria-current", "true");
     else a.removeAttribute("aria-current");
     a.querySelector("b")?.remove();
@@ -2209,9 +2214,9 @@ function act(fig, i, p, q, k) {
     p[1] += (0.25 * Math.sin(Math.PI * over) - down) * k;
     p[2] += 0.4 * over * k;
   } else if (tag === "ring" || tag === "handle") {
-    // The glass waits beside the screen and slides over the part it looks at.
-    const u = cl(swing() / 0.4);
-    p[0] -= 2.25 * u * u * (3 - 2 * u) * k;
+    // The glass waits beside the screen, slides over the part it looks at, and comes closer with the scroll.
+    p[0] -= 2.25 * k;
+    p[2] += 0.45 * swing() * k;
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
     p[2] += 0.35 * swing() * k;
@@ -2396,11 +2401,11 @@ function grip() {
 const gp = new T.Plane(new T.Vector3(0, 1, 0), -0.6),
   aim = new T.Vector3();
 
-// In the overview one floor after the other answers the scroll, with its card. Until then all four are lit.
+// In the overview one floor after the other answers the scroll, with its card. Until then all are lit.
 const tier = { n: -1 };
 function floorOf(s, { from, to }) {
   const own = s.see === "floors",
-    n = own ? Math.floor(cl((scrollY - from) / (to - from), 0, 0.999) * 5) : 0;
+    n = own ? Math.floor(cl((scrollY - from) / (to - from), 0, 0.999) * 6) : 0;
   if (n - 1 !== tier.n) {
     tier.n = n - 1;
     secs
@@ -2485,6 +2490,9 @@ function draw(t) {
     u_ = at.to > at.from ? cl((scrollY - at.from) / (at.to - at.from)) : 1;
   if (step || changed) prog.v = still ? u_ : 0;
   prog.v += (u_ - prog.v) * near;
+  // On the first screen the scroll itself lifts the floors of the cube apart, as far as there is room below the menu. The next stop goes on from there.
+  if (!s.i && !still && !S.T && !goal.T && !S.leg && !sliding && !kicked)
+    apart.floors += ((stack ? 0.13 : 0.24) * u_ - apart.floors) * near;
   const moved_ = (g_.u - hand.u) * near;
   hand.u += moved_;
   hand.y += (g_.y - hand.y) * near;
@@ -2716,7 +2724,14 @@ function draw(t) {
       }
       if (dim[i] > 0.004) {
         const h = U.uFl.value,
-          to_ = now?.rest ?? (fig === "stairs" ? [h.x, h.y, h.z] : CHALK);
+          to_ =
+            now?.rest ??
+            (fig === "stairs"
+              ? [h.x, h.y, h.z]
+              : // A little of the ground in it, so that they step back into the picture and do not look like stone.
+                fig && s.lay.ink === INK
+                ? CHALK.map((v, a) => v * 0.55 + [h.x, h.y, h.z][a] * 0.45)
+                : CHALK);
         // Mixed as the eye sees it, so that dark blocks do not turn grey at once.
         hue = to_.map(
           (v, a) =>
@@ -3230,7 +3245,7 @@ function signpost(now) {
         l_.foot + 8,
       ],
     ],
-    over = stack ? 52 : 100,
+    over = stack ? 52 : 124,
     // Every block on the screen, so that names stand beside the build and not on it.
     cubes = Array.from({ length: 64 }, (_, i) => {
       const [x, y] = toPx(v3.set(...data.slice(i * 4, i * 4 + 3)));

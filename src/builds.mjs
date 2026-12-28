@@ -183,8 +183,11 @@ export const partsOf = (build, names) =>
     ids.filter((i) =>
       names.some((n) => {
         // The floors of the cube, counted from below.
-        if (build === "cube")
-          return Math.floor(poseAt(M, 0, i)[0][1]) === +n[1];
+        if (build === "cube") {
+          // "f1a" and "f1b" are the halves of a floor.
+          const [x, y] = poseAt(M, 0, i)[0];
+          return Math.floor(y) === +n[1] && (!n[2] || (n[2] === "a") === x < 0);
+        }
         // Both ends of the conveyor belt.
         if (n === "@first" || n === "@last") {
           const x = poseAt(M, 7 + FIGS.indexOf(build), i)[0][0];

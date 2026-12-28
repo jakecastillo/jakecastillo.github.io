@@ -1747,6 +1747,8 @@ export class Crew {
     // Tossed blocks go higher than carried ones.
     this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
+    // First the build is seen whole.
+    this.whole = this.time() + 1.8;
     for (const load of this.loads.values()) load.go = !load.gone;
     for (const m of this.all)
       for (const k in m.kit) m.kit[k].visible = k === name;
@@ -1778,7 +1780,12 @@ export class Crew {
         m.job = this.walk(m, ...s, { pace: 4 });
       }
     }
-    if (sign?.live && this.sign) {
+    // Not on every heading, or it is no surprise any more.
+    if (
+      sign?.live &&
+      this.sign &&
+      (this.posts = (this.posts ?? 0) + 1) % 3 === 1
+    ) {
       const place = sign.perch(0.95 / this.sign.scale),
         gang = free().sort(
           (a, b) =>
@@ -1872,9 +1879,10 @@ export class Crew {
       pal &&
       !this.loads.size &&
       !this.hands &&
+      this.time() > (this.whole ?? 0) &&
       // One pair at a time, also while the first is still on its way to the block.
       !this.out?.crew?.some((r) => r.busy) &&
-      (!this.served || dice < 0.2)
+      (!this.served || dice < 0.12)
     ) {
       m.job = this.service(m, pal);
     } else if (pal && dice < 0.3) m.job = this.chat(m, pal);
