@@ -353,8 +353,15 @@ const jobs = {
       await p
         .waitForFunction(
           () => {
-            const at = document.activeElement?.closest("section");
-            return !at || at.classList.contains("on");
+            const e = document.activeElement,
+              at = e?.closest("section"),
+              r = e?.getBoundingClientRect();
+            return (
+              !at ||
+              (at.classList.contains("on") &&
+                r.top >= 0 &&
+                r.bottom <= innerHeight + 1)
+            );
           },
           null,
           { timeout: 2000 },

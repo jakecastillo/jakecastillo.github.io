@@ -15,7 +15,7 @@ const parts = {
     const seen = await p.evaluate(() => {
       test.go("delivery");
       skip(260, () => {});
-      const [crate] = test.part("gate", "item").filter((_, n) => n === 3),
+      const crate = test.failing(),
         lights = test.part("gate", "light"),
         out = { crate, n: 0, late: 0, app: 0, lamp: 0, cross: 0, big: 0 };
       let steady = 0,
@@ -159,7 +159,7 @@ const parts = {
 const told = [];
 await together(
   Object.entries(kinds).flatMap(([kind, options]) =>
-    Object.entries(parts).map(([part, run]) => async () => {
+    Object.entries(parts).map(([, run]) => async () => {
       const p = await b.newPage(options),
         say = (t) => bad.push(`${kind}: ${t}`);
       p.on("pageerror", (e) => say(e.message));

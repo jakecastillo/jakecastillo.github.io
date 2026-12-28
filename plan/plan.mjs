@@ -1,7 +1,8 @@
 // Plans every recorded move: the toolkit slides, the physics collapses and the rebuilds, then checks the whole journey for overlapping blocks.
 //   node plan/plan.mjs   Writes src/data/motion.json.
 import RAPIER from "@dimforge/rapier3d-compat";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.mjs";
 import { aa, qm, rot, poseAt, legAt, fallAt, working } from "../src/motion.mjs";
 await RAPIER.init();
 const P = JSON.parse(readFileSync(new URL("puzzle.json", import.meta.url))),
@@ -32,8 +33,7 @@ const row = (n, f) => [...Array(n).keys()].map(f),
       t,
     }));
 // The underside of every block is a plain cover. Turning it outwards gives a build calm, solid surfaces.
-const FRONT = aa(1, 0, 0, -PI / 2),
-  TOP = aa(1, 0, 0, PI);
+const FRONT = aa(1, 0, 0, -PI / 2);
 // Figures that were drawn block by block: place, turn (axis and degrees) and part of each.
 const DRAWN = JSON.parse(
     readFileSync(new URL("figures.json", import.meta.url)),
@@ -607,8 +607,5 @@ for (const L of M.legs) {
 }
 for (const L of M.legs)
   for (const k of ["a", "b2", "qa", "qb2", "ax"]) L[k] = L[k].map(f4);
-writeFileSync(
-  new URL("../src/data/motion.json", import.meta.url),
-  JSON.stringify(M),
-);
+await save(new URL("../src/data/motion.json", import.meta.url), M);
 console.log("KB", (JSON.stringify(M).length / 1024) | 0);

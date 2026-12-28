@@ -26,7 +26,7 @@ import {
   M,
 } from "./blocks.mjs";
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
-import { Sign, fit, headHeight, park } from "./words.mjs";
+import { Sign, LEAD, fit, headHeight, park } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9])
@@ -2381,14 +2381,16 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // Parts move with the scroll, and hardly at all by themselves.
   swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
-const down_ = [0, -1.2, 0],
+const down_ = [0, -0.7, 0],
+  // The new service comes in from the front, past the edge of the cloud.
+  in_ = [0, 0, -1.5],
   DOCK = {
     app1: down_,
     app2: down_,
     app3: down_,
-    svc: down_,
-    data: down_,
-    tab: down_,
+    svc: in_,
+    data: in_,
+    tab: in_,
     vendor: [1, 0, 0],
     prong: [1, 0, 0],
   },
@@ -2858,7 +2860,8 @@ function draw(t) {
       if (fig === "cloud") {
         const tag = M.tags.cloud[i],
           own = ["app1", "vendor", "svc"][WITH[tag]];
-        if (own) for (const a of [0, 1]) pp[a] += DOCK[tag][a] * sm(dock[own]);
+        if (own)
+          for (const a of [0, 1, 2]) pp[a] += DOCK[tag][a] * sm(dock[own]);
       } else if (fig === "car") pp[0] += driven;
       else if (fig === "table" && i === LETTER && sent.v)
         slip(p0, q, sent.v).forEach((v, n) =>
@@ -3310,11 +3313,13 @@ function open() {
     leave = (ms) =>
       box
         .animate({ opacity: [1, 0] }, { duration: ms, fill: "forwards" })
-        .finished.finally(() => box.remove());
+        .finished.finally(() => {
+          box.remove();
+          begin();
+        });
   if (!box) return begin();
   const top = live && !goal.b.s.i && !goal.b.k && !still;
   if (!top) {
-    begin();
     leave(still ? 1 : 220);
     return;
   }
@@ -3345,10 +3350,24 @@ function open() {
       i ? [document.createElement("br"), t] : [t],
     ),
   );
+  // The solid letters are seen a little from the side: the flat ones are laid exactly over them.
+  const { size } = l.fit,
+    [o_, r_, d_] = sign.corners().map((c) => [...toPx(sign.world(...c))]),
+    pen = new OffscreenCanvas(1, 1).getContext("2d");
+  pen.font = `850 ${size}px "Blocks Sans"`;
+  const m = pen.measureText("J"),
+    asc = m.fontBoundingBoxAscent,
+    base = (size * LEAD - asc - m.fontBoundingBoxDescent) / 2 + asc,
+    [a, b_, c, d] = [r_, d_].flatMap((q, n) =>
+      [0, 1].map((k) => (q[k] - o_[k]) / (n ? size : l.fit.w[0])),
+    ),
+    lay_ = `matrix(${[a, b_, c, d, o_[0] - c * base, o_[1] - d * base]})`;
   Object.assign(name_.style, {
-    left: `${l.x - l.w / 2}px`,
-    top: `${sign.print()[0][1]}px`,
-    fontSize: `${l.fit.size}px`,
+    left: 0,
+    top: 0,
+    fontSize: `${size}px`,
+    transformOrigin: "0 0",
+    transform: lay_,
   });
   const o = own.getBoundingClientRect();
   Object.assign(lead.style, {
@@ -3372,8 +3391,7 @@ function open() {
     if (gone) return;
     gone = true;
     removeEventListener("scroll", go);
-    begin();
-    leave(260);
+    leave(200);
   };
   // Whoever scrolls already does not wait for this.
   addEventListener("scroll", go, { passive: true, once: true });
@@ -3382,12 +3400,15 @@ function open() {
       const to = e.getBoundingClientRect(),
         was = from[i],
         k = was.height / to.height;
+      const own = i ? "" : lay_;
       return e.animate(
         {
           transformOrigin: ["0 0", "0 0"],
           transform: [
-            `translate(${was.left - to.left}px,${was.top - to.top}px) scale(${k})`,
-            "none",
+            i
+              ? `translate(${was.left - to.left}px,${was.top - to.top}px) scale(${k})`
+              : `translate(${was.left}px,${was.top}px) scale(${k * d})`,
+            own || "none",
           ],
         },
         { duration: 180, easing: "ease-in-out" },
@@ -4286,8 +4307,8 @@ function mode() {
   } catch (e) {
     console.error(e);
   }
-  // Without the picture of the first moment there is nothing to turn into the scene.
-  if (!root.classList.contains("boot")) $("first")?.remove();
+  // Without the picture of the first moment there is nothing to turn into the scene. Once it is on its way there, it goes by itself, also when the page is laid out once more in the meantime.
+  if (!root.classList.contains("boot") && !(ok && opened)) $("first")?.remove();
   root.classList.remove("boot");
   try {
     history.scrollRestoration = "manual";
@@ -4447,6 +4468,7 @@ window.test = {
   spill: () => U.uSp.value.z,
   // Where the change is that does not pass the gate, from 0 to 1 along the belt.
   belt: () => working("gate", { k: 1 }, mv.phase + mv.crank).u,
+  failing: () => M.work.gate.findIndex((w) => w && fails(w)),
   turned: () => dy,
   hand,
   beats: () => beats,

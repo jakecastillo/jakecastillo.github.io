@@ -6,9 +6,10 @@ import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { animate, spring, stagger } from "animejs";
 import FACE from "./data/letters.json";
 
+// Lines of a heading are this far apart, in em. The flat letters shown while the page loads keep to it too.
+export const LEAD = 1.06;
 const font = new FontLoader().parse(FACE),
   shapes = {},
-  LEAD = 1.06,
   DEEP = 0.12,
   THICK = 20,
   // Solid letters need more room between them than flat ones.
@@ -318,6 +319,18 @@ export class Sign {
     this.g.rotation.set(-lean, yaw, 0, "YXZ");
     this.g.scale.setScalar(scale);
     this.g.updateMatrixWorld();
+  }
+  // Three corners of the heading's front, as the visitor sees it: where it begins at the top of the letters, where its first line ends, and one em down.
+  corners() {
+    const { fit, w, pad } = this.lay,
+      z = THICK / 2 + fit.size * DEEP * 0.45,
+      x = -w / 2 + (pad || 0),
+      y = this.rows[0].y;
+    return [
+      [x, y],
+      [x + fit.w[0], y],
+      [x, y - fit.size],
+    ].map(([a, b]) => [a, b, z]);
   }
   world(x, y, z = 0) {
     return v3.set(x, y, z).applyMatrix4(this.g.matrixWorld);

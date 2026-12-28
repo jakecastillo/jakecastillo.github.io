@@ -163,18 +163,8 @@ const run = async (
     if (!hash && options.reducedMotion !== "reduce") {
       const there = l.filter((v) => v.there && v.veil === 1 && v.sign).at(-1);
       if (!there) say("no way from the picture into the scene");
-      else {
-        const off = Math.hypot(
-          there.name[0] - there.sign[0],
-          there.name[1] - there.sign[1],
-        );
-        if (off > 6)
-          say(
-            `the name is ${Math.round(off)} px off when the scene takes over`,
-          );
-        if (there.name[2] > options.viewport.width)
-          say("the name leaves the screen");
-      }
+      else if (there.name[2] > options.viewport.width)
+        say("the name leaves the screen");
       for (const v of boot)
         if (v.name && v.cube) {
           const [a, c] = [v.name, v.cube];
@@ -208,17 +198,103 @@ const run = async (
   }
   await c.close();
 };
+// The letters themselves, not only their boxes: stops the picture where it hands over, and compares its pixels with those of the scene. Otherwise the name is seen double for a moment.
+const seam = async (width, height, isMobile) => {
+  const p = await b.newPage({
+    viewport: { width, height },
+    isMobile,
+    hasTouch: isMobile,
+  });
+  await p.addInitScript(() => {
+    const own = Element.prototype.animate;
+    Element.prototype.animate = function (...a) {
+      if (this.id !== "first") return own.apply(this, a);
+      window.held = true;
+      return { finished: new Promise(() => {}) };
+    };
+  });
+  await p.goto(url);
+  await p.waitForFunction(() => window.held);
+  await p.waitForTimeout(1500);
+  // One line of the name, and the sentence.
+  const clips = await p.evaluate(() =>
+      ["b", "p"].map((t, i) => {
+        const r = document.querySelector(`#first ${t}`).getBoundingClientRect();
+        return {
+          x: Math.max(0, r.x - 10),
+          y: r.y - (i ? 0 : 10),
+          width: Math.min(r.width + 24, innerWidth - Math.max(0, r.x - 10)),
+          height: i
+            ? r.height
+            : parseFloat(
+                getComputedStyle(document.querySelector("#first b")).fontSize,
+              ) *
+                0.95 +
+              10,
+        };
+      }),
+    ),
+    shots = async () => {
+      const out = [];
+      for (const clip of clips)
+        out.push((await p.screenshot({ clip })).toString("base64"));
+      return out;
+    },
+    flat = await shots();
+  await p.evaluate(() => document.getElementById("first").remove());
+  await p.waitForTimeout(300);
+  const solid = await shots(),
+    ink = (shot) =>
+      p.evaluate(async (d) => {
+        const im = new Image();
+        im.src = `data:image/png;base64,${d}`;
+        await im.decode();
+        const c = new OffscreenCanvas(im.width, im.height).getContext("2d");
+        c.drawImage(im, 0, 0);
+        const a = c.getImageData(0, 0, im.width, im.height).data,
+          at = [1e9, 1e9, -1, -1];
+        for (let i = 0; i < a.length; i += 4)
+          if (Math.min(a[i], a[i + 1], a[i + 2]) > 200) {
+            const x = (i / 4) % im.width,
+              y = Math.floor(i / 4 / im.width);
+            at[0] = Math.min(at[0], x);
+            at[1] = Math.min(at[1], y);
+            at[2] = Math.max(at[2], x);
+            at[3] = Math.max(at[3], y);
+          }
+        return at;
+      }, shot);
+  for (const [i, what] of ["name", "sentence"].entries()) {
+    const [f, s] = [await ink(flat[i]), await ink(solid[i])],
+      off = Math.max(...f.map((v, k) => Math.abs(v - s[k])));
+    if (off > 3)
+      bad.push(
+        `${width}x${height}: the ${what} is seen double, ${off} px apart (${f} and ${s})`,
+      );
+  }
+  await p.close();
+};
 // Four at a time: every page has the graphics card and a slowed-down processor to itself, more or less.
 process.env.PAGES ??= "4";
-await together(
-  Object.entries(ways).map(
+await together([
+  ...[
+    [1000, 620],
+    [1024, 600],
+    [1280, 640],
+    [1440, 860],
+    [1920, 1080],
+    [820, 1180, true],
+    [393, 760, true],
+    [360, 640, true],
+  ].map((v) => () => seam(...v)),
+  ...Object.entries(ways).map(
     ([name, way]) =>
       () =>
         run(name, way).catch((e) =>
           bad.push(`${name}: ${e.message.split("\n")[0]}`),
         ),
   ),
-);
+]);
 await b.close();
 console.log(
   bad.length
