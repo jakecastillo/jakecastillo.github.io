@@ -57,6 +57,8 @@ npm run check
 
 | Check              | What must hold                                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `checks/load.mjs`  | The first moments: a picture of the scene at once, never the unfinished page, and a smooth way into the scene       |
+| `checks/work.mjs`  | Robots begin to work on a build soon, and do not stand in one place. On a fast clock, so a busy computer is fine    |
 | `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, and the words are up at once                             |
 | `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                            |
 | `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics  |

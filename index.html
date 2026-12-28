@@ -9,12 +9,71 @@
     content="Software engineer in Honolulu. I build cloud applications and the pipelines that check, secure and ship them."
   />
   <script>
-    document.documentElement.className = "js boot";
+    {
+      const root = document.documentElement,
+        tint = document.querySelector("meta[name=theme-color]"),
+        paper = tint.content,
+        on = (q) => matchMedia(q).matches,
+        // The ground of each section, and which section an address leads to.
+        grounds = __GROUNDS__;
+      let plain = false,
+        place = 0;
+      try {
+        plain = localStorage.getItem("plain") === "1";
+        place = history.state?.place?.i ?? 0;
+      } catch {
+        /* Storage and history can be switched off. */
+      }
+      root.className = "js";
+      tint.dataset.paper = paper;
+      // Whoever gets the text page anyway is not shown a scene that never comes.
+      if (
+        !plain &&
+        innerHeight > 540 &&
+        !on("(forced-colors: active)") &&
+        CSS.supports("height", "1lvh")
+      ) {
+        // A link to a topic, or a page that is loaded again further down, does not start with the name.
+        const to = grounds.ids[location.hash.slice(1)] ?? place,
+          [ground, ink] = grounds.all[to] ?? grounds.all[0];
+        root.classList.add("boot");
+        root.classList.toggle("far", to > 0);
+        root.style.setProperty("--g", ground);
+        root.style.setProperty("--t", ink);
+        tint.content = ground;
+        // If the scene does not come, the words must not wait for it.
+        const words = () => {
+          if (!root.classList.contains("boot")) return;
+          root.classList.remove("boot", "far");
+          root.style.removeProperty("--g");
+          root.style.removeProperty("--t");
+          root.dataset.late = "";
+          tint.content = paper;
+        };
+        addEventListener("error", words);
+        addEventListener("load", () => setTimeout(words, 5000));
+        setTimeout(words, 15000);
+      }
+    }
   </script>
   <style>
     __FONT__
     __CSS__
   </style>
+  <div id="first" aria-hidden="true">
+    <div>
+      <b
+        >Jake <br class="four" />Castillo,<br />Software
+        <br class="three" />Engineer</b
+      >
+      <p>
+        I build cloud applications and the pipelines that check, secure and ship
+        them. Right now I focus on security.
+      </p>
+    </div>
+    __FIRST__
+    <i>Putting the blocks together</i>
+  </div>
   <a class="skip" href="#work">Skip to what I do</a>
   __ICONS__
   <header>

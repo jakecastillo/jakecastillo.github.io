@@ -70,10 +70,169 @@ header :focus-visible {
   top: 12px;
 }
 
-/* Until the scene is up, the page already wears its first colour. */
-.boot {
-  --g: #2440e0;
-  --t: #fffaf0;
+/* While the page loads: the name, and the blocks still apart, about where the scene will have them. */
+#first {
+  display: none;
+}
+:is(.boot, .live) #first {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  background: var(--g);
+  color: #fffdf8;
+  pointer-events: none;
+}
+#first > * {
+  position: absolute;
+}
+#first :is(b, p) {
+  display: block;
+  margin: 0;
+}
+/* Below it the scene has the portrait and the links. */
+#first > div {
+  left: clamp(16px, 4.5vw, 84px);
+  top: calc(50vh + min(59px, 6.2vh));
+  width: 42vw;
+  padding-bottom: 223px;
+  transform: translateY(-50%);
+}
+#first b {
+  font:
+    850 min(80px, 6.2vw, 8.9vh) / 1.07 "Blocks Sans",
+    sans-serif;
+  white-space: nowrap;
+}
+#first p {
+  margin-top: 0.7em;
+  font-size: clamp(21px, 1.656vw, 28.5px);
+  line-height: 1.35;
+}
+#first .four {
+  display: none;
+}
+#first svg {
+  left: 76.5vw;
+  top: 12vh;
+  height: min(55vh, 35vw);
+  transform: translateX(-50%);
+  overflow: visible;
+}
+#first i {
+  right: clamp(16px, 4.5vw, 84px);
+  bottom: 32px;
+  color: var(--t);
+  font-style: normal;
+  font-weight: 650;
+  opacity: 0;
+}
+/* On its way into the scene each piece moves on its own. */
+#first.there > div {
+  display: contents;
+}
+#first.there :is(b, p) {
+  position: absolute;
+  margin: 0;
+}
+.far #first > div {
+  display: none;
+}
+.far #first svg {
+  left: 50vw;
+  top: 24vh;
+}
+.boot main,
+.boot #cue {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The room these take later, so that the menu does not move. */
+.boot :is(#plain, #snd) {
+  display: block !important;
+  visibility: hidden;
+}
+@media (max-height: 625px) {
+  #first .three {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1300px) and (min-height: 800px) and (min-aspect-ratio: 20/23) {
+  #first .four {
+    display: inline;
+  }
+}
+@media (max-width: 760px), (max-width: 1099px) and (max-aspect-ratio: 20/23) {
+  #first > div {
+    left: max(16px, 50vw - 340px);
+    right: max(16px, 50vw - 340px);
+    top: 106px;
+    width: auto;
+    padding: 0;
+    transform: none;
+  }
+  #first b {
+    font-size: min(80px, 11.58vw);
+  }
+  #first svg {
+    left: 50vw;
+    top: auto;
+    bottom: 100px;
+    height: min(29vh, 57vw);
+  }
+  .far #first svg {
+    bottom: 30vh;
+  }
+  #first i {
+    right: auto;
+    left: 16px;
+    bottom: 12px;
+  }
+}
+@media (max-width: 760px) {
+  #first > div {
+    top: 60px;
+  }
+  #first p {
+    font-size: 18.24px;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  #first b {
+    font-size: min(60px, 9.1vw);
+  }
+  #first .three {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #first g {
+    animation: arrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+    animation-delay: calc(var(--n) * 14ms);
+  }
+  .boot #first svg {
+    animation: hover 2.4s 0.9s ease-in-out infinite alternate;
+  }
+  #first i {
+    animation: late 0.4s 2.5s forwards;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-46px);
+    }
+  }
+  @keyframes hover {
+    to {
+      translate: 0 -10px;
+    }
+  }
+  @keyframes late {
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 /* The bar at the top */

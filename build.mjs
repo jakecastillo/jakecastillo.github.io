@@ -49,7 +49,7 @@ const shelf =
     .join(" ") +
   `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${[2, 3, 4, 0, 5, 6, 1].map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
 const face = async (path, weight) =>
-  `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:swap}`;
+  `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:block}`;
 // The pictures of the page without the scene.
 const pics = {
   top: ["cube", { yaw: 0.62, tip: 0.36 }],
@@ -89,7 +89,24 @@ const flat = async (css) =>
       target: ["chrome105", "safari15.4", "firefox110"],
     })
   ).code;
+// The picture while the page loads: 64 blocks of three sides each. They come from below upwards.
+const opening = JSON.parse(await text("src/data/first.json")),
+  first = `<svg viewBox="0 0 ${opening.size.join(" ")}">${opening.blocks
+    .map(({ g, level, sides }, i) => {
+      const n = level * 9 + ((i * 7) % 9);
+      return `<g style="--n:${n}">${sides
+        .map(
+          (q, k) =>
+            `<path fill="${opening.fills[g][k]}" d="M${q.map((v) => v.join(" ")).join("L")}z"/>`,
+        )
+        .join("")}</g>`;
+    })
+    .join("")}</svg>`;
 const fills = {
+  __FIRST__: first,
+  __GROUNDS__: JSON.stringify(
+    opening.grounds ?? { ids: {}, all: [["#2440e0", "#fffaf0"]] },
+  ),
   __CSS__:
     (await text("page.css")) +
     (await flat(await text("text.css"))) +

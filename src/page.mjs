@@ -3,8 +3,6 @@ const $ = (i) => document.getElementById(i),
   root = document.documentElement;
 // If anything goes wrong while the scene runs, whoever notices calls trouble.then() and the plain page takes over.
 export const trouble = { then: null };
-// If it never starts at all, the page at least gets its normal colours. Errors of other scripts change nothing else.
-addEventListener("error", () => root.classList.remove("boot"));
 let from = 0,
   eat = false;
 const open_ = () => $("menu").getAttribute("aria-expanded") === "true",
@@ -73,7 +71,7 @@ const chapters = [...$("panel").querySelectorAll('nav a[href^="#"]')].map(
   (a) => [a, $(a.hash.slice(1))],
 );
 export const whereabouts = () => {
-  if (root.classList.contains("live")) return;
+  if (root.matches(".live, .boot")) return;
   const end = scrollY + innerHeight >= root.scrollHeight - 4,
     here = chapters
       .filter(

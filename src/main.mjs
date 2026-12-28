@@ -153,6 +153,8 @@ const WHITE = "#fffdf8",
       y: 0.5,
       p: 0.24,
       l: ["#fff4e4", 2.5, 0.62],
+      wide: true,
+      aside: 0.07,
     },
     camera: {
       g: "#ff7a45",
@@ -758,7 +760,13 @@ const S = { T: 0, f: 0, leg: null },
   tone = new Float32Array(64),
   V = { y: 0.7, p: 0.3, d: 60, cx: 0.5, cy: 0.5, tx: 0, ty: 2, tz: 0 },
   goalV = { ...V },
-  intro = { d: still ? 1 : 1.35, y: still ? 0 : -1.1 };
+  // The first moment: further away, turned, and the blocks a little apart. The picture shown while the page loads is this one.
+  intro = {
+    d: still ? 1 : 1.35,
+    y: still ? 0 : -1.1,
+    from: { d: 1.35, y: -1.1 },
+    open: 0.42,
+  };
 let run = null,
   settled = 0,
   hot = -1,
@@ -1954,7 +1962,7 @@ function fill({ s, k, from, to }) {
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
 let gk = "";
 const tint = document.querySelector("meta[name=theme-color]"),
-  paper = tint.content;
+  paper = tint.dataset.paper ?? tint.content;
 function ground() {
   const g = U.uBg.value,
     n = [g.x, g.y, g.z].map((v) => Math.round(v * 255)).join(" ");
@@ -3117,7 +3125,110 @@ function draw(t) {
         `translate(${Math.min(mx_ + 18, W - wide - 8)}px,${Math.max(8, my_ - 70)}px)`;
   }
   r.render(scene, cam);
-  window.ready = true;
+  if (!window.ready) {
+    window.ready = true;
+    open();
+  }
+}
+// What was there while the page was loading turns into the scene: it slides to where the scene has the same things, and then lets it through.
+let opened = false;
+function open() {
+  if (opened) return;
+  opened = true;
+  const box = $("first"),
+    begin = () => {
+      if (still) return;
+      animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
+      if (apart.all)
+        animate(apart, { all: 0, duration: 1500, ease: "inOut(3)" });
+    },
+    leave = (ms) =>
+      box
+        .animate({ opacity: [1, 0] }, { duration: ms, fill: "forwards" })
+        .finished.finally(() => box.remove());
+  if (!box) return begin();
+  const top = live && !goal.b.s.i && !goal.b.k && !still;
+  if (!top) {
+    begin();
+    leave(still ? 1 : 220);
+    return;
+  }
+  const l = goal.s.lay,
+    name_ = box.querySelector("b"),
+    lead = box.querySelector("p"),
+    cube = box.querySelector("svg"),
+    own = goal.s.el.querySelector(".lead"),
+    all = [];
+  for (let i = 0; i < 64; i++)
+    for (let n = 0; n < 8; n++)
+      all.push(
+        toPx(
+          v3.set(
+            ...[0, 1, 2].map(
+              (a) =>
+                data[i * 4 + a] +
+                (n & (1 << a) ? 1 : -1) * 0.485 * data[i * 4 + 3],
+            ),
+          ),
+        ),
+      );
+  const [xs, ys] = [0, 1].map((k) => all.map((v) => v[k])),
+    from = [name_, lead, cube].map((e) => e.getBoundingClientRect());
+  // The scene decides where the lines break.
+  name_.replaceChildren(
+    ...l.fit.lines.flatMap((t, i) =>
+      i ? [document.createElement("br"), t] : [t],
+    ),
+  );
+  Object.assign(name_.style, {
+    left: `${l.x - l.w / 2}px`,
+    top: `${sign.print()[0][1]}px`,
+    fontSize: `${l.fit.size}px`,
+  });
+  const o = own.getBoundingClientRect();
+  Object.assign(lead.style, {
+    left: `${o.left}px`,
+    top: `${o.top}px`,
+    width: `${o.width + 1}px`,
+    fontSize: getComputedStyle(own).fontSize,
+    lineHeight: getComputedStyle(own).lineHeight,
+  });
+  Object.assign(cube.style, {
+    left: `${Math.min(...xs)}px`,
+    top: `${Math.min(...ys)}px`,
+    width: `${Math.max(...xs) - Math.min(...xs)}px`,
+    height: `${Math.max(...ys) - Math.min(...ys)}px`,
+    transform: "none",
+    animation: "none",
+  });
+  box.classList.add("there");
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    removeEventListener("scroll", go);
+    begin();
+    leave(260);
+  };
+  // Whoever scrolls already does not wait for this.
+  addEventListener("scroll", go, { passive: true, once: true });
+  Promise.all(
+    [name_, lead, cube].map((e, i) => {
+      const to = e.getBoundingClientRect(),
+        was = from[i],
+        k = was.height / to.height;
+      return e.animate(
+        {
+          transformOrigin: ["0 0", "0 0"],
+          transform: [
+            `translate(${was.left - to.left}px,${was.top - to.top}px) scale(${k})`,
+            "none",
+          ],
+        },
+        { duration: 180, easing: "ease-in-out" },
+      ).finished;
+    }),
+  ).then(go, go);
 }
 
 // Once a piece of the toolkit has arrived, its tools light up one after the other, in the list and on their blocks. Once only, then it is quiet.
@@ -3782,6 +3893,8 @@ const forced = matchMedia("(forced-colors: active)"),
     }
   };
 plain = keep("plain") === "1";
+// The scene took too long, and the visitor is reading the text page by now: it stays, and the button brings the scene.
+if ("late" in root.dataset && scrollY > 40) plain = true;
 const sized = () => root.clientWidth === W && $("c").clientHeight === H,
   // The section being read on the plain page.
   reading = () => {
@@ -3985,6 +4098,8 @@ function mode() {
   } catch (e) {
     console.error(e);
   }
+  // Without the picture of the first moment there is nothing to turn into the scene.
+  if (!root.classList.contains("boot")) $("first")?.remove();
   root.classList.remove("boot");
   try {
     history.scrollRestoration = "manual";
@@ -4087,6 +4202,10 @@ $("plain").onclick = () => {
   menu(false);
   mode();
   if (folded) $("menu").focus({ preventScroll: true });
+  // One comes up out of the ground colour, instead of cutting from one to the other.
+  if (!still)
+    for (const e of live ? [$("c")] : [document.querySelector("main")])
+      e.animate({ opacity: [0, 1] }, { duration: 260, easing: "ease-out" });
 };
 // Everything is laid out for one or the other, so the page starts again, in the same place.
 calm.addEventListener?.("change", () => {
@@ -4130,6 +4249,7 @@ window.test = {
   goalV,
   pop,
   apart,
+  intro,
   turned: () => dy,
   hand,
   beats: () => beats,
@@ -4210,12 +4330,18 @@ document.fonts.ready.then(() => {
     trouble.then();
   }
   let was = [root.clientWidth, $("c").clientHeight];
-  new ResizeObserver(() => {
+  const changed = () => {
     const now = [root.clientWidth, $("c").clientHeight || was[1]];
     if (live ? sized() : now[0] === was[0] && innerHeight === was[2]) return;
     was = [...now, innerHeight];
     again();
-  }).observe(root);
+  };
+  new ResizeObserver(changed).observe(root);
+  // A window that was too short for the scene may be tall enough now. On phones only the address bar comes and goes, and whoever chose the text keeps it.
+  addEventListener("resize", () => {
+    if (!live && !plain && !broken && matchMedia("(pointer: fine)").matches)
+      changed();
+  });
   // Text that grows after all, for example through a browser extension, gets a bigger board.
   const grown = new ResizeObserver(() => {
     if (
@@ -4233,14 +4359,8 @@ document.fonts.ready.then(() => {
       again();
   });
   for (const s of secs) for (const b of s.bits) grown.observe(b.el);
-  if (!still) {
-    animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
-    // At the very start the blocks are still apart, and close to the cube.
-    if (live && S.T === 0 && !goal.s.i && !goal.s.apart)
-      animate(apart, {
-        all: [0.42, 0],
-        duration: 1500,
-        ease: "inOut(3)",
-      });
-  }
+  // At the very start the blocks are still apart. "open" closes them as soon as there is something to see.
+  if (!still && live && S.T === 0 && !goal.s.i && !goal.s.apart)
+    apart.all = intro.open;
+  if (!live) open();
 });
