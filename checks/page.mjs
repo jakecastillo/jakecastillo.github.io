@@ -18,3 +18,44 @@ export const together = async (jobs) => {
     }),
   );
 };
+// Runs before the page: frames come from here, and most of them are not drawn.
+export const warp = (seed) => {
+  let t = 0,
+    fast = false,
+    mute = false,
+    id = 0,
+    q = new Map();
+  const real = requestAnimationFrame.bind(window),
+    now = performance.now.bind(performance),
+    tick = (n) => {
+      const all = [...q.values()];
+      q.clear();
+      for (const f of all) f(n);
+    };
+  performance.now = () => (fast ? t : now());
+  window.requestAnimationFrame = (f) => (q.set(++id, f), id);
+  window.cancelAnimationFrame = (i) => q.delete(i);
+  (function loop() {
+    if (!fast) tick(now());
+    real(loop);
+  })();
+  window.skip = (n, each) => {
+    if (!fast) t = now();
+    fast = mute = true;
+    while (n--) {
+      tick((t += 1000 / 60));
+      each();
+    }
+    mute = false;
+  };
+  for (const k of ["drawElements", "drawArrays", "drawElementsInstanced"]) {
+    const draw = WebGL2RenderingContext.prototype[k];
+    WebGL2RenderingContext.prototype[k] = function (...a) {
+      if (!mute) draw.apply(this, a);
+    };
+  }
+  Math.random = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+};

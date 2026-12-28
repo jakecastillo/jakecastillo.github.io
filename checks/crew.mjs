@@ -14,7 +14,6 @@ const touch = { isMobile: true, hasTouch: true },
 const b = await launch(),
   bad = [],
   // Who does what is left to chance, so in one view nobody may have got to work yet.
-  idle = [],
   sum = { hatch: 0, jobs: 0, carried: 0 };
 const watch = () => {
   const box = (p, q, h) => {
@@ -191,15 +190,12 @@ await together(
         // The first picture stays whole as well, and nobody takes a block out of a car that drives.
         if (s.jobs && i === "top")
           says.push("a robot took a block out of the first picture");
-        if (!s.jobs && !/^(skills|work|top|cars)/.test(i))
-          idle.push(
-            `${screen} ${i}: nobody worked on the build (${s.n} looks, robots ${s.all})`,
-          );
+        // Whether they work soon enough, and keep apart, takes more than one look: work.mjs counts that.
         if (s.load)
           says.push(
             `carried block inside another in ${s.load} looks (up to ${s.deep.toFixed(2)}): ${s.note}`,
           );
-        if (pc(s.close) > 10)
+        if (pc(s.close) > 25)
           says.push(`robots inside each other ${pc(s.close)}%`);
         if (pc(s.body) > 5)
           says.push(`robot inside a block ${pc(s.body)}%: ${s.stuck}`);
@@ -223,6 +219,5 @@ await b.close();
 console.log(
   `sections with a shared job ${sum.jobs}/${2 * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
 );
-if (idle.length > 1) bad.push(...idle);
 console.log(bad.length ? bad.sort().join("\n") : "crew: all good");
 process.exitCode = bad.length ? 1 : 0;

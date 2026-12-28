@@ -27,6 +27,19 @@ const go = async (p, i) => {
 const at = (p) => p.evaluate(() => test.id());
 const still = async (p, i, what) => {
   await p.waitForTimeout(700);
+  // On a busy computer it may take longer, and the page may still be changing over. How fast the words come is measured in fast.mjs.
+  for (let i = 0, good = 0; i < 14 && good < 2; i++) {
+    const ok = await p.evaluate(() => {
+      const all = [...document.querySelectorAll(".bit.now")];
+      return (
+        !test.mode().live ||
+        (all.length > 0 &&
+          all.every((e) => +getComputedStyle(e).opacity > 0.99))
+      );
+    });
+    good = ok ? good + 1 : 0;
+    await p.waitForTimeout(250);
+  }
   const now = await at(p);
   need(now === i, `${what}: section ${i} became ${now}`);
   // The words have to be there as well, not only the section.
@@ -118,7 +131,9 @@ const jobs = {
         throw new Error("on purpose");
       };
     });
-    await p.waitForTimeout(300);
+    await p
+      .waitForFunction(() => !test.mode().live, null, { timeout: 3000 })
+      .catch(() => {});
     need(
       !(await p.evaluate(() => test.mode().live)) &&
         (await p.locator("#plain").isVisible()),

@@ -226,7 +226,9 @@ export class Crew {
       let cost = 0;
       // With both arms, and at the size they are shown, they are wider than their body.
       const side = s * 0.68 * this.big;
-      if (a < side || a > W - side || b > H - keep[1] || t < keep[0]) cost = 5;
+      // With air at the edge of the screen, too.
+      const air = side + (W > 800 ? 22 : 0);
+      if (a < air || a > W - air || b > H - keep[1] || t < keep[0]) cost = 5;
       // Nobody walks in front of the words, nor behind them: they are painted on nothing but the ground.
       for (const w of words)
         if (
@@ -248,6 +250,17 @@ export class Crew {
           a < s * 0.75 || a > W - s * 0.75
           ? 5
           : cost;
+    }
+    // Places from which a robot covers a part of the build. Allowed, but a free one is better.
+    this.front = new Uint8Array(CELLS);
+    const dots = blocks.map(([p]) => project(this.v.set(...p)).slice());
+    for (let c = 0; c < CELLS; c++) {
+      if (veil[c] > 4) continue;
+      const [a, b] = project(this.v.set(X(c), 0, Z(c))),
+        e = this.size(X(c), Z(c));
+      this.front[c] = dots.filter(
+        ([x, y]) => Math.abs(x - a) < e * 0.55 && y < b && y > b - e * 1.2,
+      ).length;
     }
     // Places that blocks hide from the camera.
     this.shade = new Uint8Array(CELLS);
@@ -578,7 +591,7 @@ export class Crew {
     return this.all.some((o) => {
       if (o === m || o.on || o.hidden) return false;
       const [x, y] = this.project(this.v.set(o.x, 0.5, o.z));
-      return y > b && Math.abs(x - a) < e * 0.55 && y - b < e * 0.7;
+      return y > b && Math.abs(x - a) < e * 0.75 && y - b < e * 0.85;
     });
   }
   // Would it stand in front of blocks of its own colour?
@@ -603,7 +616,10 @@ export class Crew {
         b = Z(c);
       if (!any && this.named(a, b)) continue;
       const own = this.alike(m, a, b) ? 7 : 0;
-      let q = Math.hypot(a - x, b - z) * far * 3 + own;
+      let q =
+        Math.hypot(a - x, b - z) * far * 3 +
+        own +
+        (any ? 0 : Math.min(3, this.front?.[c] ?? 0) * 1.2);
       if (q >= cost) continue;
       const [sx, sy] = this.project(this.v.set(a, 0.5, b));
       if (ok && !ok(sx)) continue;
@@ -616,6 +632,7 @@ export class Crew {
             o.job || o.path ? 9 : Math.hypot(a - o.x, b - o.z),
           );
         if (d < 1.4) q += 50;
+        else if (d < 2.4) q += (2.4 - d) * (this.screen[0] > 800 ? 4 : 2);
         const [px, py] = this.project(this.v.set(ox, 0.5, oz)),
           size = this.size(a, b);
         if (Math.abs(px - sx) < size * 0.8 && Math.abs(py - sy) < size * 0.9)
@@ -1904,7 +1921,8 @@ export class Crew {
           !(
             this.named(m.x, m.z) ||
             this.alike(m, m.x, m.z) ||
-            this.eclipsed(m)
+            // The work on the build comes first: standing in a neat row can wait.
+            (this.served && this.eclipsed(m))
           )),
       lost = free.find((m) => !seen(m));
     if (lost) {

@@ -20,7 +20,15 @@ const visit = async (screen, options) => {
     roll = async (n) => {
       await p.evaluate((d) => scrollBy(0, d), n);
       await p.waitForTimeout(620);
-      return state();
+      // On a busy computer the camera needs longer to come to rest.
+      let was = await state();
+      for (let i = 0; i < 20; i++) {
+        await p.waitForTimeout(60);
+        const now = await state();
+        if (Math.abs(now.y - was.y) < 2e-5) return now;
+        was = now;
+      }
+      return was;
     };
   // Inside a chapter: every notch turns the stage by the same amount, and it stays.
   for (const id of ["history", "delivery", "architecture"]) {

@@ -1,6 +1,6 @@
 // Long stays, on a clock that runs many times faster: whatever the robots start they also finish, nobody is left under the floor or inside somebody else, and no block jumps.
 // node checks/stay.mjs [seconds per page] [desktop|phone] [sections]
-import { launch, url, together } from "./page.mjs";
+import { launch, url, together, warp } from "./page.mjs";
 const [secs = 45, only, list] = process.argv.slice(2),
   b = await launch(),
   bad = [],
@@ -12,47 +12,6 @@ const kinds = {
     isMobile: true,
     hasTouch: true,
   },
-};
-// Runs before the page: frames come from here, and most of them are not drawn.
-const warp = (seed) => {
-  let t = 0,
-    fast = false,
-    mute = false,
-    id = 0,
-    q = new Map();
-  const real = requestAnimationFrame.bind(window),
-    now = performance.now.bind(performance),
-    tick = (n) => {
-      const all = [...q.values()];
-      q.clear();
-      for (const f of all) f(n);
-    };
-  performance.now = () => (fast ? t : now());
-  window.requestAnimationFrame = (f) => (q.set(++id, f), id);
-  window.cancelAnimationFrame = (i) => q.delete(i);
-  (function loop() {
-    if (!fast) tick(now());
-    real(loop);
-  })();
-  window.skip = (n, each) => {
-    if (!fast) t = now();
-    fast = mute = true;
-    while (n--) {
-      tick((t += 1000 / 60));
-      each();
-    }
-    mute = false;
-  };
-  for (const k of ["drawElements", "drawArrays", "drawElementsInstanced"]) {
-    const draw = WebGL2RenderingContext.prototype[k];
-    WebGL2RenderingContext.prototype[k] = function (...a) {
-      if (!mute) draw.apply(this, a);
-    };
-  }
-  Math.random = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  };
 };
 const lane = (kind, stops, seed) => async () => {
   const p = await b.newPage(kinds[kind]);
