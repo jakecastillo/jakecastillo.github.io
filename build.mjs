@@ -163,6 +163,10 @@ for (const [id, [name, view]] of Object.entries(pics)) {
 for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))
   for (const part of all.replace(/\s+/g, " ").split(";"))
     for (const n of part.split("|")[2].split(",")) if (n.trim()) icon(n.trim());
+for (const n of (await text("src/builds.mjs"))
+  .match(/OWN = \[([^\]]+)\]/)[1]
+  .match(/[\w-]+/g))
+  icon(n);
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   // The portrait stands at the opening and beside the address.

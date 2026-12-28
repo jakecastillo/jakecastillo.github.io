@@ -19,19 +19,23 @@ const SEEN = [
     ),
   );
 // Signs that parts of a build carry while the words are about them. They share a sheet with the logos and come after them.
+// Those the scene puts up by itself, whatever the page says.
+export const OWN = ["x", "check", "sparkle", "git-commit", "app-window"];
 export const SIGNS = [
-  ...new Set(
-    [...(globalThis.document?.querySelectorAll("[data-signs]") ?? [])].flatMap(
-      (e) =>
-        e.dataset.signs.split(";").flatMap((t) =>
-          t
-            .split("|")[2]
-            .split(",")
-            .map((n) => n.trim())
-            .filter(Boolean),
-        ),
+  ...new Set([
+    ...OWN,
+    ...[
+      ...(globalThis.document?.querySelectorAll("[data-signs]") ?? []),
+    ].flatMap((e) =>
+      e.dataset.signs.split(";").flatMap((t) =>
+        t
+          .split("|")[2]
+          .split(",")
+          .map((n) => n.trim())
+          .filter(Boolean),
+      ),
     ),
-  ),
+  ]),
 ];
 export const name = [],
   order = [...M.slides.map((s) => s.k), M.last];

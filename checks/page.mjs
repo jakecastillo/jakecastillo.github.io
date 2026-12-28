@@ -48,6 +48,14 @@ export const warp = (seed) => {
     }
     mute = false;
   };
+  // One more moment, drawn in full, for a picture.
+  window.show = () =>
+    new Promise((done) =>
+      real(() => {
+        tick((t += 1000 / 60));
+        real(done);
+      }),
+    );
   for (const k of ["drawElements", "drawArrays", "drawElementsInstanced"]) {
     const draw = WebGL2RenderingContext.prototype[k];
     WebGL2RenderingContext.prototype[k] = function (...a) {

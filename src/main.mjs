@@ -1598,6 +1598,35 @@ function clasp() {
     animate(shut, { v: 0, duration: 200 });
   }
 }
+// Not everything lands equally hard. The work is what counts, the hobbies are lighter, and the table is set down without a sound.
+const WEIGHT = { stairs: 0.5, camera: 0.5, car: 0.5, arcade: 0.6, table: 0 },
+  weight = (T_) => WEIGHT[FIGS[T_ - 7]] ?? 1,
+  // The whole cube breaks twice: into the first piece of work, and into how the work is done.
+  breaks = (a, b) => a < 7 && b >= 7,
+  force = (l) =>
+    l.kick
+      ? 1
+      : breaks(l.A, l.B)
+        ? small
+          ? 1.5
+          : 2
+        : l.B < 7
+          ? 0.6
+          : 0.5 + 0.5 * weight(l.B),
+  loud = { on: false, hit: false };
+// Then the new colour of the floor bursts out from where the first block hits it.
+const burst = { on: false, by: 0, run: null };
+function spill(x, z) {
+  if (!burst.on) return;
+  burst.on = false;
+  U.uSp.value.set(x, z, 0);
+  burst.run = animate(U.uSp.value, {
+    z: goal.s.c.R * 2 + 4,
+    duration: 420,
+    ease: "outQuad",
+    onComplete: () => (U.uSp.value.z = 1e3),
+  });
+}
 function finish() {
   settled = time;
   const t = Math.round(S.T),
@@ -1607,7 +1636,11 @@ function finish() {
   crew.arrive();
   survey();
   // Nobody pulls out a block that moves by itself in every step. What only moves with its entry is left alone as the topic.
-  const go = ["cloud", "car"].includes(fig) ? parting(s) : null;
+  const go = ["cloud", "car"].includes(fig)
+    ? parting(s)
+    : fig === "table"
+      ? new Set([LETTER])
+      : null;
   crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
   crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
@@ -1619,17 +1652,29 @@ function finish() {
     return;
   }
   if (asked === s && kick()) return;
-  ring(0, 0, 1, 18);
-  for (let i = 0; i < 5; i++)
-    puff(Math.cos(i * 1.256) * 3, Math.sin(i * 1.256) * 3, 5, 1.2);
-  jolt(0.16);
-  knock(1, 0.7);
+  const w = weight(t),
+    big = loud.on;
+  loud.on = false;
+  if (w) {
+    const n = big ? 8 : Math.round(5 * w);
+    ring(0, 0, w, big ? c.R + 8 : 8 + 10 * w);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      puff(Math.cos(a) * 3, Math.sin(a) * 3, 5, 1.2);
+    }
+    jolt(big ? 0.32 : 0.16 * w);
+    knock(w, 0.7);
+  } else knock(0.4, 0.5);
   if (fig === "lock") {
     shut.v = 0;
     shut.on = false;
   } else {
     if (!crew.loads.size)
-      animate(drop, { v: [0.22, 0], duration: 520, ease: "outBounce" });
+      animate(drop, {
+        v: [0.22 * (0.4 + 0.6 * w), 0],
+        duration: 520,
+        ease: "outBounce",
+      });
     wave([0.5, 0, 0.5], 0.42, 26);
     if (fig === "camera")
       show = createTimeline({ loop: true, loopDelay: 3800 }).add(
@@ -1683,8 +1728,21 @@ function enter(s, k = 0) {
     for (const [u, h] of [
       [U.uFl, c.f],
       [U.uBg, c.g],
-    ])
-      fade(u.value, h, still || !old ? 0 : 420);
+    ]) {
+      const now = u === U.uFl && old && !still && !S.leg && breaks(S.T, s.T);
+      if (u === U.uFl) {
+        // What still bursts is done at once when another topic comes.
+        burst.run?.cancel();
+        burst.run = null;
+        burst.on = now;
+        U.uSp.value.z = now ? -1 : 1e3;
+        if (now) {
+          U.uFo.value.copy(u.value);
+          burst.by = clock + 0.6;
+        }
+      }
+      fade(u.value, h, still || !old || now ? 0 : 420);
+    }
     animate(U.uS, { value: c.R, duration: dur, ease: "outExpo" });
     if (c.k) {
       lamp.color.set(c.k[0]);
@@ -2293,7 +2351,27 @@ let was = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
-const plates = { v: 0, ink: 1 },
+const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
+  // One change in four does not pass.
+  fails = (wk) => wk.k === 1,
+  RESULT = M.tags.laptop.indexOf("ai"),
+  // The last build shows what it is made of: from the letter outwards, the tools appear on the table and its chairs.
+  LETTER = M.tags.table.indexOf("letter"),
+  kit = {
+    v: 0,
+    at: (() => {
+      const T_ = 7 + FIGS.indexOf("table"),
+        [m] = poseAt(M, T_, LETTER),
+        d = ids.map((i) =>
+          Math.hypot(...poseAt(M, T_, i)[0].map((v, a) => v - m[a])),
+        ),
+        most = Math.max(...d);
+      return d.map((v) => v / most);
+    })(),
+  },
+  // Once somebody writes, the letter lies at their seat, and stays there.
+  sent = { on: false, v: 0 },
+  plates = { v: 0, ink: 1 },
   // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Only the lens of the camera is never covered.
   covers = new Float32Array(64),
   tagged = new Float32Array(64),
@@ -2342,13 +2420,24 @@ const parting = (s) => {
     )
   );
 };
+// The way of the letter: it turns straight and slides next to the cup of the visitor.
+const slip = (p, q, t) => {
+  const turn = Math.atan(q[1] / q[3]) * (1 - sm(cl(t / 0.4))),
+    way = sm(cl((t - 0.2) / 0.8));
+  return [
+    [p[0] + (0.76 - p[0]) * way, p[1], p[2] + (0.5 - p[2]) * way],
+    [0, Math.sin(turn), 0, Math.cos(turn)],
+  ];
+};
 const swept = (s) => {
   const { by } = moving(s) ?? {};
-  return [...(parting(s) ?? [])].map((i) => {
+  const all = [...(parting(s) ?? [])].map((i) => {
     const [p, q] = poseAt(M, s.T, i),
       way = by[M.tags[FIGS[s.T - 7]][i]] ?? by;
     return [p.map((v, n) => v + way[n]), q];
   });
+  if (s.look === "table") all.push(slip(...poseAt(M, s.T, LETTER), 1));
+  return all;
 };
 // The parts of the architecture come together one entry after the other, and stay together: each knows from which step on.
 const dock = { app1: 0, vendor: 0, svc: 0 },
@@ -2418,7 +2507,7 @@ function act(fig, i, p, q, k) {
     p[1] += 0.07 * (1 + Math.sin(time * 1.7 + (second ? 2 : 0))) * k;
   } else if (tag === "chairR") {
     // The seat for the visitor is offered.
-    p[0] += swing() * k;
+    p[0] += cl(prog.v * 2.1) * k;
   } else if (fig === "stairs" && goal.s.el.id === "credentials") {
     // What was earned comes out of the stair, towards the visitor.
     p[2] += 1.5 * k;
@@ -2704,6 +2793,22 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   docking(fig, k, ready(fig, since) ? dt : 0);
+  {
+    const on = fig === "table",
+      want = on ? cl((prog.v - 0.5) / 0.4) : 0;
+    // However fast somebody gets to the end, they see it happen.
+    kit.v = still
+      ? want
+      : kit.v + cl(want - kit.v, -dt / (on ? 0.9 : 0.25), dt / 0.9);
+    sent.v = !on || !sent.on ? 0 : still ? 1 : cl(sent.v + dt / 0.55);
+    // Work is over then: everybody lines up in front of the table and looks at the visitor.
+    const guest = on && kit.v > 0.25;
+    if (guest !== !!crew.guest) {
+      crew.guest = guest ? {} : null;
+      crew.hands = guest || loose(s);
+      if (guest) crew.clear();
+    }
+  }
   // In the toolkit it is the groups the words are about.
   const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
@@ -2755,6 +2860,10 @@ function draw(t) {
           own = ["app1", "vendor", "svc"][WITH[tag]];
         if (own) for (const a of [0, 1]) pp[a] += DOCK[tag][a] * sm(dock[own]);
       } else if (fig === "car") pp[0] += driven;
+      else if (fig === "table" && i === LETTER && sent.v)
+        slip(p0, q, sent.v).forEach((v, n) =>
+          n ? (q = v) : pp.splice(0, 3, ...v),
+        );
       for (let a = 0; a < 3; a++)
         if (fig) off[i * 3 + a] = pp[a] - p0[a];
         else {
@@ -2778,6 +2887,8 @@ function draw(t) {
       pp[2] = w.p[2];
       data[o + 3] = w.s * mv.amt * x.sq;
       wu = w.u;
+      // The change that fails the check does not ship: it is still red when it leaves the gate, and is gone before the end of the belt.
+      if (fails(wk)) data[o + 3] *= 1 - sm(cl((wu - 0.64) / 0.07));
     } else {
       // In the toolkit a piece is only there from the step on that needs it.
       const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
@@ -2835,6 +2946,7 @@ function draw(t) {
     const to = l?.perm && f < SW ? Bc[l.perm[i]] : Bc[i];
     let g = x.gl + A[i][3] + (to[3] - A[i][3]) * k,
       hue = null;
+    const own_ = kit.v > 0 ? out(cl(kit.v * 1.6 - 0.6 * kit.at[i])) : 0;
     // Small payoffs once a build has settled.
     if (fig) {
       const tg = M.tags[fig][i];
@@ -2875,10 +2987,10 @@ function draw(t) {
         g = 0.25 * Math.max(warn, shut.v);
       }
       if (wu >= 0 && fig === "gate") {
-        const bad = wk.k % 3 === 1,
+        const bad = fails(wk),
           inn = wu > 0.415 && wu < 0.585;
         if (inn && bad) alarm = 1;
-        if (inn) [hue, g] = [bad ? RED : MINT, 0.8];
+        if (inn || (bad && wu >= 0.585)) [hue, g] = [bad ? RED : MINT, 0.8];
         else if (wu >= 0.585) [hue, g] = [MINT, 0.12];
       }
       // The monitor answers with light, and keeps the colour of its entry.
@@ -2937,6 +3049,8 @@ function draw(t) {
     }
     if (token[i] === CROSS && drawn[i] > 0.004)
       hue = RED.map((v, a) => (hue?.[a] ?? v) * (1 - drawn[i]) + v * drawn[i]);
+    // Light would wash the sign out.
+    if (fig && token[i] >= 0) g *= 1 - 0.8 * drawn[i];
     // A tool stands there in the colour it has in the toolkit.
     if (tagged[i] > 0.004 && badge[i] >= 0) {
       const c = lin(TRIM[grid[badge[i]]]);
@@ -2950,7 +3064,11 @@ function draw(t) {
     // On the belt a change goes into the gate, and an application comes out of it.
     if (fig === "gate" && wu >= 0)
       wish[i] =
-        wu < 0.415 ? CHANGE : wu > 0.585 ? APP : wk.k % 3 === 1 ? CROSS : PASS;
+        wu < 0.415 ? CHANGE : fails(wk) ? CROSS : wu > 0.585 ? APP : PASS;
+    // The two lights on top say what the gate has found.
+    if (fig === "gate" && M.tags.gate[i] === "light")
+      wish[i] = alarmed ? CROSS : PASS;
+    if (fig === "table" && i === LETTER && sent.on) wish[i] = PASS;
     // A sign goes before the next one comes to the same block.
     if (token[i] !== wish[i] && drawn[i] < 0.02) token[i] = wish[i];
     drawn[i] = still
@@ -2976,16 +3094,18 @@ function draw(t) {
       (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 9)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
-      logo > 0.01 && !(goal.s.see && drawn[i] > 0.004)
-        ? i +
-          0.05 +
-          // With one group open, only its logos stay strong. White blocks would not stand out otherwise.
-          0.9 * plates.ink * (s.el.id === "toolkit" ? 1 - 1.15 * dim[i] : 1)
-        : (fig || goal.s.see) && drawn[i] > 0.004 && token[i] >= 0
-          ? token[i] + 0.05 + 0.9 * drawn[i]
-          : fig && badge[i] >= 0
-            ? badge[i] + 0.05 + 0.9 * tagged[i]
-            : -1;
+      own_ > 0.01 && wish[i] < 0
+        ? i + 0.05 + 0.65 * own_
+        : logo > 0.01 && !(goal.s.see && drawn[i] > 0.004)
+          ? i +
+            0.05 +
+            // With one group open, only its logos stay strong. White blocks would not stand out otherwise.
+            0.9 * plates.ink * (s.el.id === "toolkit" ? 1 - 1.15 * dim[i] : 1)
+          : (fig || goal.s.see) && drawn[i] > 0.004 && token[i] >= 0
+            ? token[i] + 0.05 + 0.9 * drawn[i]
+            : fig && badge[i] >= 0
+              ? badge[i] + 0.05 + 0.9 * tagged[i]
+              : -1;
     data[768 + o] = Math.max(logo, covers[i] < 0.02 ? 0 : covers[i]);
   }
   tex.needsUpdate = true;
@@ -2994,20 +3114,59 @@ function draw(t) {
     if (time - lastHit > 0.07) {
       lastHit = time;
       const h = hits[0],
-        e_ = cl(h[2] / 14, 0.3, 1);
-      ring(h[0], h[1], e_, 5 + 7 * e_);
-      puff(h[0], h[1], 4, e_);
-      jolt(0.1 * e_);
+        w = l ? force(l) : 1,
+        e_ = cl(h[2] / 14, 0.3, 1) * w,
+        first = l && !l.kick && breaks(l.A, l.B) && !loud.hit;
+      if (first) loud.hit = loud.on = true;
+      ring(h[0], h[1], Math.min(1.2, e_), first ? s.c.R + 2 : 5 + 7 * e_);
+      puff(h[0], h[1], 4, Math.min(1.6, e_));
+      jolt(Math.min(0.2, 0.1 * e_));
       knock(e_, 0.7 + Math.random() * 0.5);
+      spill(h[0], h[1]);
     }
     hits.length = 0;
   }
+  if (!l) loud.hit = false;
+  if (burst.on && clock > burst.by) spill(0, 0);
   alarmed = alarm;
+  if (fig === "gate") {
+    alarmed_.v = still ? alarm : cl(alarmed_.v + (alarm ? dt : -dt) / 0.15);
+    lamp.color.set(s.c.k[0]).lerp(alarmed_.red, alarmed_.v);
+  }
+  // Somebody has looked at the result long enough: it gets its tick, and loses it on the way back.
+  if (fig === "laptop" && k === 1) {
+    if (prog.v > 0.62 && wish[RESULT] !== PASS) {
+      wish[RESULT] = PASS;
+      if (!still) {
+        animate(fx[RESULT], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+        const glass = ids.filter((i) => M.tags.laptop[i] === "ring");
+        animate(
+          glass.map((i) => fx[i]),
+          {
+            gl: [
+              { to: 0.45, duration: 110 },
+              { to: 0, duration: 480 },
+            ],
+            delay: stagger(22),
+          },
+        );
+        knock(0.9, 1.2);
+      }
+    } else if (prog.v < 0.5 && wish[RESULT] === PASS) wish[RESULT] = SPARK;
+  }
   // The camera glides to its place and then holds still, so the words can be read.
   const e = still || !V.on ? 1 : 1 - Math.exp(-dt * 4.2);
   for (const k in goalV) {
     const want =
-        k === "d" ? goalV.d * (1 + mid * (small ? 0.3 : 0.2)) : goalV[k],
+        k === "d"
+          ? goalV.d *
+            (1 +
+              mid *
+                Math.min(
+                  small ? 0.36 : 0.3,
+                  (small ? 0.3 : 0.2) * (0.6 + 0.4 * (l ? force(l) : 1)),
+                ))
+          : goalV[k],
       gap = want - V[k];
     V[k] = Math.abs(gap) < (k === "d" ? 0.01 : 0.0004) ? want : V[k] + gap * e;
   }
@@ -3088,7 +3247,13 @@ function draw(t) {
     badges.s = null;
   }
   mean(rest ? goal.b : null);
-  signpost(!rest ? [] : (notes.get(s) ?? []).filter((n) => n.when.includes(k)));
+  signpost(
+    !rest
+      ? []
+      : (notes.get(s) ?? []).filter(
+          (n) => n.when.includes(k) && (!n.open || kit.v > 0.5),
+        ),
+  );
   if (hot >= 0) {
     // On a phone the group is in the heading right above.
     const h = `<b>${name[hot]}</b>${small && hot === shown ? "" : M.names[grid[hot]].name}`;
@@ -3276,7 +3441,7 @@ const notes = new Map(
     .map((s) => [
       s,
       s.el.dataset.notes.split(";").map((n) => {
-        const [when, parts, text] = n.split("|"),
+        const [when, parts, text, open] = n.split("|"),
           a = document.createElement("span"),
           has = partsOf(s.el.dataset.b, parts.split(" "));
         // "small line/large line": on phones there is only room for the small one.
@@ -3297,6 +3462,8 @@ const notes = new Map(
           a,
           own: [...has],
           when: when.split(",").map(Number),
+          // Only once the tools can be seen.
+          open: !!open,
           w: 0,
           h: 0,
         };
@@ -3319,6 +3486,12 @@ const crates = new Map(
     ]),
 );
 // The signs of a step: what its parts stand for, drawn on them. "all" puts one on every block, otherwise they go where they can be seen.
+// The number of a sign. One that is missing would show the logo of some tool instead.
+const signed_ = (n) => {
+  const i = SIGNS.indexOf(n);
+  if (i < 0) throw new Error(`no sign ${n}`);
+  return 64 + i;
+};
 const tokens = new Map(
     secs
       .filter((s) => s.el.dataset.signs)
@@ -3347,30 +3520,31 @@ const tokens = new Map(
               }),
             list: list
               .split(",")
-              .map((n) => (n.trim() ? 64 + SIGNS.indexOf(n.trim()) : -1)),
+              .map((n) => (n.trim() ? signed_(n.trim()) : -1)),
           };
         }),
       ]),
   ),
-  CROSS = 64 + SIGNS.indexOf("x"),
-  CHANGE = 64 + SIGNS.indexOf("git-commit"),
-  APP = 64 + SIGNS.indexOf("app-window"),
-  PASS = 64 + SIGNS.indexOf("check"),
+  CROSS = signed_("x"),
+  CHANGE = signed_("git-commit"),
+  APP = signed_("app-window"),
+  PASS = signed_("check"),
+  SPARK = signed_("sparkle"),
   // Which sign a block has, which it should have, and how far it is there.
   token = new Int16Array(64).fill(-1),
   wish = new Int16Array(64).fill(-1),
   drawn = new Float32Array(64);
 let wished = null;
-// Once the address is copied, the letter on the table says so.
-document.addEventListener("copied", () => {
-  const letter = M.tags.table.indexOf("letter"),
-    before = wish[letter];
-  if (goal.s?.look !== "table" || before < 0 || before === PASS) return;
-  wish[letter] = PASS;
-  setTimeout(() => {
-    if (wish[letter] === PASS) wish[letter] = before;
-  }, 2600);
-});
+// Once the address is copied, or the mail is being written, the letter on the table says so.
+const send = () => {
+  if (sent.on) return;
+  sent.on = true;
+  if (goal.s?.look === "table") knock(0.8, 1.3);
+};
+document.addEventListener("copied", send);
+document
+  .querySelector("#contact .mail a")
+  .addEventListener("click", () => send());
 function mean(b) {
   if (wished === b) return;
   wished = b;
@@ -3703,7 +3877,14 @@ function signpost(now) {
     // Hidden altogether for a moment: no line rather than a wrong one.
     p.n.a.classList.toggle("loose", !p.n.end);
     const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
-      to = [tip[0] - x - w / 2, tip[1] - y - h / 2];
+      to = [tip[0] - x - w / 2, tip[1] - y - h / 2],
+      span = Math.hypot(...to),
+      // It ends at the edge of a sign, not on it.
+      less =
+        p.n.end && wish[p.n.end[0]] >= 0
+          ? Math.min(p.e * (p.n.end[1] >> 1 === 1 ? 0.12 : 0.36), span)
+          : 0;
+    for (const a of [0, 1]) to[a] *= 1 - less / Math.max(span, 1);
     p.n.a.style.setProperty("--long", `${Math.hypot(...to).toFixed(1)}px`);
     p.n.a.style.setProperty(
       "--way",
@@ -3755,9 +3936,13 @@ addEventListener("keydown", (e) => {
   )
     return;
   const to = beats[here().n + way];
-  if (!to && way > 0) return;
+  const end = root.scrollHeight - innerHeight;
+  if (!to && way > 0 && scrollY >= end - 2) return;
   e.preventDefault();
-  if (to) jump({ i: to.s.i, k: to.k });
+  // The last stop has something at its very end.
+  if (!to && way > 0)
+    scrollTo({ top: end, behavior: still ? "auto" : "smooth" });
+  else if (to) jump({ i: to.s.i, k: to.k });
   else scrollTo(0, 0);
 });
 $("push").onclick = () => {
@@ -3839,7 +4024,10 @@ addEventListener("pointerup", (e) => {
       ease: "outExpo",
     });
     knock(1, 1.3);
-  } else if (S.T >= 7 && S.T === goal.T) kick();
+  } else if (S.T === goal.T && goal.s.look === "table" && i === LETTER)
+    // The letter on the table is the same as the button beside it.
+    $("copy").click();
+  else if (S.T >= 7 && S.T === goal.T) kick();
   else {
     if (e.pointerType !== "mouse" && goal.s.look === "tools")
       tapped = { i, until: clock + 2.4, at: [e.clientX, e.clientY] };
@@ -4250,6 +4438,15 @@ window.test = {
   pop,
   apart,
   intro,
+  shake,
+  kit,
+  // The sign a block carries, by the name of its icon.
+  sign_: (i) => SIGNS[wish[i] - 64] ?? null,
+  part: (fig, tag) => ids.filter((i) => M.tags[fig][i] === tag),
+  // How far the new colour of the floor has spread.
+  spill: () => U.uSp.value.z,
+  // Where the change is that does not pass the gate, from 0 to 1 along the belt.
+  belt: () => working("gate", { k: 1 }, mv.phase + mv.crank).u,
   turned: () => dy,
   hand,
   beats: () => beats,

@@ -349,6 +349,17 @@ const jobs = {
       await p.keyboard.press("Tab");
       // A new topic is in place after about a quarter of a second.
       await p.waitForTimeout(400);
+      // On a busy computer it takes longer.
+      await p
+        .waitForFunction(
+          () => {
+            const at = document.activeElement?.closest("section");
+            return !at || at.classList.contains("on");
+          },
+          null,
+          { timeout: 2000 },
+        )
+        .catch(() => {});
       const s = await p.evaluate(() => {
         const e = document.activeElement;
         if (!e || e === document.body) return null;

@@ -97,6 +97,9 @@ export const data = new Float32Array(64 * 4 * 4),
     uMs: { value: 30 },
     uS: { value: 8 },
     uFl: { value: new T.Vector3() },
+    // The colour the floor had, and where the new one spreads from, and how far it has come.
+    uFo: { value: new T.Vector3() },
+    uSp: { value: new T.Vector3(0, 0, 1e3) },
     uBg: { value: new T.Vector3() },
     uR: { value: [0, 1, 2].map(() => new T.Vector4(0, 0, 0, 0)) },
   };
@@ -337,10 +340,10 @@ const pegs = new T.Mesh(
     uniforms: U,
     vertexShader:
       "varying vec3 v;void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}",
-    fragmentShader: `varying vec3 v;uniform vec4 uR[3];uniform float uS;uniform vec3 uFl;${gob}void over(inout vec4 c,vec3 k,float a){c=vec4(mix(c.rgb,k,a/max(a+c.a*(1.-a),.0001)),a+c.a*(1.-a));}
+    fragmentShader: `varying vec3 v;uniform vec4 uR[3];uniform float uS;uniform vec3 uFl,uFo,uSp;${gob}void over(inout vec4 c,vec3 k,float a){c=vec4(mix(c.rgb,k,a/max(a+c.a*(1.-a),.0001)),a+c.a*(1.-a));}
 void main(){vec2 id=floor(v.xz)+.5;float R=length(v.xz),wave=0.;for(int i=0;i<3;i++){float d=length(id-uR[i].xy)-uR[i].z;wave+=uR[i].w*exp(-d*d*.55);}wave=clamp(wave,0.,1.);
-float px=fwidth(R),d=length(v.xz-id),w=fwidth(v.x)+fwidth(v.z),rad=.085+.2*wave;vec4 c=vec4(uFl,0.);vec3 ink=vec3(.02,.02,.1);
-over(c,uFl,1.-smoothstep(uS-px,uS+px,R));
+float px=fwidth(R),d=length(v.xz-id),w=fwidth(v.x)+fwidth(v.z),rad=.085+.2*wave;float gone=length(v.xz-uSp.xy)-uSp.z;vec3 fl=mix(uFl,uFo,smoothstep(-px,px,gone));vec4 c=vec4(fl,0.);vec3 ink=vec3(.02,.02,.1);
+over(c,fl,1.-smoothstep(uS-px,uS+px,R));
 over(c,ink,(1.-smoothstep(rad,rad+w,d))*(1.-smoothstep(uS-1.6,uS-.6,length(id)))*(.13+.42*wave)*(1.-mist()));gl_FragColor=c;}`,
   }),
 );

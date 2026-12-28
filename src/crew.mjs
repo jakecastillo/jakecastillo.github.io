@@ -1861,24 +1861,22 @@ export class Crew {
     }
     this.next = this.time() + 0.5;
   }
-  place() {
-    // In front of the build, as the visitor sees it.
+  // The place of a robot in the row in front of the build, as the visitor sees it.
+  row(m) {
     const c = Math.cos(this.facing),
-      s_ = Math.sin(this.facing);
+      s = Math.sin(this.facing),
+      [x, z] = [
+        [-3.6, 4.4],
+        [0.9, 5.6],
+        [3.9, 4.6],
+        [-1.6, 5.4],
+      ][m.n];
+    return this.spot(m, x * c + z * s, z * c - x * s) ?? this.home(m);
+  }
+  place() {
     this.all.forEach((m) => (m.dest = [99, 99]));
     for (const m of this.all) {
-      const s =
-        this.spot(
-          m,
-          ...[
-            [-3.6, 4.4],
-            [0.9, 5.6],
-            [3.9, 4.6],
-            [-1.6, 5.4],
-          ]
-            .slice(m.n, m.n + 1)
-            .map(([x, z]) => [x * c + z * s_, z * c - x * s_])[0],
-        ) ?? this.home(m);
+      const s = this.row(m);
       m.dest = s;
       [m.x, m.z] = s;
       m.y = 0;
@@ -1903,6 +1901,8 @@ export class Crew {
       )
     )
       this.next = Math.min(this.next, t);
+    if (this.guest && !this.all.every((m) => m.came === this.guest))
+      this.next = Math.min(this.next, t);
     if (t < this.next) return;
     this.next = t + 1.3 + Math.random() * 1.7;
     // Whatever was interrupted: no block stays in anybody's hands, and nobody under the floor.
@@ -1914,6 +1914,18 @@ export class Crew {
       (m) => !m.job && !m.busy && !m.load && !m.on && !m.hidden,
     );
     if (!free.length) return;
+    // A visitor is offered a seat: no more jobs, everybody comes to the front.
+    if (this.guest) {
+      this.next = t + 0.2;
+      for (const m of free) {
+        if (m.came === this.guest) continue;
+        m.came = this.guest;
+        const s = (m.dest = this.row(m));
+        if (Math.hypot(m.x - s[0], m.z - s[1]) > 0.5)
+          m.job = this.walk(m, ...s, { pace: 4.4 });
+      }
+      return;
+    }
     const seen = (m) =>
         this.veil[cellOf(m.x, m.z)] <= 0.5 &&
         // Out from behind a name, but only once: some builds leave no better place.
@@ -2023,7 +2035,7 @@ export class Crew {
         !this.still
       ) {
         if (aim) m.want = Math.atan2(aim.x - m.x, aim.z - m.z);
-        else if (Math.floor(time / 3.2 + m.n * 0.6) % 3)
+        else if (this.guest || Math.floor(time / 3.2 + m.n * 0.6) % 3)
           m.want = viewer + (m.n - 1.5) * 0.28;
         else m.want = Math.atan2(-m.x, -m.z);
       }
