@@ -312,13 +312,15 @@ h3 {
   align-items: center;
 }
 .copy img.face {
-  width: 104px;
-  height: 104px;
+  width: 128px;
+  height: 128px;
+  /* The photo was taken in the shade. */
+  filter: brightness(1.14);
 }
 @media (max-width: 760px) {
   .copy img.face {
-    width: 68px;
-    height: 68px;
+    width: 76px;
+    height: 76px;
   }
 }
 .me {
@@ -1006,6 +1008,16 @@ html.live {
     border-left: 2px solid #ffffff55;
     font-size: 0.88em;
     font-weight: 500;
+  }
+  .live #panel .subs a.here {
+    font-weight: 700;
+  }
+  .live #panel .subs a.here::before {
+    content: "";
+    width: 0.6em;
+    height: 0.6em;
+    margin-right: 0.5em;
+    background: currentColor;
   }
   .js #panel .subs a {
     padding: 9px 0;

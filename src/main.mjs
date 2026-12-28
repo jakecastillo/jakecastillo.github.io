@@ -1592,8 +1592,8 @@ function finish() {
     fig = FIGS[t - 7];
   crew.arrive();
   survey();
-  // Nobody pulls out a block that moves by itself.
-  const go = parting(s);
+  // Nobody pulls out a block that moves by itself in every step. What only moves with its entry is left alone as the topic.
+  const go = ["cloud", "car"].includes(fig) ? parting(s) : null;
   crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
   crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
@@ -1658,6 +1658,9 @@ function enter(s, k = 0) {
     if (k === here_) links[k].setAttribute("aria-current", "true");
     else links[k].removeAttribute("aria-current");
   $("part").textContent = links[here_]?.textContent ?? "";
+  // The folded menu also says which topic it is.
+  for (const e of document.querySelectorAll("#panel .subs a"))
+    e.classList.toggle("here", e.hash.slice(1) === near);
   marks(s, k, here_);
   dust.material.color.set(c.g).multiplyScalar(lum(c.g) < 0.2 ? 1.6 : 0.8);
   if (old?.c !== c) {
@@ -2188,7 +2191,7 @@ const py_ = new Float32Array(64),
     deck: [1, 0, 0],
     drive: [0, 1, 0],
     ring: [1, 1, 0],
-    ray: [1, 0, 0],
+    ray: [1, -1, 0],
     bandA: [0, 1, 0],
     bandB: [0, 1, 0],
   },
@@ -2231,10 +2234,8 @@ const plates = { v: 0, ink: 1 },
   // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Only the lens of the camera is never covered.
   covers = new Float32Array(64),
   tagged = new Float32Array(64),
-  BARE = new Set(["lens"]),
+  BARE = new Set(["lens", "wheel"]),
   acts = new Float32Array(64),
-  UP = new T.Vector3(0, 1, 0),
-  turn = new T.Quaternion(),
   prog = { v: 0 },
   // Parts move with the scroll, and hardly at all by themselves.
   swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
@@ -2334,13 +2335,6 @@ function act(fig, i, p, q, k) {
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
     p[2] += 0.35 * swing() * k;
-  } else if (tag === "ray") {
-    // The light turns over the sea and back.
-    const a = (0.68 * swing() - 0.34) * k,
-      [x, , z] = p;
-    p[0] = x * Math.cos(a) + z * Math.sin(a);
-    p[2] = z * Math.cos(a) - x * Math.sin(a);
-    q4.fromArray(q).premultiply(turn.setFromAxisAngle(UP, a)).toArray(q);
   } else if (fig === "lighthouse" && /boat|sail/.test(tag)) {
     // Both boats sail out along the light, up and down with the waves.
     const second = tag.endsWith("B");
@@ -2740,7 +2734,8 @@ function draw(t) {
           Math.max(0, a - x_, x_ - c),
           Math.max(0, b - y_, y_ - d),
         );
-        data[o + 3] *= cl((gap - e_ * 0.35) / (e_ * 1.5));
+        // Only as far as the words are there already: until then the old build stands or falls as a whole.
+        data[o + 3] *= 1 - sign.show * (1 - cl((gap - e_ * 0.35) / (e_ * 1.5)));
       }
     }
     if (stood && !M.work[stood]) pp[1] += drop.v;
@@ -2824,7 +2819,7 @@ function draw(t) {
               : null,
         mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
-        off = !now || mine || busy_ ? 0 : now.rest ? 0.85 : racks ? 0.72 : 0.36,
+        off = !now || mine || busy_ ? 0 : now.rest ? 0.85 : racks ? 0.72 : 0.26,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
@@ -2893,7 +2888,9 @@ function draw(t) {
         );
     // The logos of the tools, one block after the other.
     const logo = out(cl(plates.v * 1.6 - (i % 9) * 0.075)),
-      cover = +!(!fig || l || BARE.has(M.tags[fig][i]));
+      // The covers close on the last bit of the way, so that a build is finished when it stands.
+      last_ = l ? l.inv && f > 0.84 && FIGS[l.B - 7] : fig,
+      cover = +!!(last_ && !BARE.has(M.tags[last_][i]));
     const signed = +(wish[i] >= 0 && !l),
       pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l && !signed);
     tagged[i] = still
@@ -2901,7 +2898,7 @@ function draw(t) {
       : cl(tagged[i] + (pinned ? dt / 0.3 : -dt / 0.12), 0, 1);
     covers[i] +=
       (Math.max(cover, pinned, signed) - covers[i]) *
-      (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 6)));
+      (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 9)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
       logo > 0.01 && !(goal.s.see && drawn[i] > 0.004)
@@ -3154,14 +3151,22 @@ const tokens = new Map(
             place = (i) => poseAt(M, s.T, i)[0];
           return {
             when: when.split(",").map(Number),
-            all: all === "all",
+            all: all === "all" || all === "level",
             // One after the other, from the first block on.
             line: all === "line",
-            own: [...partsOf(s.el.dataset.b, parts.split(" "))].sort((a, b) => {
-              const [p, q] = [place(a), place(b)];
-              // Row by row from the top, each from left to right.
-              return Math.round(q[1] * 2) - Math.round(p[1] * 2) || p[0] - q[0];
-            }),
+            // "level": only on blocks that stand upright, where a sign is not turned with its block.
+            own: [...partsOf(s.el.dataset.b, parts.split(" "))]
+              .filter(
+                (i) =>
+                  all !== "level" || Math.abs(poseAt(M, s.T, i)[1][3]) > 0.999,
+              )
+              .sort((a, b) => {
+                const [p, q] = [place(a), place(b)];
+                // Row by row from the top, each from left to right.
+                return (
+                  Math.round(q[1] * 2) - Math.round(p[1] * 2) || p[0] - q[0]
+                );
+              }),
             list: list
               .split(",")
               .map((n) => (n.trim() ? 64 + SIGNS.indexOf(n.trim()) : -1)),

@@ -696,8 +696,12 @@ export class Crew {
         continue;
       }
       // Somebody is in the way: let them pass, but not for ever.
-      if (patience > 0 && this.ahead(m, p[i + 1])) {
+      const who = patience > 0 && this.ahead(m, p[i + 1]);
+      if (who) {
         patience -= dt;
+        // Whoever only stands about makes room instead of being pushed along.
+        if (patience < 0.6 && !who.job && !who.busy && !who.load && !this.move)
+          who.job = this.sidestep(who, m, p[i + 1]);
         v *= Math.exp(-dt * 14);
         continue;
       }
@@ -742,7 +746,7 @@ export class Crew {
     const a = to[0] - m.x,
       b = to[1] - m.z,
       l = Math.hypot(a, b) || 1;
-    return this.all.some((o) => {
+    return this.all.find((o) => {
       if (o === m || o.on || o.hidden || o.fly) return false;
       const x = o.x - m.x,
         z = o.z - m.z,
@@ -752,6 +756,17 @@ export class Crew {
       const room = m.reach > 0.5 && o.reach > 0.5 ? 1.75 : 1.05 * this.big;
       return d < room && d > 0.01 && (a * x + b * z) / l / d > 0.45;
     });
+  }
+  // A step to the side, off the line that "m" is walking.
+  *sidestep(o, m, to) {
+    const a = to[0] - m.x,
+      b = to[1] - m.z,
+      l = Math.hypot(a, b) || 1,
+      // The side it stands on already.
+      s = (o.x - m.x) * -b + (o.z - m.z) * a < 0 ? -1.5 : 1.5,
+      off = this.spot(o, o.x - (b / l) * s, o.z + (a / l) * s, 1);
+    if (off && Math.hypot(off[0] - o.x, off[1] - o.z) < 3)
+      yield* this.walk(o, ...off, { easy: true });
   }
   // Nobody stands inside anybody: whoever gets too close is nudged aside.
   jostle(dt) {
@@ -1552,8 +1567,8 @@ export class Crew {
   // One rides on another's head for a while.
   *ride(m, o) {
     m.busy = true;
-    const side = this.spot(m, o.x + (m.x > o.x ? 1.2 : -1.2), o.z, 1);
-    if (side) yield* this.walk(m, ...side, { easy: true });
+    // Straight up to it and off from there: a spot beside it can be taken by a label.
+    yield* this.walk(m, o.x, o.z, { near: 1.5, easy: true });
     // Up there it would be in front of words, or in a block, that it does not touch from the floor.
     if (!this.meets(m, o) || !this.free(o.x, o.z)) {
       m.busy = false;

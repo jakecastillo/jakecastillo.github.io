@@ -115,8 +115,8 @@
       id="architecture"
       data-b="cloud"
       data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0|cloud|cloud infrastructure;1|vendor|third-party service;2|svc|new service;2|data|data model"
-      data-signs="1|vendor|handshake;1|prong|plug|all;1|app1|app-window,app-window;2|app3|app-window,app-window;2|svc|gear-six;2|data|database|all;2|tab|link|all"
+      data-notes="0|cloud|cloud infrastructure;0|app2|applications;1|vendor|third-party service;2|svc|new service;2|data|data model"
+      data-signs="0|app1 app2 app3|app-window,app-window,app-window,app-window,app-window;1|vendor|handshake;1|prong|plug|all;1|app1|app-window,app-window;2|app3|app-window,app-window;2|svc|gear-six;2|data|database|all;2|tab|link|all"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -128,7 +128,12 @@
           <ul>
             <li class="fact" data-at="1" data-paint="cloud cloud">
               <h3>Cloud infrastructure</h3>
-              <p class="bit" data-at="1" data-only data-lit="cloud">
+              <p
+                class="bit"
+                data-at="1"
+                data-only
+                data-lit="cloud app1 app2 app3"
+              >
                 I start from what the application needs, then design what it
                 runs on.
               </p>
@@ -181,7 +186,7 @@
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop ring">
-              <h3>AI with results people can inspect</h3>
+              <h3>I build AI whose results people can check</h3>
               <p class="bit" data-at="2" data-only data-lit="ring handle ai">
                 I build the application around the AI, and the evaluation tools
                 that let people check its results.
@@ -242,7 +247,7 @@
       id="security"
       data-b="lock"
       data-notes="0|shackle|shared checks;0|key|a warning;1|key|early feedback"
-      data-signs="0|shackle|check|all;0|key|warning|all;1|key|chat-circle-text|all"
+      data-signs="0|shackle|check|level;0|key|warning|all;1|key|chat-circle-text|all"
     >
       <span class="was" id="trust"></span>
       <div class="in">
@@ -258,7 +263,7 @@
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lock body">
-              <h3>Security that stays practical</h3>
+              <h3>I keep security practical</h3>
               <p class="bit" data-at="2" data-only data-lit="body key">
                 Developers get security feedback every day, while there’s still
                 time to act on it. It has to work for the people who build the
@@ -275,8 +280,8 @@
     <section
       id="lead-work"
       data-b="lighthouse"
-      data-notes="0|ray|direction;1|bandA bandB|review and documentation;2|boatB|developers;2|boatA|releases"
-      data-signs="0|ray|clipboard-text,arrow-right,blueprint|line;1|bandA|magnifying-glass,check,file-text;2|boatA|package;2|boatB|users-three"
+      data-notes="0|ray|guidance;1|bandA bandB|review and documentation;2|boatB|developers;2|boatA|releases"
+      data-signs="0|ray|clipboard-text,arrow-right,arrow-right,blueprint|line;1|bandA|magnifying-glass,check,file-text;2|boatA|package,package|level;2|boatB|users-three,users-three|level"
     >
       <span class="was" id="leadership"></span
       ><span class="was" id="handoff"></span
@@ -287,8 +292,13 @@
           <p class="label">{icon:users-three}As a tech lead</p>
           <ul>
             <li class="fact" data-at="1" data-paint="lighthouse glow">
-              <h3>Requirements turned into guidance</h3>
-              <p class="bit" data-at="1" data-only data-lit="glow ray">
+              <h3>I turn requirements into guidance</h3>
+              <p
+                class="bit"
+                data-at="1"
+                data-only
+                data-lit="glow ray boatB sailB"
+              >
                 I write the implementation guidance that tells developers what
                 to build and how.
               </p>
@@ -306,7 +316,7 @@
                 class="bit"
                 data-at="3"
                 data-only
-                data-lit="boatA sailA boatB sailB"
+                data-lit="boatA sailA boatB sailB glow ray"
               >
                 I’ve guided developers, and managed releases of services that
                 several applications share.

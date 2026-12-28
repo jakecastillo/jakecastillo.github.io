@@ -34,8 +34,8 @@ export function fit(
   wide,
   tall,
   most,
-  // same: the letters have the colour of the board. least: below this size a stranded short word is the smaller evil.
-  { free = false, same = false, edge = false, least = 0, floor = 0 } = {},
+  // least: below this size a stranded short word is the smaller evil.
+  { free = false, edge = false, least = 0, floor = 0 } = {},
 ) {
   const words = parts.join(" ").split(" "),
     n = words.length;
@@ -108,8 +108,7 @@ export function fit(
     best = rough;
   // The letters stand on a strip along the top of the board. Tails need a higher one where they would vanish against the board.
   best.rise =
-    best.size *
-    (edge || (same && /[gjpqy,]/.test(best.lines.at(-1))) ? 0.23 : 0.12);
+    best.size * (edge || /[gjpqy,]/.test(best.lines.at(-1)) ? 0.23 : 0.12);
   return best;
 }
 export const headHeight = (f) =>
@@ -347,7 +346,7 @@ export class Sign {
       this.type.position.set(x * (1 - k), y * (1 - k), 0);
     }
     // Nothing slides into the place of old words before they have gone.
-    const near = this.still ? 1 : this.swap ? 0 : 1 - Math.exp(-dt * 16),
+    const near = this.still ? 1 : this.swap ? 0 : 1 - Math.exp(-dt * 24),
       go = (b, up, down) => {
         const want =
           b.on && !this.hold && this.live && !(this.swap && !b.v && b.el);
@@ -385,8 +384,17 @@ export class Sign {
       m.position.set(0, -b.h / 2, 0);
     });
     for (const b of this.lay.bits) {
-      // Words on a board wait until it hangs, but not longer.
-      if (b.board && !b.board.quiet && b.on && b.board.v < 0.12) b.v = 0;
+      const { board } = b,
+        // Words on a board wait until it hangs, but not longer.
+        folded = board && !board.quiet && b.on && board.v < 0.12,
+        // Nor do they come while their title is still on its way: it would be printed over them.
+        sliding =
+          !this.still &&
+          !b.v &&
+          b.on &&
+          board?.to &&
+          Math.abs(board.to[0] - board.y) > 6;
+      if (folded || sliding) b.v = 0;
       else go(b, 0.13, 0.06);
     }
     for (const l of this.letters) {

@@ -124,6 +124,46 @@ await Promise.all(
     await p.close();
   }),
 );
+// Where the words change sides, the old build is still there, whole, until its blocks fall. No screenshot shows that.
+{
+  const p = await b.newPage(screens.desktop);
+  await p.goto(url);
+  await p.waitForFunction(() => window.ready);
+  for (const [from, to] of [
+    ["architecture", "ai-work"],
+    ["ai-work", "architecture"],
+    ["approach", "away"],
+    ["ai-work", "delivery"],
+  ]) {
+    await p.evaluate((i) => test.go(i, 0), from);
+    await p.waitForTimeout(150);
+    await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
+    await p.waitForTimeout(500);
+    const least = await p.evaluate(
+      (to) =>
+        new Promise((done) => {
+          let least = 1;
+          const start = performance.now(),
+            look = () => {
+              let all = 0;
+              for (let i = 0; i < 64; i++)
+                all += Math.min(1, test.data[i * 4 + 3]) / 64;
+              least = Math.min(least, all);
+              if (performance.now() - start < 130) requestAnimationFrame(look);
+              else done(least);
+            };
+          test.go(to, 0);
+          requestAnimationFrame(look);
+        }),
+      to,
+    );
+    if (least < 0.9)
+      bad.push(
+        `${from} to ${to}: only ${Math.round(least * 100)}% of the old build is left at once`,
+      );
+  }
+  await p.close();
+}
 await b.close();
 console.log(bad.length ? bad.sort().join("\n") : "frame: all good");
 process.exitCode = bad.length ? 1 : 0;

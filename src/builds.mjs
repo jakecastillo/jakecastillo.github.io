@@ -98,7 +98,7 @@ export const paint = {
     gallery: ["#2b2b3a", 0],
     glow: ["#ffd84d", 0.5],
     roof: ["#2b2b3a", 0],
-    ray: ["#ffe88a", 0.45],
+    ray: ["#ffe88a", 0.12],
     boatA: ["#1f9a86", 0],
     sailA: ["#fffdf8", 0],
     boatB: ["#1f9a86", 0],
