@@ -23,7 +23,9 @@ const stops = [
   b = await launch(),
   starts = {},
   bad = [];
-let close = 0;
+let close = 0,
+  rows = 0,
+  holes = 0;
 await together(
   Object.keys(kinds).flatMap((kind) =>
     [11, 12, 13, 14, 15].map((seed) => async () => {
@@ -58,11 +60,35 @@ await together(
             )
           )
             w.close++;
+          // Standing side by side, as if lined up. At the end they do so on purpose.
+          const still = c.all
+            .filter((m) => !m.hidden && !m.on && !m.fly && m.gait < 0.1)
+            .map((m) => [
+              ...test.toPx([m.x, 0.5, m.z]),
+              test.toPx([m.x, 0, m.z])[1] - test.toPx([m.x, 1, m.z])[1],
+            ])
+            .sort((p, q) => p[0] - q[0]);
+          if (
+            w.n <= 510 &&
+            w.id !== "contact" &&
+            still.some((p, i) => {
+              const [q, r] = [still[i + 1], still[i + 2]];
+              return (
+                r &&
+                Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) <
+                  p[2] * 0.3 &&
+                Math.max(q[0] - p[0], r[0] - q[0]) < p[2] * 2.2
+              );
+            })
+          )
+            w.row++;
+          w.hatch ??= c.stats?.hatch ?? 0;
+          if (w.n === 480) w.holes = (c.stats?.hatch ?? 0) - w.hatch;
         };
       });
       for (const id of stops) {
         await p.evaluate((id) => {
-          window.now = { id, n: 0, got: null, close: 0 };
+          window.now = { id, n: 0, got: null, close: 0, row: 0 };
           test.go(id, 0);
         }, id);
         let w;
@@ -72,6 +98,8 @@ await together(
         }
         (starts[`${kind} ${id}`] ??= []).push(w.got ?? 20);
         if (w.close > 51) close++;
+        if (w.row > 60) rows++;
+        holes += w.holes ?? 0;
       }
       await p.close();
     }),
@@ -83,11 +111,12 @@ const all = Object.values(starts)
     .sort((a, b) => a - b),
   late = all.filter((v) => v > 8.5).length;
 console.log(
-  `robots begin after ${all[all.length >> 1].toFixed(1)} s, later than 8.5 s in ${late} of ${all.length}, two in one place for a while in ${close}`,
+  `robots begin after ${all[all.length >> 1].toFixed(1)} s, later than 8.5 s in ${late} of ${all.length}, two in one place for a while in ${close}, three lined up in ${rows}, trips under the floor ${holes}`,
 );
-if (all[all.length >> 1] > 6) bad.push("robots begin too late");
-if (late > 15) bad.push(`robots begin late in ${late} of ${all.length}`);
+if (all[all.length >> 1] > 3) bad.push("robots begin too late");
+if (late > 5) bad.push(`robots begin late in ${late} of ${all.length}`);
 if (close > 5) bad.push(`robots stand in one place in ${close}`);
+if (rows > 5) bad.push(`three robots stand lined up in ${rows}`);
 for (const [k, v] of Object.entries(starts))
   if (v.every((t) => t > 8.5)) bad.push(`${k}: nobody works on the build`);
 console.log(bad.length ? bad.join("\n") : "work: all good");

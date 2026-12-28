@@ -164,6 +164,73 @@ await Promise.all(
   }
   await p.close();
 }
+// All headings start at the same height, clear of the marks of the chapter, and the largest builds fill the screen.
+await Promise.all(
+  [
+    [1440, 900],
+    [1280, 720],
+    [1024, 600],
+    [393, 760, true],
+  ].map(async ([width, height, isMobile]) => {
+    const p = await b.newPage({
+        viewport: { width, height },
+        isMobile,
+        hasTouch: isMobile,
+      }),
+      say = (t) => bad.push(`${width}x${height}: ${t}`);
+    await p.goto(url);
+    await p.waitForFunction(() => window.ready, null, { timeout: 9000 });
+    const all = await p.evaluate(async () => {
+      const out = [];
+      for (const s of test.secs.slice(1)) {
+        test.go(s.el.id);
+        await new Promise((r) => setTimeout(r, 700));
+        const [l, t, r] = test.words()[0],
+          m = document.getElementById("marks").getBoundingClientRect();
+        out.push([
+          s.el.id,
+          t,
+          m.width && m.top < innerHeight / 2 && l < m.right && r > m.left
+            ? m.bottom
+            : 0,
+        ]);
+      }
+      return out;
+    });
+    const line = all[0][1];
+    for (const [id, top, marks] of all) {
+      if (Math.abs(top - line) > 1)
+        say(`the heading of ${id} starts at ${top}, the others at ${line}`);
+      if (!isMobile && top < marks + 4)
+        say(`the heading of ${id} touches the marks`);
+    }
+    if (width === 1440 || isMobile)
+      for (const [id, least] of isMobile
+        ? [["cars", 0.21]]
+        : [
+            ["architecture", 0.63],
+            ["cars", 0.65],
+          ]) {
+        await p.evaluate((id) => test.go(id), id);
+        await p.waitForTimeout(5000);
+        const [w, h] = await p.evaluate(() => {
+          const v = Array.from({ length: 64 }, (_, i) =>
+            test.toPx([...test.data.slice(i * 4, i * 4 + 3)]),
+          );
+          return [0, 1].map(
+            (k) =>
+              Math.max(...v.map((q) => q[k])) - Math.min(...v.map((q) => q[k])),
+          );
+        });
+        const share = isMobile ? h / height : w / width;
+        if (share < least)
+          say(
+            `${id} fills only ${Math.round(share * 100)}% of the ${isMobile ? "height" : "width"}`,
+          );
+      }
+    await p.close();
+  }),
+);
 await b.close();
 console.log(bad.length ? bad.sort().join("\n") : "frame: all good");
 process.exitCode = bad.length ? 1 : 0;

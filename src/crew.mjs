@@ -185,6 +185,8 @@ function robots(scene) {
 
 // ctx: {scene, still, ring, puff, knock, jolt, glow, time()}
 const facing = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+// A job that can be dropped at any moment, because nothing depends on it.
+const light = (job) => Object.assign(job, { light: true });
 export class Crew {
   constructor(ctx) {
     Object.assign(this, ctx);
@@ -569,7 +571,8 @@ export class Crew {
   // Each robot has its own side of the stage, always towards the visitor.
   home(m) {
     const a = this.facing + [-1.05, 0.34, 1.05, -0.36][m.n],
-      d = [5.4, 5, 5.4, 6][m.n];
+      // Two nearer, two further away: four at one distance look like a row.
+      d = [3.6, 6.4, 4.6, 7.2][m.n];
     return this.spot(m, Math.sin(a) * d, Math.cos(a) * d) || [m.x, m.z];
   }
   open(c, wide) {
@@ -623,6 +626,7 @@ export class Crew {
       if (q >= cost) continue;
       const [sx, sy] = this.project(this.v.set(a, 0.5, b));
       if (ok && !ok(sx)) continue;
+      let line = 0;
       for (const o of this.all) {
         if (o === m || o.on) continue;
         const [ox, oz] = o.dest || [o.x, o.z],
@@ -636,8 +640,12 @@ export class Crew {
         const [px, py] = this.project(this.v.set(ox, 0.5, oz)),
           size = this.size(a, b);
         if (Math.abs(px - sx) < size * 0.8 && Math.abs(py - sy) < size * 0.9)
-          q += 24;
+          q += 60;
+        if (Math.abs(py - sy) < size * 0.35 && Math.abs(px - sx) < size * 5)
+          line++;
       }
+      // Three side by side look lined up.
+      if (line > 1) q += 14;
       if (q < cost) {
         cost = q;
         best = c;
@@ -888,6 +896,8 @@ export class Crew {
     m.busy = false;
   }
   *hide(m, to, load = null) {
+    // From here on nobody may call it away.
+    if (m.job) m.job.light = false;
     const deep = load ? 2.7 : 1.5,
       wide = load ? 0.95 : 0.6;
     this.stats.hatch++;
@@ -1810,7 +1820,7 @@ export class Crew {
     this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
     // First the build is seen whole.
-    this.whole = this.time() + 1.8;
+    this.whole = this.time() + 1.1;
     for (const load of this.loads.values()) load.go = !load.gone;
     for (const m of this.all)
       for (const k in m.kit) m.kit[k].visible = k === name;
@@ -1839,7 +1849,7 @@ export class Crew {
       if (this.veil[c] > 0.5 || this.solid[c] || back) {
         const s = this.home(m);
         m.dest = s;
-        m.job = this.walk(m, ...s, { pace: 4 });
+        m.job = light(this.walk(m, ...s, { pace: 4 }));
       }
     }
     // Not on every heading, or it is no surprise any more.
@@ -1859,7 +1869,7 @@ export class Crew {
         m.job = this.climb(m, sign, place);
       }
     }
-    this.next = this.time() + 0.5;
+    this.next = this.time() + 0.2;
   }
   // The place of a robot in the row in front of the build, as the visitor sees it.
   row(m) {
@@ -1904,15 +1914,45 @@ export class Crew {
     if (this.guest && !this.all.every((m) => m.came === this.guest))
       this.next = Math.min(this.next, t);
     if (t < this.next) return;
-    this.next = t + 1.3 + Math.random() * 1.7;
+    this.next =
+      t +
+      (this.all.some((m) => m.had !== this.zone)
+        ? 0.5
+        : 1.3 + Math.random() * 1.7);
     // Whatever was interrupted: no block stays in anybody's hands, and nobody under the floor.
     for (const l of this.loads.values())
       if (l.go && l.m && !l.m.job && !l.m.hidden) l.m.job = this.haul(l.m, l);
     for (const m of this.all)
       if (m.hidden && !m.job && !m.busy) m.job = this.emerge(m, null);
-    const free = this.all.filter(
-      (m) => !m.job && !m.busy && !m.load && !m.on && !m.hidden,
-    );
+    const fit = this.all.filter(
+        (m) => !m.busy && !m.load && !m.on && !m.hidden && !m.fly && !m.down,
+      ),
+      free = fit.filter((m) => !m.job);
+    // The work comes first: for that, whoever only strolls about or tidies up its own place drops what it is doing. While the last blocks are carried in, the one who is nearest already walks to the block that is up next.
+    if (!this.guest && !this.served && !this.hands && this.none !== this.zone) {
+      const able = fit.filter((m) => !m.job || m.job.light);
+      this.next = t + 0.2;
+      if (able.length > 1) {
+        const next = this.loose(able[0]);
+        if (!next) this.none = this.zone;
+        else {
+          const far = (m) =>
+              Math.hypot(m.x - next.front[0], m.z - next.front[1]),
+            [a, b] = able.sort((p, q) => far(p) - far(q));
+          if (!this.loads.size && t > this.whole) {
+            for (const m of [a, b]) if (m.job) this.stop(m);
+            a.job = this.service(a, b);
+            return;
+          }
+          if (a.keen !== this.zone && far(a) > 1) {
+            a.keen = this.zone;
+            if (a.job) this.stop(a);
+            a.job = light(this.walk(a, ...next.front, { pace: 4, easy: true }));
+            return;
+          }
+        }
+      }
+    }
     if (!free.length) return;
     // A visitor is offered a seat: no more jobs, everybody comes to the front.
     if (this.guest) {
@@ -1936,17 +1976,21 @@ export class Crew {
             // The work on the build comes first: standing in a neat row can wait.
             (this.served && this.eclipsed(m))
           )),
-      lost = free.find((m) => !seen(m));
-    if (lost) {
-      const s = this.home(lost);
-      lost.shy = this.zone;
-      lost.dest = s;
-      // If it is still there after a try on foot, no way leads out: under the floor, then.
-      lost.job =
-        lost.tried === this.sign
-          ? this.hide(lost, s)
-          : this.walk(lost, ...s, { pace: 4 });
-      lost.tried = this.sign;
+      lost = free.filter((m) => !seen(m));
+    for (const m of lost) {
+      if (m.tried !== this.sign) m.tries = 0;
+      m.tried = this.sign;
+      // The second time it tries the other side of the stage. If it is still there after that, no way leads out: under the floor, then.
+      const s =
+        (++m.tries === 2 && this.spot(m, -m.x, Math.max(m.z, 2), 0.3)) ||
+        this.home(m);
+      m.shy = this.zone;
+      m.dest = s;
+      m.job =
+        m.tries > 2 ? this.hide(m, s) : light(this.walk(m, ...s, { pace: 4 }));
+    }
+    if (lost.length) {
+      this.next = t + 0.3;
       return;
     }
     const m = free[Math.floor(Math.random() * free.length)],
@@ -1964,12 +2008,10 @@ export class Crew {
       m.job = this.service(m, pal);
     } else if (pal && dice < 0.3) m.job = this.chat(m, pal);
     else if (pal && dice < 0.46) m.job = this.ride(m, pal);
-    else if (dice < 0.74) m.job = this.inspect(m, this.blocks);
-    else if (dice < 0.95) m.job = this.wander(m);
-    else {
-      const s = this.spot(m, -m.x, m.z, 0.3);
-      if (s) m.job = this.hide(m, s);
-    }
+    else if (dice < 0.74) m.job = light(this.inspect(m, this.blocks));
+    else m.job = light(this.wander(m));
+    m.had = this.zone;
+    if (m.busy && pal) pal.had = this.zone;
   }
 
   // ---- Every frame

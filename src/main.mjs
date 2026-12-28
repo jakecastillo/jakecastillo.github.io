@@ -91,6 +91,10 @@ const WHITE = "#fffdf8",
       y: 0.32,
       p: 0.17,
       l: ["#fff4e4", 2.6, 0.62],
+      // The service from outside comes in below the words.
+      wide: true,
+      steep: 0.6,
+      close: 1.08,
     },
     laptop: {
       g: "#f6a9c4",
@@ -166,6 +170,7 @@ const WHITE = "#fffdf8",
       k: ["#fff6e0", 0, 1, 3, 6],
       right: true,
       close: 1.06,
+      near: 1.12,
     },
     arcade: {
       g: "#1d1544",
@@ -180,10 +185,13 @@ const WHITE = "#fffdf8",
       g: "#69d3c6",
       f: "#8cdfd5",
       R: 10,
-      y: 0.9,
-      p: 0.14,
+      // On the road, seen from the side. An upright screen sees it coming.
+      y: 0.3,
+      p: 0.12,
+      steep: 1.1,
+      high: 0.3,
       l: ["#fff4e4", 2.5, 0.62],
-      right: true,
+      wide: true,
       close: 1.06,
     },
     table: {
@@ -479,6 +487,8 @@ function measure() {
   // From 1600 px on, the words grow with the window too.
   const roomy = cl((W - 1600) / 960),
     top = small ? 60 : H > 760 ? 106 : 92,
+    // Every heading starts at this height, so the eye finds it without looking. Only the first screen is centred.
+    rest = small ? 60 : top + (H > 760 ? 22 : H > 680 ? 20 : 0),
     side = small ? 16 : cl(W * 0.045, 28, 84),
     col = small
       ? W - side * 2
@@ -572,7 +582,9 @@ function measure() {
             const h = heights(rem),
               tall = label ? h.get(label) + 8 : 0,
               { flow, deep, depth } = stackUp(s, h),
-              room = stack ? safe - top - safe * share : safe - top - 40,
+              room = stack
+                ? safe - top - safe * share
+                : safe - (hero ? top : rest) - 40,
               f = fit(
                 s.parts,
                 w + (stack ? 0 : 20),
@@ -710,25 +722,22 @@ function measure() {
       const by = s.c.aside ?? 0;
       s.view = [0.5 + by, (H + top) / 2 / H, 0.9 - 2 * by, (H - top - 60) / H];
       l.x = side + l.w / 2;
-      l.base = top + l.total;
+      l.base = rest + l.total;
     } else {
       const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
         left = !s.c.right,
-        x0 = left ? side + wide + 14 : 30,
-        x1 = left ? W - 30 : W - side - wide - 14;
+        x0 = left ? side + wide + 14 : 16,
+        x1 = left ? W - 16 : W - side - wide - 14;
       s.view = [
         (x0 + x1) / 2 / W,
         (safe + 20) / 2 / H,
-        ((x1 - x0) / W) * 0.92,
+        ((x1 - x0) / W) * 0.97,
         (safe - 224) / H,
       ];
       l.x = left ? side + l.w / 2 : W - side - l.w / 2;
-      // Every heading starts at the same height, so the eye finds it without looking. Only the first screen is centred.
       l.base = Math.min(
         safe - 28,
-        s.el.id === "top"
-          ? (safe + top + l.total) / 2 + 6
-          : top + 0.17 * (safe - top) + l.total,
+        s.el.id === "top" ? (safe + top + l.total) / 2 + 6 : rest + l.total,
       );
     }
   }
@@ -2070,12 +2079,13 @@ function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
     az = Math.cos(yaw);
   let t = -o.y / d.y,
     up = 0;
-  if (stack) {
-    const back = 5,
+  // From a low camera the floor under the words lies far behind the build, or behind the horizon.
+  {
+    const back = stack ? 5 : 8,
       t2 =
         ((v.tx - ax * back - o.x) * ax + (v.tz - az * back - o.z) * az) /
         (d.x * ax + d.z * az);
-    if (d.y >= 0 || t > t2) {
+    if (d.y >= 0 || t < 0 || t > t2) {
       t = t2;
       up = o.y + d.y * t;
     }
@@ -2109,7 +2119,7 @@ function frameFor(
   s,
   turn = null,
   // The map of all pieces fills an upright screen better from higher up.
-  tip = s.tip ?? s.c.p,
+  tip = s.tip ?? (stack ? s.c.high : null) ?? s.c.p,
   room = s.room ?? 1,
 ) {
   const [cx0, cy0, w0, h0] = s.view,
@@ -2120,7 +2130,11 @@ function frameFor(
     cx = stack ? cx0 : cx0 + ((s.c.right ? -1 : 1) * (fw - w0)) / 2,
     cy = cy0 - (s.c.lift ?? 0) * (stack ? 0.5 : 1),
     // Of the toolkit cube the camera sees the place where it grows, not the pieces that still lie around it.
-    show = (s.groups.length ? poses(0) : posesFor(s)).map(([p]) => p),
+    show = [
+      ...(s.groups.length ? poses(0) : posesFor(s)),
+      // The whole road, not only where the car starts.
+      ...(s.look === "car" && !still ? swept(s) : []),
+    ].map(([p]) => p),
     mid = [0, 1, 2].map((a) => {
       const v = show.map((p) => p[a]);
       return (Math.min(...v) + Math.max(...v)) / 2;
@@ -2176,7 +2190,8 @@ function frameFor(
         const [a, q] = toPx(v3.set(...p)),
           e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
         end = Math.max(end, q + e);
-        if (a - e < x + w / 2) up = Math.max(up, base + 34 - (q - e));
+        if (a - e < x + w / 2 + s.lay.out)
+          up = Math.max(up, base + 34 - (q - e));
       }
       const free = H - (bar || 24) - end;
       // In a low window it starts further to the right and is smaller.
@@ -2206,7 +2221,8 @@ function lean(s, k, v) {
   const part = s.T > 6 && s.lit?.[k]?.has;
   // The shackle needs the room above it.
   if (!part?.size || part.size > 48 || s.look === "lock") return v;
-  const all = posesFor(s).map(([p]) => p),
+  const { x: lx, w: lw, base } = s.lay,
+    all = posesFor(s).map(([p]) => p),
     own = all.filter((_, i) => part.has(i)),
     c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
     [cx, cy, w, h] = s.view,
@@ -2228,7 +2244,8 @@ function lean(s, k, v) {
       let l = 1e9,
         t = 1e9,
         r = -1e9,
-        b = -1e9;
+        b = -1e9,
+        under = 1e9;
       for (const p of all) {
         const [x, y] = toPx(v3.set(...p)),
           e = (0.72 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
@@ -2236,7 +2253,11 @@ function lean(s, k, v) {
         r = Math.max(r, x + e);
         t = Math.min(t, y - e);
         b = Math.max(b, y + e);
+        // What passes below the words stays below them.
+        if (s.c.wide && !stack && x - e < lx + lw / 2 + 20)
+          under = Math.min(under, y - e);
       }
+      if (under < base + 30) break;
       if (r - l > x1 - x0 || b - t > y1 - y0) break;
       const dx = Math.max(0, x0 - l) - Math.max(0, r - x1),
         dy_ = Math.max(0, y0 - t) - Math.max(0, b - y1);
@@ -2394,7 +2415,8 @@ const down_ = [0, -0.7, 0],
     vendor: [1, 0, 0],
     prong: [1, 0, 0],
   },
-  DRIVE = 0.9;
+  // How far the car goes: across the road, or a little nearer on an upright screen.
+  road = () => (stack ? 0.9 : 2);
 const moving = (s) => {
   const fig = FIGS[s.T - 7];
   return fig === "laptop"
@@ -2406,7 +2428,7 @@ const moving = (s) => {
         : fig === "cloud"
           ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
           : fig === "car"
-            ? { on: /./, by: [DRIVE, 0, 0] }
+            ? { on: /./, by: [road(), 0, 0] }
             : s.el.id === "credentials"
               ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
               : null;
@@ -2481,7 +2503,7 @@ function docking(fig, k, dt) {
   driven =
     fig !== "car" || still
       ? 0
-      : driven + (DRIVE * swing() - driven) * (1 - Math.exp(-dt * 5));
+      : driven + (road() * swing() - driven) * (1 - Math.exp(-dt * 5));
 }
 // How far each block is from its place in the finished build. When the build goes, that fades instead of jumping.
 const off = new Float32Array(192);
