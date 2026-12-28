@@ -52,7 +52,8 @@ npm start        # builds dist/index.html and opens it
 
 ```bash
 npx playwright install chromium   # once
-npm run check
+npm run check                     # every check, in about eight minutes
+node checks/all.mjs load story    # only these
 ```
 
 | Check              | What must hold                                                                                                      |
@@ -71,6 +72,8 @@ npm run check
 | `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                 |
 | `checks/other.mjs` | The page in Firefox and in WebKit, the engine of Safari: starts, shows words and builds, opens the menu, no errors  |
 | `checks/look.mjs`  | Takes pictures: `node checks/look.mjs <folder> <desktop, phone, small or WxH> [sections] [wait in ms]`              |
+
+`npm run format` lays out code, styles, text and data the same way everywhere, and `npm run lint` finds names that do not exist or are not used. The files in `src/data` are generated: the scripts in `plan/` write them so that they can be read, and GitHub folds them in reviews.
 
 A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. The checks are not part of CI.
 

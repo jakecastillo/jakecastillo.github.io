@@ -1,0 +1,4 @@
+# Built or drawn, not written.
+dist/
+preview/
+package-lock.json

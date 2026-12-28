@@ -10,7 +10,10 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs --open",
-    "check": "node build.mjs && node checks/even.mjs && node checks/fast.mjs && node checks/touch.mjs && node checks/life.mjs && node checks/frame.mjs && node checks/crew.mjs && node checks/stay.mjs && node checks/read.mjs && node checks/speed.mjs",
+    "check": "node build.mjs && node checks/all.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
     "plan": "node plan/plan.mjs && node plan/direct.mjs"
   },
   "dependencies": {
@@ -19,10 +22,14 @@
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
+    "@eslint/js": "9.39.2",
     "@phosphor-icons/core": "2.1.1",
     "devicon": "2.18.0",
     "esbuild": "0.28.2",
+    "eslint": "9.39.2",
+    "globals": "16.4.0",
     "playwright": "1.63.0",
+    "prettier": "3.9.9",
     "simple-icons": "16.41.0"
   }
 }

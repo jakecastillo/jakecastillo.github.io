@@ -1,7 +1,8 @@
 // Finds an overlap-free route from every build straight to every other one, so fast scrolling never has to queue builds.
 //   node plan/direct.mjs   Splits the search across processes and writes src/data/direct.json.
 import { fork } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.mjs";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { aa, rot, legAt, fallAt, directLeg, poseAt } from "../src/motion.mjs";
@@ -23,10 +24,7 @@ if (!process.send) {
       ),
     );
   const routes = Object.assign({}, ...parts);
-  writeFileSync(
-    new URL("../src/data/direct.json", import.meta.url),
-    JSON.stringify(routes),
-  );
+  await save(new URL("../src/data/direct.json", import.meta.url), routes);
   console.log("routes", Object.keys(routes).length);
   process.exit();
 }

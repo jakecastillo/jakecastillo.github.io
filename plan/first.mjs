@@ -1,6 +1,6 @@
 // The picture shown while the page loads: the first moment of the scene as flat shapes, taken from the scene itself, so that one can turn into the other.
 // Run it on a finished build whenever the first cube, its colours or the camera change: node build.mjs && node plan/first.mjs && node build.mjs
-import { writeFileSync } from "node:fs";
+import { save } from "./save.mjs";
 import { launch, url } from "../checks/page.mjs";
 const b = await launch(),
   p = await b.newPage({ viewport: { width: 1440, height: 860 } });
@@ -128,23 +128,20 @@ const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join(""),
   all = blocks.flatMap((b) => b.sides.flat()),
   [x0, y0] = [0, 1].map((k) => Math.min(...all.map((v) => v[k]))),
   [x1, y1] = [0, 1].map((k) => Math.max(...all.map((v) => v[k])));
-writeFileSync(
-  new URL("../src/data/first.json", import.meta.url),
-  JSON.stringify({
-    grounds,
-    size: [Math.round(x1 - x0), Math.round(y1 - y0)],
-    fills: fills.map((f) => f.map(hex)),
-    blocks: order
-      .map((i) => ({ ...blocks[i], g: grid[i] }))
-      .map(({ g, c, sides }) => ({
-        g,
-        level: Math.round(c[1]),
-        sides: sides.map((q) =>
-          q.map(([x, y]) => [Math.round(x - x0), Math.round(y - y0)]),
-        ),
-      })),
-  }),
-);
+await save(new URL("../src/data/first.json", import.meta.url), {
+  grounds,
+  size: [Math.round(x1 - x0), Math.round(y1 - y0)],
+  fills: fills.map((f) => f.map(hex)),
+  blocks: order
+    .map((i) => ({ ...blocks[i], g: grid[i] }))
+    .map(({ g, c, sides }) => ({
+      g,
+      level: Math.round(c[1]),
+      sides: sides.map((q) =>
+        q.map(([x, y]) => [Math.round(x - x0), Math.round(y - y0)]),
+      ),
+    })),
+});
 console.log(
   `first.json: ${Math.round(x1 - x0)} x ${Math.round(y1 - y0)}`,
   fills.map((f) => f.map(hex)).join(" | "),

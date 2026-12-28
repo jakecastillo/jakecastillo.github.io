@@ -1,7 +1,8 @@
 // Cuts the 4x4x4 cube into 7 connected pieces, one for each group of the toolkit, so that it can be taken apart and put together in the order of the jobs on the page:
 // AI leaves first, then Security, Testing and Cloud, then two of the three groups needed for building. Whatever is left always stands on its own.
 //   node plan/solve.mjs [seed] [seconds] [file]   Reads the groups from puzzle.json and overwrites it (or writes another file); plan.mjs and direct.mjs must run again after it.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.mjs";
 const here = new URL("puzzle.json", import.meta.url),
   { blocks } = JSON.parse(readFileSync(here, "utf8")),
   sizes = blocks.map((b) => b.items.length);
@@ -160,7 +161,4 @@ console.log(
   "\n[piece, direction, pieces loose at that moment]",
   JSON.stringify(seq),
 );
-writeFileSync(
-  process.argv[4] ?? here,
-  JSON.stringify({ blocks, grid, score, seq, last }),
-);
+await save(process.argv[4] ?? here, { blocks, grid, score, seq, last });

@@ -1,5 +1,6 @@
 """Prepares Mona Sans (SIL Open Font License) for the page.
    uv run --with fonttools,brotli,skia-pathops python plan/face.py <folder with MonaSans[wdth,wght].ttf, from github.com/google/fonts/tree/main/ofl/monasans>
+Then run "npm run format", so that the outlines stay readable.
 Writes src/data/text.woff2 (the page font), src/data/sign.woff2 (headings on the plain page) and src/data/letters.json (outlines of the letters that stand in the scene).
 The licence reserves the name "Mona" for the original files, so these changed ones are called Blocks Sans."""
 import json, os, sys
