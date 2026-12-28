@@ -767,7 +767,10 @@ html.live {
 .yr i {
   font-style: normal;
 }
-/* The long name of the present employer has a line of its own. */
+/* The long name of the present employer has a line of its own, open or closed. */
+.live #tenure {
+  display: none;
+}
 .live .slim #current:not(.here) .yr {
   display: none;
 }
@@ -907,6 +910,12 @@ html.live {
 #tag b {
   display: block;
   font-size: 18px;
+}
+/* On phones it stands above the bar with the topics. */
+@media (max-width: 1100px) {
+  .live #say.on {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+  }
 }
 #say.on {
   position: fixed;

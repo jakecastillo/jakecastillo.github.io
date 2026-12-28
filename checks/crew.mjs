@@ -64,6 +64,7 @@ const watch = () => {
     open: [0, 0, 0, 0],
     hole: 0,
     jobs: new Set(),
+    close: 0,
   });
   const step = () => {
     if (window.seen !== o) return;
@@ -90,6 +91,19 @@ const watch = () => {
         o.deep = Math.max(o.deep, d);
       }
     }
+    // Two robots in one place are one lump.
+    if (
+      crew.all.some((m) =>
+        crew.all.some(
+          (q) =>
+            q.n > m.n &&
+            ![m, q].some((r) => r.hidden || r.on || r.fly) &&
+            Math.abs(m.y - q.y) < 0.4 &&
+            Math.hypot(m.x - q.x, m.z - q.z) < 0.6 * crew.big,
+        ),
+      )
+    )
+      o.close++;
     for (const m of crew.all) {
       // A hatch closes behind its robot, whether that is above or below, and never opens in the middle of the words.
       const gap = m.hatch.visible && m.hatch.scale.x > 0.05;
@@ -185,6 +199,8 @@ await together(
           says.push(
             `carried block inside another in ${s.load} looks (up to ${s.deep.toFixed(2)}): ${s.note}`,
           );
+        if (pc(s.close) > 10)
+          says.push(`robots inside each other ${pc(s.close)}%`);
         if (pc(s.body) > 5)
           says.push(`robot inside a block ${pc(s.body)}%: ${s.stuck}`);
         for (const [k, v] of Object.entries(s.out))

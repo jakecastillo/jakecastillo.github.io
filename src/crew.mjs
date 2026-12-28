@@ -571,6 +571,16 @@ export class Crew {
       (n) => a > n[0] - e && a < n[2] + e && b > n[1] - e && b < n[3] + e,
     );
   }
+  // Is it mostly hidden behind another robot?
+  eclipsed(m) {
+    const [a, b] = this.project(this.v.set(m.x, 0.5, m.z)),
+      e = this.size(m.x, m.z);
+    return this.all.some((o) => {
+      if (o === m || o.on || o.hidden) return false;
+      const [x, y] = this.project(this.v.set(o.x, 0.5, o.z));
+      return y > b && Math.abs(x - a) < e * 0.55 && y - b < e * 0.7;
+    });
+  }
   // Would it stand in front of blocks of its own colour?
   alike(m, x, z) {
     const own = this.twins?.[m.n];
@@ -583,14 +593,15 @@ export class Crew {
   }
   // A good place to stand: in full view, off the words, clear of the others and near "x, z".
   // "ok" can rule out parts of the screen, from left to right.
-  spot(m, x, z, far = 0.35, ok = null) {
+  // If nothing is left, a place in front of the part in question is better than none.
+  spot(m, x, z, far = 0.35, ok = null, any = false) {
     let best = -1,
       cost = 1e9;
     for (let c = 0; c < CELLS; c++) {
       if (this.solid[c] || this.veil[c] > 0.5) continue;
       const a = X(c),
         b = Z(c);
-      if (this.named(a, b)) continue;
+      if (!any && this.named(a, b)) continue;
       const own = this.alike(m, a, b) ? 7 : 0;
       let q = Math.hypot(a - x, b - z) * far * 3 + own;
       if (q >= cost) continue;
@@ -604,18 +615,19 @@ export class Crew {
             // Somebody may have been pushed away from where it wanted to be.
             o.job || o.path ? 9 : Math.hypot(a - o.x, b - o.z),
           );
-        if (d < 1.15) q += 50;
+        if (d < 1.4) q += 50;
         const [px, py] = this.project(this.v.set(ox, 0.5, oz)),
           size = this.size(a, b);
         if (Math.abs(px - sx) < size * 0.8 && Math.abs(py - sy) < size * 0.9)
-          q += 9;
+          q += 24;
       }
       if (q < cost) {
         cost = q;
         best = c;
       }
     }
-    return best < 0 ? null : [X(best), Z(best)];
+    if (best < 0) return any ? null : this.spot(m, x, z, far, ok, true);
+    return [X(best), Z(best)];
   }
   size(x, z) {
     const a = this.project(this.v.set(x, 0, z))[1];
@@ -755,8 +767,9 @@ export class Crew {
           z = o.z - m.z,
           d = Math.hypot(x, z);
         if (d >= near) continue;
+        const push = (near - d) * Math.min(1, dt * 9);
+        // Exactly in the same place there is no direction yet.
         if (d < 0.02) [x, z, d] = [Math.cos(m.n), Math.sin(m.n), 1];
-        const push = (near - Math.min(d, near)) * Math.min(1, dt * 9);
         for (const [q, s] of [
           [m, -1],
           [o, 1],
@@ -783,7 +796,11 @@ export class Crew {
             [q.x, q.z] = [a, b];
         }
         // Wedged into each other: whoever is free finds itself another place.
-        if (d < 0.6 * this.big && !this.move && this.ready) {
+        if (
+          Math.hypot(o.x - m.x, o.z - m.z) < 0.7 * this.big &&
+          !this.move &&
+          this.ready
+        ) {
           const q = [m, o].find((r) => !r.job && !r.busy);
           if (q && (q.tight = (q.tight || 0) + dt) > 0.3) {
             q.tight = 0;
@@ -1285,6 +1302,8 @@ export class Crew {
         });
     this.blocks.forEach(([home, turn], id) => {
       if (home[1] > 1.6 || !own[id] || this.fixed?.[id]) return;
+      // The part the words are about stays whole.
+      if (this.topic?.has(id)) return;
       for (const dir of own[id].flatMap((s) => [s, s.map((v) => -v)])) {
         const seen = dir[0] * eye[0] + dir[2] * eye[1];
         if (seen < 0.25) continue;
@@ -1811,9 +1830,8 @@ export class Crew {
     this.next = this.time() + 0.5;
   }
   place() {
-    const spots = [],
-      // In front of the build, as the visitor sees it.
-      c = Math.cos(this.facing),
+    // In front of the build, as the visitor sees it.
+    const c = Math.cos(this.facing),
       s_ = Math.sin(this.facing);
     this.all.forEach((m) => (m.dest = [99, 99]));
     for (const m of this.all) {
@@ -1828,9 +1846,7 @@ export class Crew {
           ]
             .slice(m.n, m.n + 1)
             .map(([x, z]) => [x * c + z * s_, z * c - x * s_])[0],
-        ) || spots[0];
-      if (!s) continue;
-      spots.push(s);
+        ) ?? this.home(m);
       m.dest = s;
       [m.x, m.z] = s;
       m.y = 0;
@@ -1870,7 +1886,11 @@ export class Crew {
         this.veil[cellOf(m.x, m.z)] <= 0.5 &&
         // Out from behind a name, but only once: some builds leave no better place.
         (m.shy === this.zone ||
-          !(this.named(m.x, m.z) || this.alike(m, m.x, m.z))),
+          !(
+            this.named(m.x, m.z) ||
+            this.alike(m, m.x, m.z) ||
+            this.eclipsed(m)
+          )),
       lost = free.find((m) => !seen(m));
     if (lost) {
       const s = this.home(lost);

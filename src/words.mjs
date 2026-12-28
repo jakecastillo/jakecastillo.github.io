@@ -284,6 +284,13 @@ export class Sign {
       if (this.still) b.v = 1;
     }
   }
+  // The scene is taken down. Two signs with the same words would fade them in and out at once when it comes back.
+  drop() {
+    this.live = false;
+    this.lay = null;
+    this.g.visible = false;
+    this.show = 0;
+  }
   leave() {
     if (!this.live) return;
     this.live = false;

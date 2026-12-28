@@ -49,6 +49,11 @@ addEventListener("keydown", (e) => {
   menu(false);
   $("menu").focus();
 });
+let gone = 0;
+// Whoever goes on has read it.
+const hush = () => $("say").classList.remove("on");
+addEventListener("hashchange", hush);
+$("plain").addEventListener("click", hush);
 $("copy").hidden = false;
 $("copy").onclick = async () => {
   try {
@@ -59,7 +64,8 @@ $("copy").onclick = async () => {
     $("say").textContent = "Copy unavailable. Use the email link.";
   }
   $("say").classList.add("on");
-  setTimeout(() => $("say").classList.remove("on"), 2600);
+  clearTimeout(gone);
+  gone = setTimeout(hush, 2600);
 };
 
 // The text page: the menu marks the chapter on screen. The scene does this itself.

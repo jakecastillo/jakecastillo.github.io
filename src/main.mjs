@@ -1847,8 +1847,10 @@ function fill({ s, k, from, to }) {
   const b = s.boards.find((q) => q.entry && q.on && q.entry.at === k),
     l = s.lay;
   let is = "";
+  // Before anybody has scrolled there is nothing to show.
+  if (!s.i && scrollY < 0.06 * H) is = "opacity:0";
   // On the last step it stays full.
-  if (b && b.entry.v > 0.9 && s.n > 1) {
+  else if (b && b.entry.v > 0.9 && s.n > 1) {
     const u = cl((scrollY - from) / (to - from), 0, 1);
     is = `opacity:1;color:${b.inks[1]};width:${l.w}px;transform:translate(${(l.x - l.w / 2).toFixed(1)}px,${(l.foot - l.h + b.y + b.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
   } else if (
@@ -2185,7 +2187,10 @@ const py_ = new Float32Array(64),
   JOB = new Map(
     secs
       .filter((s) => s.groups.length)
-      .map((s) => [s, { has: new Set(ids.filter((i) => !waits(i, s.T))) }]),
+      .map((s) => [
+        s,
+        { has: new Set(ids.filter((i) => s.groups.includes(grid[i]))) },
+      ]),
   ),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
@@ -2548,7 +2553,7 @@ function draw(t) {
     mv.crank += moved_ * s.chapter.n * 4.4;
   }
   if (fig === "lock") clasp();
-  // In the toolkit it is what the cube consists of so far.
+  // In the toolkit it is the groups the words are about.
   const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
     racks =
@@ -2726,14 +2731,7 @@ function draw(t) {
               : null,
         mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
-        off =
-          !now || mine || busy_
-            ? 0
-            : now.rest
-              ? 0.85
-              : s.groups.length || racks
-                ? 0.72
-                : 0.36,
+        off = !now || mine || busy_ ? 0 : now.rest ? 0.85 : racks ? 0.72 : 0.36,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
@@ -3241,6 +3239,7 @@ function signpost(now) {
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
       : topic();
   crew.zone = goal.s.i * 10 + goal.b.k;
+  crew.topic = goal.s.lit[goal.b.k]?.has;
   crew.twins = twins();
   if (!now.length) return;
   // On a phone a name would cover what it names, and the open entry says it already.
@@ -3793,6 +3792,7 @@ function settleDown() {
   S.leg = null;
   S.f = 0;
   for (const f of fx) f.sq = 1;
+  for (const q of signs) q.drop();
   lift.v = drop.v = pop.v = 0;
   Object.assign(apart, openAs(null));
   for (const m of crew.all) {

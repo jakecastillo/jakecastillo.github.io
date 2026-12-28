@@ -345,7 +345,8 @@ const jobs = {
       seen = [];
     for (let k = 0; k < 80; k++) {
       await p.keyboard.press("Tab");
-      await p.waitForTimeout(260);
+      // A new topic is in place after about a quarter of a second.
+      await p.waitForTimeout(400);
       const s = await p.evaluate(() => {
         const e = document.activeElement;
         if (!e || e === document.body) return null;

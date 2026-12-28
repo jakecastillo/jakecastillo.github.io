@@ -29,6 +29,14 @@ const still = async (p, i, what) => {
   await p.waitForTimeout(700);
   const now = await at(p);
   need(now === i, `${what}: section ${i} became ${now}`);
+  // The words have to be there as well, not only the section.
+  const [n, least] = await p.evaluate(() => {
+    const all = [...document.querySelectorAll(".bit.now")].map(
+      (e) => +getComputedStyle(e).opacity,
+    );
+    return test.mode().live ? [all.length, Math.min(...all)] : [1, 1];
+  });
+  need(n && least > 0.99, `${what}: the words of ${i} are not all there`);
 };
 const jobs = {
   // Searching the page has to bring up the section the words are in, with the words visible.
@@ -593,6 +601,15 @@ const jobs = {
       "the scene does not return after printing",
     );
     await still(p, "ai-work", "printing");
+    // To the text page and back, on every topic.
+    for (const i of await p.evaluate(() => test.ids())) {
+      await go(p, i);
+      for (let k = 0; k < 2; k++) {
+        await p.evaluate(() => document.getElementById("plain").click());
+        await p.waitForTimeout(120);
+      }
+      await still(p, i, "text page and back");
+    }
     const f = await open({ ...desk, forcedColors: "active" });
     need(
       !(await f.evaluate(() => test.mode().live)),
