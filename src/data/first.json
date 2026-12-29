@@ -79,10 +79,10 @@
     ["#fbeed7", "#ffffff", "#fff8e9"],
     ["#fe93ae", "#ffb9db", "#ff98bb"],
     ["#ffc540", "#fff555", "#ffcb40"],
-    ["#fd5d3d", "#ff6447", "#ff5e3c"],
+    ["#fd5d3d", "#f76146", "#ff5d3c"],
     ["#389e85", "#48c6a9", "#32a28d"],
     ["#92d9e1", "#a6f6ff", "#86cef5"],
-    ["#9c97c6", "#b1abe0", "#8e8cbf"]
+    ["#9c97c6", "#b1abe0", "#8e8bbf"]
   ],
   "blocks": [
     {

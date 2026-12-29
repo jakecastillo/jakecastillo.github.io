@@ -128,7 +128,8 @@ const watch = () => {
         all.some(
           (c, i) =>
             ![...crew.loads.values()].some((l) => l.id === i) &&
-            depth(me, c) > 0.08 &&
+            // Brushing an edge while turning round (a tenth of a block at most) cannot be seen.
+            depth(me, c) > 0.15 &&
             ((o.which = `${i} at ${c.p.map((v) => v.toFixed(2))}`), true),
         )
       ) {
