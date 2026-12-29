@@ -144,6 +144,81 @@ export function working(name, m, phase) {
   return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
 }
 
+// Builds that tell a story while the visitor scrolls. The way through it is one line, so that it can stop, turn round and run back anywhere: every entry is one long, and before some of them something happens that takes its own time, the pause.
+// "w" is the place on that line. Everything that can be on screen is a function of it, so the planner checks all of it.
+export const PACE = 2.5,
+  // How long the pause before each entry takes, in seconds.
+  PAUSES = {
+    // The light turns down to the boat.
+    lighthouse: [0.7, 0, 0],
+  };
+// The place on the line for a share "u" of entry "k".
+export const wayTo = (fig, k, u) =>
+  k + u + PAUSES[fig].slice(0, k + 1).reduce((t, p) => t + p * PACE, 0);
+// The same the other way round: how far each entry has come, and each pause before it.
+export const taleAt = (fig, w) => {
+  const u = [],
+    held = [];
+  for (const p of PAUSES[fig]) {
+    held.push(p ? cl(w / (p * PACE)) : +(w > 0));
+    w -= p * PACE;
+    u.push(cl(w));
+    w -= 1;
+  }
+  return { u, held };
+};
+// Up, across and down again. "s" is the share of the way across.
+const hop = (a, b, top, v) => {
+    const s = sm((v - 0.25) / 0.5);
+    return {
+      s,
+      p: [
+        a[0] + (b[0] - a[0]) * s,
+        a[1] + (top - a[1]) * sm(v / 0.3) + (b[1] - top) * sm((v - 0.7) / 0.3),
+        a[2] + (b[2] - a[2]) * s,
+      ],
+    };
+  },
+  // The lamp the ray turns about.
+  LAMP = [-2.3, 7.95, 0.2],
+  // Where each requirement goes on the boat, how high it is lifted, and when.
+  NEEDS = {
+    need1: [[0.2, 2.52, 0.2], 3.45, 0.14, 0.38],
+    need2: [[1.2, 2.52, 0.65], 3.62, 0.4, 0.64],
+    need3: [[1.2, 3.52, 0.2], 3.62, 0.66, 0.92],
+  };
+// When each application gets the release, as a share of the last entry.
+export const landsAt = (x) => 0.3 + 0.25 * Math.round((x - 3.4) / 1.2);
+const TALES = {
+  // Requirements become a build on the boat, review puts the crooked one right, and the boat brings it to the applications.
+  lighthouse(tag, p, q, { u, held }, bob) {
+    const sail = 2.36 * sm(u[2]),
+      // It floats once the light is on it.
+      wave = bob * sm(held[0]);
+    if (tag === "ray") {
+      const far = Math.hypot(p[0] - LAMP[0], p[1] - LAMP[1]),
+        a = ((20 + 32 * sm(held[0]) - 11 * sm(u[2])) * Math.PI) / 180;
+      return [
+        [LAMP[0] + far * Math.cos(a), LAMP[1] - far * Math.sin(a), p[2]],
+        aa(0, 0, 1, -a),
+      ];
+    }
+    if (tag === "app")
+      return [[p[0], p[1], p[2] - 0.2 * sm((u[2] - landsAt(p[0])) / 0.12)], q];
+    if (tag === "boat" || tag === "sail")
+      return [[p[0] + sail, p[1] + wave, p[2]], q];
+    const [to, top, from, end] = NEEDS[tag] ?? [];
+    if (!to) return null;
+    const { p: at, s } = hop(p, to, top, cl((u[0] - from) / (end - from)));
+    // This one stands out until the review has seen it.
+    if (tag === "need2") at[2] -= 0.45 * sm((u[1] - 0.56) / 0.12);
+    return [[at[0] + sail, at[1] + wave * s, at[2]], q];
+  },
+};
+// Where a block of the finished build is at "t" of its story, or nothing if it never moves. "bob" is how high the water lifts what floats, from 0 to 0.14.
+export const story = (fig, tag, [p, q], t, bob = 0) =>
+  TALES[fig](tag, p, q, t, bob);
+
 // A direct route: the same recorded fall as usual, then a lift from that rubble into any later build.
 export function directLeg(F, target, r) {
   const rub = [...Array(64).keys()].map((i) => fallAt(F, i, 1)),

@@ -1,4 +1,4 @@
-// What the scenes say, not only that they move: a change that fails its check does not ship, the AI result gets its tick once somebody has looked, the first break is the loudest, and the last build shows that it is made of the same tools.
+// What the scenes say, not only that they move: a change that fails its check does not ship, the AI result gets its tick once somebody has looked, the requirements become the release on the boat, the first break is the loudest, and the last build shows that it is made of the same tools.
 import { launch, url, together, warp } from "./page.mjs";
 const kinds = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -10,7 +10,169 @@ const kinds = {
   },
   b = await launch(),
   bad = [];
+// Goes to a share of an entry and lets everything come to rest there.
+const stand = (p, id, k, part, n = 260) =>
+  p.evaluate(
+    ([id, k, part, n]) => {
+      const s = test.secs.find((s) => s.el.id === id).steps[k];
+      scrollTo(0, s.from + (s.to - s.from) * part);
+      skip(n, () => {});
+      // Every block of a part of the build, as [x, y, z], and its sign.
+      test.blocks = (fig, tag) =>
+        test
+          .part(fig, tag)
+          .map((i) => ({
+            at: [...test.data.slice(i * 4, i * 4 + 3)],
+            sign: test.sign_(i),
+            light: test.data[512 + i * 4],
+          }))
+          .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
+    },
+    [id, k, part, n],
+  );
+// Straight to the last entry of a section: its story is played, not skipped, and does not take long. "seen" is looked at in every picture.
+const hurry = async (p, say, { from, id, seen, most }) => {
+  await stand(p, from, 0, 0.3);
+  const o = await p.evaluate(
+    ([id, seen]) => {
+      const { steps } = test.secs.find((s) => s.el.id === id),
+        q = steps.at(-1),
+        look = new Function(`return ${seen}`)(),
+        out = { up: 0, end: 0, n: 0 };
+      scrollTo(0, q.from + (q.to - q.from) * 0.98);
+      skip(700, () => {
+        if (test.goal.b !== q || test.busy() || test.S.T !== test.goal.T)
+          return;
+        out.n++;
+        if (look()) out.up++;
+        if (!out.end && test.settled()) out.end = out.n;
+      });
+      return out;
+    },
+    [id, String(seen)],
+  );
+  if (o.up < 6) say(`${id}: whoever jumps to its end does not see its story`);
+  if (!o.end || o.end > most * 60)
+    say(`${id}: its story takes ${o.end} pictures after a jump to its end`);
+  return `${id} told in ${(o.end / 60).toFixed(1)} s, ${o.up} pictures of it`;
+};
+// Slowly over every border between two entries, there and back: no block may jump.
+const borders = async (p, say, id) => {
+  let most = 0;
+  for (const [k, way] of [
+    [1, 1],
+    [1, -1],
+    [2, 1],
+    [2, -1],
+  ]) {
+    await stand(p, id, way > 0 ? k - 1 : k, way > 0 ? 0.8 : 0.2);
+    const far = await p.evaluate(
+      ([id, k, way]) => {
+        const y = test.secs.find((s) => s.el.id === id).steps[k].from,
+          held = () => new Set([...test.crew.loads.values()].map((l) => l.id));
+        let was = null,
+          had = new Set(),
+          far = 0,
+          n = 0;
+        skip(160, () => {
+          const at = test.data.slice(0, 256),
+            has = held();
+          if (was)
+            for (let i = 0; i < 64; i++)
+              if (!has.has(i) && !had.has(i))
+                far = Math.max(
+                  far,
+                  Math.hypot(
+                    ...[0, 1, 2].map((a) => at[i * 4 + a] - was[i * 4 + a]),
+                  ),
+                );
+          was = at;
+          had = has;
+          scrollTo(0, y + way * Math.min(90, ++n - 90));
+        });
+        return far;
+      },
+      [id, k, way],
+    );
+    most = Math.max(most, far);
+  }
+  if (most > 0.15)
+    say(`${id}: a block jumps ${most.toFixed(2)} at the border of two entries`);
+};
+const near = (a, b, by = 0.01) => a.every((v, i) => Math.abs(v - b[i]) < by);
 const parts = {
+  async boat(p, say, kind) {
+    const all = () =>
+      p.evaluate(() => {
+        const o = {};
+        for (const t of ["boat", "sail", "need1", "need2", "need3", "app"])
+          o[t] = test.blocks("lighthouse", t);
+        return { ...o, file: test.blocks("lighthouse", "bandA") };
+      });
+    await stand(p, "lead-work", 0, 0.01, 400);
+    const start = await all();
+    if (start.need3[0].at[0] > -2 || start.need2[0].at[2] < 1.4)
+      say("the requirements do not lie at the foot of the tower");
+    await stand(p, "lead-work", 0, 0.99);
+    const built = await all(),
+      // How high the stair is over each block of the hull.
+      over = built.boat.map(
+        ({ at: [x] }) =>
+          [...built.sail, ...built.need1, ...built.need2, ...built.need3]
+            // The crooked one leans out, but stands over the same block.
+            .filter(({ at }) => Math.abs(at[0] - x) < 0.1).length,
+      );
+    if (`${over}` !== "1,2,3,0,0") say(`the boat carries ${over}`);
+    if (built.need2[0].at[2] - built.sail[0].at[2] < 0.4)
+      say("nothing stands out before the review");
+    await stand(p, "lead-work", 1, 0.6);
+    const mid = await all();
+    if (mid.need2[0].sign !== "x") say("the review finds nothing");
+    await stand(p, "lead-work", 1, 0.99);
+    const seen = await all(),
+      load = [...seen.sail, ...seen.need1, ...seen.need2, ...seen.need3];
+    if (load.some((b) => b.sign !== "check"))
+      say(`after the review the signs are ${load.map((b) => b.sign)}`);
+    if (load.some((b) => Math.abs(b.at[2] - seen.sail[0].at[2]) > 0.01))
+      say("a block still stands out after the review");
+    const floors = seen.file
+      .filter((b) => b.sign === "file-text")
+      .map((b) => b.at[1].toFixed(1))
+      .sort();
+    if (`${floors}` !== "1.5,3.5,5.5") say(`documents on floors ${floors}`);
+    await stand(p, "lead-work", 2, 0.03);
+    const wait = await all();
+    await stand(p, "lead-work", 2, 0.99);
+    const end = await all();
+    for (const [i, b] of end.app.entries()) {
+      if (Math.abs(b.at[2] - 1.3) > 0.01)
+        say(`application ${i + 1} does not take the release`);
+      if (Math.abs(b.light - wait.app[i].light) < 0.02)
+        say(`application ${i + 1} is not lit by the release`);
+    }
+    if (Math.abs(end.boat[0].at[0] - start.boat[0].at[0] - 2.36) > 0.01)
+      say("the boat does not reach the applications");
+    await stand(p, "lead-work", 0, 0.01);
+    const again = await all();
+    for (const t in start)
+      for (const [i, b] of start[t].entries()) {
+        const { at } = again[t][i];
+        // The boat goes up and down with the water.
+        if (!near([b.at[0], b.at[2]], [at[0], at[2]]))
+          say(`${t} ${i} is not back in its place`);
+      }
+    await borders(p, say, "lead-work");
+    return `${kind}: ${await hurry(p, say, {
+      from: "security",
+      id: "lead-work",
+      seen: () =>
+        ["need1", "need2", "need3"].some((t) => {
+          const [i] = test.part("lighthouse", t);
+          return test.data[i * 4 + 1] > 2.9 && test.data[i * 4] < 0.9;
+        }),
+      most: 2.2,
+    })}`;
+  },
   async gate(p, say) {
     const seen = await p.evaluate(() => {
       test.go("delivery");

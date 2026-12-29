@@ -110,10 +110,13 @@ export const paint = {
     glow: ["#ffd84d", 0.5],
     roof: ["#2b2b3a", 0],
     ray: ["#ffe88a", 0.12],
-    boatA: ["#1f9a86", 0],
-    sailA: ["#fffdf8", 0],
-    boatB: ["#1f9a86", 0],
-    sailB: ["#fffdf8", 0],
+    boat: ["#1f9a86", 0],
+    sail: ["#fffdf8", 0],
+    // The requirements: what is built of them on the boat is as white as the sail.
+    need1: ["#fffdf8", 0],
+    need2: ["#fffdf8", 0],
+    need3: ["#fffdf8", 0],
+    app: ["#2b2b3a", 0],
   },
   stairs: {
     s0: ["#ffc233", 0],

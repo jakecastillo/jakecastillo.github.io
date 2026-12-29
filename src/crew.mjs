@@ -1785,8 +1785,7 @@ export class Crew {
       Math.max(0, y - 0.6) * 2 -
       (x * Math.sin(this.facing) + z * Math.cos(this.facing)) * 0.5;
     return [...this.topic]
-      .map((i) => this.blocks[i]?.[0])
-      .filter(Boolean)
+      .map((i) => this.now(i))
       .reduce((a, b) => (cost(b) < cost(a) ? b : a));
   }
   // Goes there, looks up at it, knocks, and points it out to the visitor.

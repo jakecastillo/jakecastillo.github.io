@@ -42,6 +42,8 @@ npm start        # builds dist/index.html and opens it
 
 **Physics** runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates the motion exactly, in a minute or two, and reports any moment where two blocks overlap.
 
+**Stories** are what a finished build does while the visitor scrolls through its entries. The whole way through one is a single line, so it can stop, turn round and run back anywhere, and nothing jumps at the border of two entries. `story()` in `src/motion.mjs` says where each block is at any point of it, and the planner checks all of it before it plans anything else. When the topic changes, the story runs back the same way before the build falls.
+
 **Sections** each own one screen of scrolling, but are three screens tall and overlap, so the active one always stands still. The words change half-way between two sections. Words that are not on screen wait at the place where their section begins, so the browser's own search lands on the right one.
 
 **Your place** is kept in the history entry, not left to the browser: the scene and the plain page have different lengths, and reloading, going back, rotating, printing and "Text only" should all keep you where you were.

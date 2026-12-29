@@ -3,7 +3,19 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { readFileSync } from "node:fs";
 import { save } from "./save.mjs";
-import { aa, qm, rot, poseAt, legAt, fallAt, working } from "../src/motion.mjs";
+import {
+  aa,
+  qm,
+  rot,
+  poseAt,
+  legAt,
+  fallAt,
+  working,
+  PAUSES,
+  wayTo,
+  taleAt,
+  story,
+} from "../src/motion.mjs";
 await RAPIER.init();
 const P = JSON.parse(readFileSync(new URL("puzzle.json", import.meta.url))),
   DIR = [
@@ -300,6 +312,25 @@ for (const [k, f] of Object.entries(FIG)) {
         .slice(0, 5),
     );
 }
+// The stories the finished builds tell, from the first moment to the last, on calm water and on the highest wave. Blocks stay 0.015 apart.
+size(0.4975);
+for (const fig of Object.keys(PAUSES)) {
+  const end = wayTo(fig, 2, 1),
+    N = Math.ceil(end * 3000);
+  for (const bob of [0, 0.07, 0.14])
+    for (let n = 0; n <= N; n++) {
+      const t = taleAt(fig, (end * n) / N),
+        c = clash((i) => {
+          const { p, q, t: tag } = FIG[fig][i];
+          return story(fig, tag, [p, q], t, bob) ?? [p, q];
+        });
+      if (!c) continue;
+      console.log("STORY OVERLAPS", fig, c, JSON.stringify(t));
+      process.exit(1);
+    }
+  console.log(fig, "tells its story, moments checked:", 3 * (N + 1));
+}
+size(0.496);
 const M = {
   grid: P.grid,
   home,

@@ -636,6 +636,26 @@ const jobs = {
         `reduced motion: section ${i} is not built at once`,
       );
     }
+    // A story shows the picture of the place one has scrolled to, without the way there.
+    for (const [id, k, part] of [
+      ["lead-work", 0, 0.5],
+      ["lead-work", 2, 0.4],
+      ["lead-work", 1, 0.8],
+    ]) {
+      const u = await p.evaluate(
+        async ([id, k, part]) => {
+          const s = test.secs.find((s) => s.el.id === id).steps[k];
+          scrollTo(0, s.from + (s.to - s.from) * part);
+          for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame);
+          return test.tale().u;
+        },
+        [id, k, part],
+      );
+      need(
+        u.every((v, n) => Math.abs(v - (n < k ? 1 : n > k ? 0 : part)) < 0.01),
+        `reduced motion: ${id}, entry ${k + 1} at ${part} shows ${u}`,
+      );
+    }
   },
   async bare() {
     for (const [name, options] of [

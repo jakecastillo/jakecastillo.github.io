@@ -125,6 +125,31 @@ const lane = (kind, part, of) => async () => {
           for (const [i, j, e] of window.deep()) out.push({ k, f, i, j, e });
         }
       }
+      // Where a story has moved the blocks far from their places, they go back before the build falls. Looked at in every picture.
+      if (id === "lead-work") {
+        const f = "on leaving";
+        test.go(test.ids()[test.ids().indexOf(id) - 1]);
+        let was = null,
+          fell = false;
+        skip(30, () => {
+          const { S, data } = test;
+          // They have to be there when it begins to fall.
+          if (S.f && !fell)
+            for (let i = 0; i < 64; i++)
+              if (
+                [0, 1, 2].some(
+                  (a) => Math.abs(data[i * 4 + a] - was[i * 4 + a]) > 0.5,
+                )
+              )
+                out.push({ k: n - 1, f, i, j: -1, e: 1 });
+          fell ||= S.f > 0;
+          was = data.slice(0, 256);
+          if (fell) return;
+          moments++;
+          for (const [i, j, e] of window.deep())
+            out.push({ k: n - 1, f, i, j, e });
+        });
+      }
       return { out, moments };
     }, id);
     sum.moments += got.moments;
@@ -137,7 +162,9 @@ const lane = (kind, part, of) => async () => {
     }
     for (const [key, o] of pairs)
       bad.push(
-        `${kind}, ${id}, step ${o.k + 1} at ${Math.round(o.f * 100)} %: blocks ${key} are ${o.e.toFixed(2)} deep in each other`,
+        o.j < 0
+          ? `${kind}, ${id}: block ${o.i} is not in its place when the build falls`
+          : `${kind}, ${id}, step ${o.k + 1} ${o.f >= 0 ? `at ${Math.round(o.f * 100)} %` : o.f}: blocks ${key} are ${o.e.toFixed(2)} deep in each other`,
       );
   }
   await p.close();
