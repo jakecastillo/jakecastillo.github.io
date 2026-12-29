@@ -1078,14 +1078,35 @@ export class Crew {
           !this.move &&
           this.ready
         ) {
-          const q = [m, o].find((r) => !r.job && !r.busy);
-          if (q && (q.tight = (q.tight || 0) + dt) > 0.3) {
-            q.tight = 0;
-            const s = this.spot(q, q.x, q.z);
-            if (s) q.job = this.walk(q, ...s, { easy: true });
-          }
+          const q = [m, o].find((r) => this.idles(r));
+          if (q) this.budge(q, dt);
         }
       }
+    // Called away on its way past a block, somebody can come to a halt half inside it.
+    if (this.move || !this.ready) return;
+    for (const m of loose)
+      if (
+        this.idles(m) &&
+        this.blocks.some(
+          ([p]) =>
+            p[1] < 1.2 &&
+            Math.hypot(p[0] - m.x, p[2] - m.z) < 0.35 + 0.3 * this.big,
+        )
+      )
+        this.budge(m, dt);
+  }
+  // Stands about with nothing to do, or only looks at something.
+  idles(m) {
+    return !m.busy && !m.load && (!m.job || (m.job.light && !(m.gait > 0.1)));
+  }
+  // Stuck for a moment: it finds itself another place.
+  budge(m, dt) {
+    if ((m.tight = (m.tight || 0) + dt) <= 0.3) return;
+    m.tight = 0;
+    const s = this.spot(m, m.x, m.z);
+    if (!s) return;
+    if (m.job) this.stop(m);
+    m.job = this.walk(m, ...s, { easy: true });
   }
   *face(m, x, z) {
     m.want = Math.atan2(x - m.x, z - m.z);
@@ -1948,6 +1969,8 @@ export class Crew {
   }
   // A place right next to the part from which it can be shown with a pennant. None at all where the pennant would cover a word, a name or a sign.
   beside(m, p) {
+    // The topic can go away while somebody is still posted.
+    if (!this.topic?.size) return null;
     const part = [...this.topic].map((i) => this.blocks[i][0]),
       mask = this.mask;
     let best = null,
@@ -1978,7 +2001,8 @@ export class Crew {
   }
   // Goes there, looks up at it, knocks, and points it out to the visitor. Next to the part of an open card it stays.
   *tend(m, p) {
-    const post = this.hue && this.beside(m, p),
+    const { zone } = this,
+      post = this.hue && this.beside(m, p),
       s =
         post ||
         this.spot(
@@ -1990,6 +2014,8 @@ export class Crew {
     if (!s) return;
     yield* this.walk(m, ...s, { pace: 5, easy: true });
     if (post) {
+      // Another entry is open by now, so the pennant would be for the wrong part.
+      if (this.zone !== zone) return;
       // Somebody was in the way: whoever is nearest then tries again.
       if (Math.hypot(post[0] - m.x, post[1] - m.z) > 1) {
         yield* this.wait(0.8);
@@ -2038,7 +2064,11 @@ export class Crew {
   *keep(m, p, at) {
     const { zone } = this,
       here = () =>
-        this.zone === zone && !this.move && !this.guest && !this.hands;
+        this.zone === zone &&
+        this.topic &&
+        !this.move &&
+        !this.guest &&
+        !this.hands;
     for (let t = 0, calm = 0; here();) {
       const to = Math.atan2(p[0] - m.x, p[2] - m.z),
         up = t % 4 > 3.4,
