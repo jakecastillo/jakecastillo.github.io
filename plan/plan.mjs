@@ -138,16 +138,18 @@ export const FIG = {
   ],
   car: drawn("car"),
 };
-// Two banks that are simply there, a deck between two gates, and a middle that nothing holds up from below.
+// Two banks that are simply there, a deck between two gates, and a pier under its middle that is only assumed to hold it.
 FIG.bridge = [
   ...[-5.5, 4.5].flatMap((x) => box(x, 0, -0.5, 2, 2, 2, "bank")),
-  ...box(-5.5, 2.02, -0.5, 12, 1, 2, "deck").map((b) => ({
+  ...box(-4.5, 2.02, -0.5, 10, 1, 2, "deck").map((b) => ({
     ...b,
     t:
       Math.abs(b.p[0]) < 2
         ? "span"
         : Math.abs(b.p[0]) === 3.5
-          ? "swap"
+          ? b.p[0] > 0
+            ? "swapA"
+            : "swapB"
           : "deck",
   })),
   ...[-2.5, 2.5].flatMap((x) => [
@@ -155,6 +157,12 @@ FIG.bridge = [
     ...box(x, 5.02, -0.51, 1, 1, 1, "tower"),
     ...box(x, 5.02, 0.51, 1, 1, 1, "tower"),
   ]),
+  // Front and back, each the upper one first: this is how they are taken away.
+  ...["A", "B", "C", "D"].map((n, k) => ({
+    p: [0, k % 2 ? 0.5 : 1.5, k < 2 ? 0.5 : -0.5],
+    q: I,
+    t: "pier" + n,
+  })),
 ];
 // A table for two.
 FIG.table = drawn("table");

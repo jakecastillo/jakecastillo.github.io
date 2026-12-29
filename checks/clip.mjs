@@ -126,7 +126,7 @@ const lane = (kind, part, of) => async () => {
         }
       }
       // Where a story has moved the blocks far from their places, they go back before the build falls. Looked at in every picture.
-      if (id === "lead-work") {
+      if (["lead-work", "approach"].includes(id)) {
         const f = "on leaving";
         test.go(test.ids()[test.ids().indexOf(id) - 1]);
         let was = null,

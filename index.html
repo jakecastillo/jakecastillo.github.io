@@ -642,8 +642,8 @@
     <section
       id="approach"
       data-b="bridge"
-      data-notes="0|bank|the constraints;1|span|the riskiest part;2|swap|the reason, written down"
-      data-signs="0|bank|ruler,ruler;1|span|warning,flask,warning;2|swap|file-text,file-text"
+      data-notes="0|bank|the constraints;0|pierA pierB|an assumption;1|pierB pierD|the test;1|span|the riskiest part;2|swapA|the reason, written down"
+      data-signs="0|bank|ruler,ruler;0|pierA pierB pierC pierD|question|all;1,2|pierB pierD|barbell|all;1|span|warning,warning,flask,flask,flask,flask,warning,warning|all;2|swapA swapB|file-text|all"
     >
       <span class="was" id="person"></span>
       <div class="in">
@@ -652,21 +652,26 @@
           <p class="label">{icon:compass}Three rules</p>
           <div class="fact" data-at="1" data-paint="bridge bank">
             <h3>Find the constraints.</h3>
-            <p class="bit" data-at="1" data-only data-lit="bank">
+            <p
+              class="bit"
+              data-at="1"
+              data-only
+              data-lit="bank pierA pierB pierC pierD"
+            >
               I separate the real constraints from assumptions before committing
               to a design.
             </p>
           </div>
           <div class="fact" data-at="1" data-paint="bridge span">
             <h3>Prove the unknown.</h3>
-            <p class="bit" data-at="2" data-only data-lit="span">
+            <p class="bit" data-at="2" data-only data-lit="span pierB pierD">
               I test the riskiest integration or behavior early, while it’s
               still cheap to change direction.
             </p>
           </div>
-          <div class="fact" data-at="1" data-paint="bridge swap">
+          <div class="fact" data-at="1" data-paint="bridge swapA">
             <h3>Build to be changed.</h3>
-            <p class="bit" data-at="3" data-only data-lit="swap">
+            <p class="bit" data-at="3" data-only data-lit="swapA swapB">
               I want the next person to understand why a choice was made, as
               well as how the code works.
             </p>

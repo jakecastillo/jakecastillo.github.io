@@ -146,11 +146,14 @@ export function working(name, m, phase) {
 
 // Builds that tell a story while the visitor scrolls. The way through it is one line, so that it can stop, turn round and run back anywhere: every entry is one long, and before some of them something happens that takes its own time, the pause.
 // "w" is the place on that line. Everything that can be on screen is a function of it, so the planner checks all of it.
-export const PACE = 2.5,
+// So many entries a second at most, or a block would be in its new place before anybody has seen it go.
+export const PACE = 1.25,
   // How long the pause before each entry takes, in seconds.
   PAUSES = {
     // The light turns down to the boat.
     lighthouse: [0.7, 0, 0],
+    // The load slides up to the gate; the first section comes out a little.
+    bridge: [0, 0.6, 0.35],
   };
 // The place on the line for a share "u" of entry "k".
 export const wayTo = (fig, k, u) =>
@@ -187,6 +190,36 @@ const hop = (a, b, top, v) => {
     need2: [[1.2, 2.52, 0.65], 3.62, 0.4, 0.64],
     need3: [[1.2, 3.52, 0.2], 3.62, 0.66, 0.92],
   };
+// Where the blocks of the pier are set aside, and when: they are taken out to their own side, over the bridge, and in again at its left end.
+const ASIDE = {
+    pierA: [[-5.5, 2.52, 0.5], 0.2],
+    pierB: [[-5.5, 3.54, 0.5], 0.46],
+    pierC: [[-5.5, 2.52, -0.5], 0.31],
+    pierD: [[-5.5, 3.54, -0.5], 0.62],
+  },
+  // This long each: one at the front, one at the back, and again.
+  LONG = 0.26,
+  aside = (a, b, v) => {
+    const far = Math.sign(a[2]) * 2.75,
+      // Only just higher than where it goes: the words are not far above.
+      high = b[1] + 0.3;
+    return [
+      a[0] + (b[0] - a[0]) * sm((v - 0.4) / 0.25),
+      a[1] +
+        (high - a[1]) * sm((v - 0.2) / 0.2) +
+        (b[1] - high) * sm((v - 0.85) / 0.15),
+      a[2] + (far - a[2]) * sm(v / 0.2) + (b[2] - far) * sm((v - 0.65) / 0.2),
+    ];
+  },
+  // How far the test load is across, and how far the span gives way under it.
+  loadAt = ({ u, held }) => 7 * u[1] - 5.5 + 3 * sm(held[1]),
+  sag = (x) =>
+    Math.abs(x) < 1.5 ? 0.36 * Math.cos((Math.PI * x) / 3) ** 2 : 0;
+// When such a block is right above the place where it is set down.
+export const asideAt = (tag) => ASIDE[tag][1] + LONG * 0.85;
+// When the load is in the middle of the span, and when it is off it, as shares of its entry.
+export const MIDDLE = 2.5 / 7,
+  ACROSS = 4 / 7;
 // When each application gets the release, as a share of the last entry.
 export const landsAt = (x) => 0.3 + 0.25 * Math.round((x - 3.4) / 1.2);
 const TALES = {
@@ -213,6 +246,37 @@ const TALES = {
     // This one stands out until the review has seen it.
     if (tag === "need2") at[2] -= 0.45 * sm((u[1] - 0.56) / 0.12);
     return [[at[0] + sail, at[1] + wave * s, at[2]], q];
+  },
+  // The assumption is pulled out from under the span, a load tests the span, and the sections come out one after the other.
+  bridge(tag, p, q, t) {
+    const { u, held } = t,
+      out = (from, long) =>
+        1.7 * Math.sin(Math.PI * cl((u[2] - from) / long)) ** 2;
+    if (tag === "span") return [[p[0], p[1] - sag(loadAt(t)), p[2]], q];
+    // It is out a little already when its entry begins.
+    if (tag === "swapA")
+      return [
+        [
+          p[0],
+          p[1],
+          p[2] + Math.max(out(0, 0.48), u[2] < 0.24 ? 0.6 * sm(held[2]) : 0),
+        ],
+        q,
+      ];
+    if (tag === "swapB") return [[p[0], p[1], p[2] + out(0.5, 0.46)], q];
+    const [to, from] = ASIDE[tag] ?? [];
+    if (!to) return null;
+    const at = aside(p, to, cl((u[0] - from) / LONG)),
+      // A knock runs through the bridge, and only this gives.
+      knock = cl(u[0] / 0.2);
+    at[0] += 0.07 * Math.sin(6 * Math.PI * knock) * Math.sin(Math.PI * knock);
+    // The two upper ones are the load.
+    if (to[1] > 3 && t.u[0] === 1) {
+      const x = loadAt(t);
+      at[0] = x;
+      at[1] -= sag(x);
+    }
+    return [at, q];
   },
 };
 // Where a block of the finished build is at "t" of its story, or nothing if it never moves. "bob" is how high the water lifts what floats, from 0 to 0.14.

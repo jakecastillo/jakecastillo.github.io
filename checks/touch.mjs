@@ -641,6 +641,8 @@ const jobs = {
       ["lead-work", 0, 0.5],
       ["lead-work", 2, 0.4],
       ["lead-work", 1, 0.8],
+      ["approach", 1, 0.5],
+      ["approach", 2, 0.3],
     ]) {
       const u = await p.evaluate(
         async ([id, k, part]) => {

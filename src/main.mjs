@@ -15,6 +15,9 @@ import {
   wayTo,
   taleAt,
   landsAt,
+  asideAt,
+  MIDDLE,
+  ACROSS,
   story,
   seats,
   rowAt,
@@ -1979,6 +1982,8 @@ function finish() {
         : fig === "table"
           ? new Set([LETTER])
           : null;
+  // Nor one that something stands on at the beginning or the end of an entry.
+  if (PAUSES[fig]) for (const i of bearing(s)) go.add(i);
   crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
   // Nor a block that carries a sign, now or in the next step: it would be missing then.
   const due = new Map();
@@ -2492,6 +2497,7 @@ function frameFor(
       ...(s.groups.length ? poses(0) : posesFor(s)),
       // The whole road, not only where the car starts.
       ...((s.look === "car" && !still) || s.look === "laptop" ? swept(s) : []),
+      ...raised(s),
     ].map(([p]) => p),
     mid = [0, 1, 2].map((a) => {
       const v = show.map((p) => p[a]);
@@ -2594,7 +2600,7 @@ function lean(s, k, v) {
   // The shackle needs the room above it.
   if (!part?.size || part.size > 48 || s.look === "lock") return v;
   const { x: lx, w: lw, base } = s.lay,
-    front = s.look === "laptop" && k === 1 ? swept(s) : [],
+    front = s.look === "laptop" && k === 1 ? swept(s) : raised(s),
     all = [...posesFor(s), ...front].map(([p]) => p),
     own = all.filter((_, i) => part.has(i)),
     c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
@@ -2830,13 +2836,15 @@ const moving = (s) => {
       ? { on: /chairR/, by: [1, 0, 0] }
       : fig === "lighthouse"
         ? { on: /ray|boat|sail|need|app/ }
-        : fig === "cloud"
-          ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
-          : fig === "car"
-            ? { on: /./, by: [road(), 0, 0] }
-            : s.el.id === "credentials"
-              ? { on: /./, by: [0, 0.25, OUT], only: s.lit[0]?.has }
-              : null;
+        : fig === "bridge"
+          ? { on: /pier|span|swap/ }
+          : fig === "cloud"
+            ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
+            : fig === "car"
+              ? { on: /./, by: [road(), 0, 0] }
+              : s.el.id === "credentials"
+                ? { on: /./, by: [0, 0.25, OUT], only: s.lit[0]?.has }
+                : null;
 };
 // The blocks that do so.
 const parting = (s) => {
@@ -2875,6 +2883,30 @@ const told = (fig, i, t, bob) =>
         }
       return [...spots.values()];
     })());
+// The blocks that others are set down on in a story.
+const bearing = (s) => {
+  const moves = [...parting(s)],
+    tops = [0, 1, 2, 3].flatMap((k) =>
+      moves.map(
+        (i) =>
+          told(s.look, i, taleAt(s.look, k ? wayTo(s.look, k - 1, 1) : 0))[0],
+      ),
+    );
+  return ids.filter((i) => {
+    const [[x, y, z]] = poseAt(M, s.T, i);
+    return tops.some(
+      ([a, b, c]) =>
+        Math.abs(b - y - 1) < 0.1 && Math.hypot(a - x, c - z) < 0.8,
+    );
+  });
+};
+// Beside the words the blocks that are set aside at the end of the bridge need room for the last bit of their way, right below the cards. On a phone there is enough.
+const raised = (s) =>
+  s.look === "bridge" && !stack
+    ? ["pierB", "pierD"].map((t) =>
+        told("bridge", M.tags.bridge.indexOf(t), taleAt("bridge", asideAt(t))),
+      )
+    : [];
 const swept = (s) => {
   // The stacks become a cube again where the cube was, so nobody stands there.
   if (s.rows) return poses(0);
@@ -2922,8 +2954,8 @@ function tell(fig, k, u, go, dt) {
   if (!PAUSES[fig]) return;
   tale.to = wayTo(fig, k, u);
   const gap = tale.to - tale.w,
-    // Whoever has jumped ahead sees it all in short, but sees it.
-    most = PACE * dt * (Math.abs(gap) > 1 ? 1.5 : 1);
+    // Whoever has jumped ahead sees it all in short, and the last entry in full.
+    most = PACE * dt * Math.max(1, Math.abs(gap));
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
   else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
 }
@@ -3018,13 +3050,6 @@ function act(fig, i, p, q, k) {
     // One button after the other goes down and comes back.
     const at = cl(pull() * 3 - (Math.round(p[0]) + 1));
     p[1] -= 0.22 * k * Math.sin(Math.PI * at) ** 2;
-  } else if (tag === "span") {
-    // The middle is loaded and gives way a little.
-    p[1] -= 0.26 * swing() * k;
-  } else if (tag === "swap") {
-    // One section after the other is lifted out and put back, and the bridge stands.
-    const at = Math.sin(Math.PI * cl(swing() * 2 - (p[0] > 0 ? 0 : 1)));
-    p[1] += 1.5 * Math.max(0, at) ** 2 * k;
   }
 }
 const m4 = new T.Matrix4(),
@@ -3365,7 +3390,7 @@ function draw(t) {
       found = row === 3 && fails(wk);
     }
   // Stories go on until their build really falls.
-  const tale_ = tale.w && PAUSES[stood] && taleAt(stood, tale.w),
+  const tale_ = PAUSES[stood] && taleAt(stood, tale.w),
     bob = 0.07 * (1 + Math.sin(time * 1.7));
   const falling = flying && f < FALL && f > was;
   was = f;
@@ -3414,7 +3439,7 @@ function draw(t) {
         slip(p0, q, sent.v).forEach((v, n) =>
           n ? (q = v) : pp.splice(0, 3, ...v),
         );
-      const now = tale_ && told(stood, i, tale_, bob);
+      const now = tale.w && tale_ && told(stood, i, tale_, bob);
       if (now) {
         pp.splice(0, 3, ...now[0]);
         q = now[1];
@@ -4239,6 +4264,25 @@ const inRow = (fig, tag, a = 0) => {
           APP,
         ]),
     ],
+    bridge: [
+      () => {
+        const bank = inRow("bridge", "bank"),
+          at = (i) => poseAt(M, S.T, i)[0][0];
+        return [
+          // The knock runs through the real constraints, and they stand.
+          ...bank.map((i) => [i, at(i) < 0 ? 0.03 : 0.17, wish[i]]),
+          // Nothing holds the middle from below any more.
+          ...inRow("bridge", "span").map((i) => [i, 0.9, WARN, -1]),
+        ];
+      },
+      () =>
+        inRow("bridge", "span").flatMap((i) => [
+          // It gives way under the load, and it holds.
+          [i, MIDDLE, wish[i]],
+          [i, ACROSS, PASS, wish[i]],
+        ]),
+      () => [],
+    ],
   };
 let marked_ = { of: null, all: [] };
 function mark_(fig, k, u) {
@@ -4783,17 +4827,21 @@ function place_(now, ahead) {
               : a,
           ),
           mx = x + w / 2,
-          my = y + h / 2;
-        for (const c of signs)
-          if (!own.includes(c)) {
+          my = y + h / 2,
+          aside = (c) => {
             const l2 = (ex - mx) ** 2 + (ey - my) ** 2 || 1,
               u = cl(((c[0] - mx) * (ex - mx) + (c[1] - my) * (ey - my)) / l2);
-            if (
-              Math.hypot(c[0] - mx - u * (ex - mx), c[1] - my - u * (ey - my)) <
-              c[2] * 0.6
-            )
-              q += 90;
-          }
+            return Math.hypot(
+              c[0] - mx - u * (ex - mx),
+              c[1] - my - u * (ey - my),
+            );
+          };
+        for (const c of signs)
+          if (!own.includes(c) && aside(c) < c[2] * 0.6) q += 90;
+        // Where a story has parts below and behind others, nor over those.
+        if (air.length)
+          for (const c of cubes)
+            if (!own.includes(c) && aside(c) < c[2] * 0.5) q += 25;
         for (const o of put) q += meet(x, y, o.box);
         // Two lines that cross make it hard to see which name belongs to what, and so does a line through another name. A part may still be on its way when the place is chosen, so this is looked at again later.
         const line = [

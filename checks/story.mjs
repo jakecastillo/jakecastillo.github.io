@@ -1,4 +1,4 @@
-// What the scenes say, not only that they move: a change that fails its check does not ship, the AI result gets its tick once somebody has looked, the requirements become the release on the boat, the first break is the loudest, and the last build shows that it is made of the same tools.
+// What the scenes say, not only that they move: a change that fails its check does not ship, the AI result gets its tick once somebody has looked, the requirements become the release on the boat, the bridge stands without what was only assumed, the first break is the loudest, and the last build shows that it is made of the same tools.
 import { launch, url, together, warp } from "./page.mjs";
 const kinds = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -74,7 +74,11 @@ const borders = async (p, say, id) => {
           had = new Set(),
           far = 0,
           n = 0;
-        skip(160, () => {
+        // Going back, an entry closes this far behind its border.
+        const past = 0.075 * innerHeight;
+        scrollTo(0, y - way * past);
+        skip(90, () => {});
+        skip(200, () => {
           const at = test.data.slice(0, 256),
             has = held();
           if (was)
@@ -88,7 +92,7 @@ const borders = async (p, say, id) => {
                 );
           was = at;
           had = has;
-          scrollTo(0, y + way * Math.min(90, ++n - 90));
+          scrollTo(0, y + way * Math.min(past, ++n - past));
         });
         return far;
       },
@@ -100,7 +104,99 @@ const borders = async (p, say, id) => {
     say(`${id}: a block jumps ${most.toFixed(2)} at the border of two entries`);
 };
 const near = (a, b, by = 0.01) => a.every((v, i) => Math.abs(v - b[i]) < by);
+// Where the blocks of some parts are, all in one list.
+const spots = (p, fig, tags) =>
+  p.evaluate(
+    ([fig, tags]) => tags.flatMap((t) => test.blocks(fig, t)),
+    [fig, tags],
+  );
 const parts = {
+  async bridge(p, say, kind) {
+    const id = "approach",
+      pier = ["pierA", "pierB", "pierC", "pierD"],
+      moves = [...pier, "span", "swapA", "swapB"],
+      all = (tags) => spots(p, "bridge", tags),
+      level = async (when) => {
+        for (const { at } of await all(["deck", "span", "swapA", "swapB"]))
+          if (
+            Math.abs(at[1] - 2.52) > 0.01 ||
+            Math.abs(Math.abs(at[2]) - 0.5) > 0.01
+          )
+            say(
+              `the bridge is not whole ${when}: a block at ${at.map((v) => v.toFixed(2))}`,
+            );
+      };
+    await stand(p, id, 0, 0.01, 400);
+    const start = await all(moves);
+    if ((await all(pier)).some(({ at }) => Math.hypot(at[0], at[2]) > 0.8))
+      say("the pier does not stand under the middle");
+    await stand(p, id, 0, 0.99);
+    for (const { at, sign } of await all(pier)) {
+      if (Math.abs(at[0]) < 1.5 && at[1] < 2)
+        say("the pier still stands under the span");
+      if (sign !== "question") say(`the pier says ${sign}`);
+    }
+    if ((await all(["span"])).some((b) => b.sign !== "warning"))
+      say("no warning on the span without a pier");
+    await level("without its pier");
+    // The load goes all the way over it. The ticks come when it has left the span, and no name is in its way.
+    for (const part of [
+      0.02, 0.2, 0.36, 0.45, 0.53, 0.62, 0.8, 0.98, 0.45, 0.2,
+    ]) {
+      await stand(p, id, 1, part, 150);
+      const load = await all(["pierB", "pierD"]),
+        span = await all(["span"]),
+        x = load[0].at[0],
+        low = Math.min(...span.map((b) => b.at[1])),
+        ok = span.filter((b) => b.sign === "check").length;
+      // On the way back they stay a moment longer.
+      if (x > 1.5 ? ok < 8 : x < 1.2 && ok)
+        say(`${ok} ticks on the span with the load at ${x.toFixed(1)}`);
+      if (part === 0.36 && low > 2.2) say("the span does not give way");
+      if (Math.abs(x) > 1.6 && low < 2.51) say("the span stays bent");
+      const hit = await p.evaluate(() => {
+        const own = [
+          ...test.part("bridge", "pierB"),
+          ...test.part("bridge", "pierD"),
+        ].map((i) => test.toPx([...test.data.slice(i * 4, i * 4 + 3)]));
+        return test
+          .names()
+          .filter(({ box: b }) =>
+            own.some(
+              ([x, y]) =>
+                x > b.left && x < b.right && y > b.top && y < b.bottom,
+            ),
+          )
+          .map((n) => n.text);
+      });
+      if (hit.length) say(`"${hit}" covers the load at ${part}`);
+    }
+    await stand(p, id, 2, 0.24);
+    const [out] = await all(["swapA"]);
+    if (out.at[2] < 1.1 || out.sign !== "file-text")
+      say("the first section does not come out with its note");
+    await stand(p, id, 2, 0.99);
+    await level("at the end");
+    await stand(p, id, 0, 0.01);
+    for (const [i, { at }] of (await all(moves)).entries())
+      if (!near(start[i].at, at)) say(`block ${i} is not back in its place`);
+    await borders(p, say, id);
+    return `${kind}: ${await hurry(p, say, {
+      from: "history",
+      id,
+      seen: () =>
+        ["pierA", "pierB", "pierC", "pierD"].some((t) => {
+          const [i] = test.part("bridge", t);
+          return (
+            Math.abs(test.data[i * 4 + 2]) > 1.5 ||
+            (t === "pierB" &&
+              Math.abs(test.data[i * 4]) < 3 &&
+              test.data[i * 4 + 1] > 3)
+          );
+        }),
+      most: 2.8,
+    })}`;
+  },
   async boat(p, say, kind) {
     const all = () =>
       p.evaluate(() => {
@@ -170,7 +266,7 @@ const parts = {
           const [i] = test.part("lighthouse", t);
           return test.data[i * 4 + 1] > 2.9 && test.data[i * 4] < 0.9;
         }),
-      most: 2.2,
+      most: 2.8,
     })}`;
   },
   async gate(p, say) {
