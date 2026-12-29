@@ -1,5 +1,5 @@
 // Can it be read? Compares every piece of text with the pixels really behind it, while a build falls and once it stands. Then checks headings against their ground.
-import { launch, together, url } from "./page.mjs";
+import { finish, launch, listen, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   b = await launch(),
   bad = [],
@@ -107,7 +107,7 @@ await together(
   ].flatMap(([screen, options]) =>
     Array.from({ length: lanes }, (_, k) => async () => {
       const p = await b.newPage(options);
-      p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+      listen(p, (e) => bad.push(`${screen}: ${e}`));
       await p.goto(url);
       await p.waitForFunction(() => window.ready);
       const all = await p.evaluate(() => test.ids());
@@ -174,5 +174,4 @@ await b.close();
 console.log(
   `${n} text checks, worst ${worst.m.toFixed(2)} "${worst.t}" (${worst.where})`,
 );
-console.log(bad.length ? bad.sort().slice(0, 40).join("\n") : "read: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("read", bad);

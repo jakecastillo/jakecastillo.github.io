@@ -1,9 +1,10 @@
 // Flings through the page and proves: whatever starts lifting always finishes, frames never skip, the sign always shows the section you are on, and the page settles once the scrolling stops.
-import { launch, url } from "./page.mjs";
+import { finish, launch, listen, url } from "./page.mjs";
+import { FALL } from "../src/motion.mjs";
 const touch = { isMobile: true, hasTouch: true },
   b = await launch(),
   bad = [];
-const record = () => {
+const record = (FALL) => {
   window.log = [];
   let q = null;
   const f = () => {
@@ -11,9 +12,9 @@ const record = () => {
     if (l && !l.kick) {
       if (!q || q.l !== l)
         log.push((q = { l, A: l.A, B: l.B, f: test.S.f, step: 0 }));
-      if (q.f > 0.421 && q.B !== l.B) q.changed = 1;
+      if (q.f > FALL + 0.001 && q.B !== l.B) q.changed = 1;
       q.B = l.B;
-      if (test.S.f > 0.42) q.step = Math.max(q.step, test.S.f - q.f);
+      if (test.S.f > FALL) q.step = Math.max(q.step, test.S.f - q.f);
       q.f = test.S.f;
     }
     requestAnimationFrame(f);
@@ -22,11 +23,11 @@ const record = () => {
 };
 const visit = async (screen, options, flings) => {
   const p = await b.newPage(options);
-  p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+  listen(p, (e) => bad.push(`${screen}: ${e}`));
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
   await p.waitForTimeout(1200);
-  await p.evaluate(record);
+  await p.evaluate(record, FALL);
   const H = await p.evaluate(() => document.documentElement.scrollHeight);
   for (const [name, dy, gap, n] of flings(H)) {
     const at = await p.evaluate(() => log.length);
@@ -63,7 +64,7 @@ const visit = async (screen, options, flings) => {
           stuck.el.classList.contains("on") && test.goal.s === stuck,
         ];
       }, at),
-      cut = L.filter((x) => (x.f < 0.95 && x.f > 0.42) || x.changed).length,
+      cut = L.filter((x) => (x.f < 0.95 && x.f > FALL) || x.changed).length,
       step = Math.max(0, ...L.map((x) => x.step));
     console.log(
       `${screen}, ${name}: ${L.length} builds, words after ${words} ms, built after ${built} ms, biggest step ${step.toFixed(3)}`,
@@ -96,5 +97,4 @@ await Promise.all([
   ]),
 ]);
 await b.close();
-console.log(bad.length ? bad.join("\n") : "fast: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("fast", bad);

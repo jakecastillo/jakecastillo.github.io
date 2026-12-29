@@ -1,6 +1,6 @@
 // Long stays, on a clock that runs many times faster: whatever the robots start they also finish, nobody is left under the floor or inside somebody else, and no block jumps.
 // node checks/stay.mjs [seconds per page] [desktop|phone] [sections]
-import { launch, url, together, warp } from "./page.mjs";
+import { finish, launch, listen, together, url, warp } from "./page.mjs";
 const [secs = 45, only, list] = process.argv.slice(2),
   b = await launch(),
   bad = [],
@@ -15,12 +15,7 @@ const kinds = {
 };
 const lane = (kind, stops, seed) => async () => {
   const p = await b.newPage(kinds[kind]);
-  p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
-  p.on(
-    "console",
-    (m) =>
-      m.type() === "error" && bad.push(`${kind}: ${m.text().slice(0, 160)}`),
-  );
+  listen(p, (e) => bad.push(`${kind}: ${e}`));
   await p.addInitScript(warp, seed);
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
@@ -128,11 +123,7 @@ console.log(
 );
 const count = {};
 for (const s of bad) count[s] = (count[s] || 0) + 1;
-console.log(
-  bad.length
-    ? Object.entries(count)
-        .map(([s, n]) => (n > 1 ? `${s} (${n}x)` : s))
-        .join("\n")
-    : "stay: all good",
+finish(
+  "stay",
+  Object.entries(count).map(([s, n]) => (n > 1 ? `${s} (${n} times)` : s)),
 );
-process.exitCode = bad.length ? 1 : 0;

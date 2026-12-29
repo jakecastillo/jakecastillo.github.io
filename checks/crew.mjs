@@ -1,5 +1,5 @@
 // Watches the robots while they work: all four stay in view, nobody covers words, carried blocks touch nothing, and every section shows two of them working together.
-import { launch, together, url } from "./page.mjs";
+import { finish, launch, listen, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -177,13 +177,7 @@ await together(
   Object.entries(screens).flatMap(([screen, options]) =>
     lanes.map((list) => async () => {
       const p = await b.newPage(options);
-      p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
-      p.on(
-        "console",
-        (m) =>
-          m.type() === "error" &&
-          bad.push(`${screen}: ${m.text().slice(0, 200)}`),
-      );
+      listen(p, (e) => bad.push(`${screen}: ${e}`));
       await p.goto(url);
       await p.waitForFunction(() => window.ready);
       for (const i of list) {
@@ -255,5 +249,4 @@ await b.close();
 console.log(
   `sections with a shared job ${sum.jobs}/${Object.keys(screens).length * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
 );
-console.log(bad.length ? bad.sort().join("\n") : "crew: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("crew", bad);

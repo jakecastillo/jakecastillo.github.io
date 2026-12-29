@@ -1,11 +1,11 @@
 // Is scrolling even? The same movement of the wheel has to do the same everywhere: turn the stage by the same amount, leave it there, and bring something new after about the same way.
-import { launch, url } from "./page.mjs";
+import { finish, launch, listen, url } from "./page.mjs";
 const b = await launch(),
   bad = [],
   NOTCH = 100;
 const visit = async (screen, options) => {
   const p = await b.newPage(options);
-  p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+  listen(p, (e) => bad.push(`${screen}: ${e}`));
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
   await p.waitForTimeout(1800);
@@ -105,7 +105,7 @@ const visit = async (screen, options) => {
 // In the toolkit every notch opens the next groups in order. None is left out, on the way down and on the way back, however many go by with one notch.
 const groups = async () => {
   const p = await b.newPage({ viewport: { width: 1440, height: 860 } });
-  p.on("pageerror", (e) => bad.push(`toolkit: ${e.message}`));
+  listen(p, (e) => bad.push(`toolkit: ${e}`));
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
   await p.evaluate(() => {
@@ -153,7 +153,7 @@ const groups = async () => {
 // In the topics of the toolkit every notch brings the next row or the next tool, and nothing moves on while nobody scrolls.
 const rows = async (screen, options) => {
   const p = await b.newPage(options);
-  p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+  listen(p, (e) => bad.push(`${screen}: ${e}`));
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
   for (const id of ["skills", "skills-cloud", "skills-ai"]) {
@@ -220,5 +220,4 @@ await Promise.all([
   }),
 ]);
 await b.close();
-console.log(bad.length ? [...new Set(bad)].join("\n") : "even: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("even", bad);

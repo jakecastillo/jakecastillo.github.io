@@ -1,5 +1,5 @@
 // The page's life outside a tidy first visit: reloading, going back, rotating, printing, losing the graphics, and browsers that cannot show the scene.
-import { launch, together, url } from "./page.mjs";
+import { finish, launch, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   desk = { viewport: { width: 1280, height: 800 } },
   hand = { viewport: { width: 393, height: 760 }, ...touch },
@@ -1010,5 +1010,4 @@ await together(
 for (const k of process.argv.slice(2))
   if (!jobs[k]) bad.push(`there is no test called "${k}"`);
 await b.close();
-console.log(bad.length ? [...new Set(bad)].join("\n") : "life: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("life", bad);

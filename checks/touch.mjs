@@ -1,5 +1,5 @@
 // Uses the page the way visitors do: clicks, taps, drags, the keyboard, reduced motion, no JavaScript and no WebGL.
-import { launch, together, url } from "./page.mjs";
+import { finish, launch, together, url, listen } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   desk = { viewport: { width: 1440, height: 900 } },
   hand = { viewport: { width: 393, height: 760 }, ...touch },
@@ -10,7 +10,7 @@ const need = (ok, what) => {
 };
 const open = async (options) => {
   const p = await b.newPage(options);
-  p.on("pageerror", (e) => bad.push(e.message));
+  if (options.javaScriptEnabled !== false) listen(p, (e) => bad.push(e));
   await p.goto(url);
   if (options.javaScriptEnabled !== false)
     await p.waitForFunction(() => window.ready, null, { timeout: 8000 });
@@ -675,8 +675,42 @@ const jobs = {
       "the scene does not come back where you left it",
     );
   },
+  async copy() {
+    const p = await open({
+      ...desk,
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    await p.evaluate(() => test.go("contact"));
+    await p.waitForFunction(() => test.settled());
+    await p.click("#copy");
+    await p.waitForTimeout(300);
+    need(
+      await p.evaluate(
+        async () =>
+          (await navigator.clipboard.readText()) ===
+          document.querySelector("#contact .mail a").textContent.trim(),
+      ),
+      "the button does not copy the address beside it",
+    );
+  },
   async calm() {
     const p = await open({ ...desk, reducedMotion: "reduce" });
+    // Nothing is drawn while nobody does anything, and the page wakes up for whoever comes back.
+    const drawn = (ms) =>
+      p.evaluate(async (ms) => {
+        const n = test.info().frame;
+        await new Promise((done) => setTimeout(done, ms));
+        return test.info().frame - n;
+      }, ms);
+    await p.waitForTimeout(6500);
+    const asleep = await drawn(1000);
+    await p.mouse.move(300, 300);
+    await p.mouse.move(320, 310);
+    const awake = await drawn(1000);
+    need(
+      asleep <= 2 && awake > 10,
+      `reduced motion: ${asleep} pictures a second at rest, ${awake} after a movement of the mouse`,
+    );
     for (const i of ["top", "ai-work", "skills-ai", "cars"]) {
       await p.evaluate((i) => test.go(i), i);
       await p.waitForFunction(() => test.settled());
@@ -765,5 +799,4 @@ await together(
 for (const k of process.argv.slice(2))
   if (!jobs[k]) bad.push(`there is no test called "${k}"`);
 await b.close();
-console.log(bad.length ? [...new Set(bad)].join("\n") : "touch: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("touch", bad);

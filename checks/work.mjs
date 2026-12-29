@@ -1,5 +1,5 @@
 // How soon robots begin to work on a build together, twenty times in each of ten sections: with fewer, chance alone went over the limits now and then. On a fast clock of its own, so the load of the computer does not matter.
-import { launch, url, together, warp } from "./page.mjs";
+import { finish, launch, listen, together, url, warp } from "./page.mjs";
 const stops = [
     "architecture",
     "ai-work",
@@ -33,7 +33,7 @@ await together(
   Object.keys(kinds).flatMap((kind) =>
     [11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((seed) => async () => {
       const p = await b.newPage(kinds[kind]);
-      p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
+      listen(p, (e) => bad.push(`${kind}: ${e}`));
       await p.addInitScript(warp, seed);
       await p.goto(url);
       await p.waitForFunction(() => window.ready);
@@ -139,5 +139,4 @@ if (close > most) bad.push(`robots stand in one place in ${close}`);
 if (rows > most) bad.push(`three robots stand lined up in ${rows}`);
 for (const [k, v] of Object.entries(starts))
   if (v.every((t) => t > 8.5)) bad.push(`${k}: nobody works on the build`);
-console.log(bad.length ? bad.join("\n") : "work: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("work", bad);

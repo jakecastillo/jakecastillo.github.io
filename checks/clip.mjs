@@ -1,6 +1,6 @@
 // No block stands inside another one: in every finished build, and all the way through the movements that follow the scroll. The ways between the builds are checked when they are planned.
 // node checks/clip.mjs [sections]
-import { launch, url, together, warp } from "./page.mjs";
+import { launch, listen, together, url, warp } from "./page.mjs";
 import { readFileSync } from "node:fs";
 import { SHELVES } from "../src/builds.mjs";
 import { rowAt, seats } from "../src/motion.mjs";
@@ -46,7 +46,7 @@ const kinds = {
 };
 const lane = (kind, part, of) => async () => {
   const p = await b.newPage(kinds[kind]);
-  p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
+  listen(p, (e) => bad.push(`${kind}: ${e}`));
   await p.addInitScript(warp, 11 + part);
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
@@ -174,7 +174,7 @@ const lane = (kind, part, of) => async () => {
 const aside = (width, height) => async () => {
   const p = await b.newPage({ viewport: { width, height } }),
     say = (t) => bad.push(`${width}x${height}, toolkit: ${t}`);
-  p.on("pageerror", (e) => say(e.message));
+  listen(p, say);
   await p.addInitScript(warp, 17);
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
@@ -222,7 +222,7 @@ const aside = (width, height) => async () => {
 // In the topics of the toolkit the blocks of one row after the other step out of their pieces. Through all of it, there and back, no two blocks come closer than in the cube.
 const ledges = (kind) => async () => {
   const p = await b.newPage(kinds[kind]);
-  p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
+  listen(p, (e) => bad.push(`${kind}: ${e}`));
   await p.addInitScript(warp, 23);
   await p.goto(url);
   await p.waitForFunction(() => window.ready);

@@ -1,5 +1,5 @@
 // What the scenes say, not only that they move: a change that fails its check does not ship, the AI result gets its tick once somebody has looked, the requirements become the release on the boat, the bridge stands without what was only assumed, the first break is the loudest, and the last build shows that it is made of the same tools.
-import { launch, url, together, warp } from "./page.mjs";
+import { finish, launch, listen, together, url, warp } from "./page.mjs";
 const kinds = {
     desktop: { viewport: { width: 1440, height: 900 } },
     phone: {
@@ -420,7 +420,7 @@ await together(
     Object.entries(parts).map(([, run]) => async () => {
       const p = await b.newPage(options),
         say = (t) => bad.push(`${kind}: ${t}`);
-      p.on("pageerror", (e) => say(e.message));
+      listen(p, say);
       await p.addInitScript(warp, 7);
       await p.goto(url);
       await p.waitForFunction(() => window.ready);
@@ -433,5 +433,4 @@ await together(
 );
 await b.close();
 console.log(told.sort().join("\n"));
-console.log(bad.length ? bad.sort().join("\n") : "story: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("story", bad);

@@ -3,7 +3,9 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { readFileSync } from "node:fs";
 import { save } from "./save.mjs";
+import { H, assign, clash, deepest, hit, size } from "./solid.mjs";
 import {
+  FALL,
   aa,
   qm,
   rot,
@@ -170,134 +172,6 @@ const [LK, LD] = P.seq[0],
   key = DIR[LD];
 // Boxes are the full reach of a block including its fittings.
 // Moves are planned with a slightly larger block than the real one, then checked at real size.
-let H = 0.496,
-  E;
-const size = (h) => {
-  H = h;
-  E = [
-    [H, 0, 0],
-    [0, H, 0],
-    [0, 0, H],
-  ];
-};
-size(0.496);
-function hit(a, b) {
-  const d = [0, 1, 2].map((k) => b[0][k] - a[0][k]),
-    l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-  if (l > 4 * 3 * H * H) return false;
-  if (l < 0.94 * 0.94) return true;
-  const A = E.map((e) => rot(a[1], e).map((v) => v / H)),
-    B = E.map((e) => rot(b[1], e).map((v) => v / H)),
-    ax = [...A, ...B];
-  for (const p of A)
-    for (const q of B) {
-      const c = [
-          p[1] * q[2] - p[2] * q[1],
-          p[2] * q[0] - p[0] * q[2],
-          p[0] * q[1] - p[1] * q[0],
-        ],
-        n = Math.hypot(...c);
-      if (n > 1e-3) ax.push(c.map((v) => v / n));
-    }
-  const dt = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-  return !ax.some(
-    (n) =>
-      Math.abs(dt(d, n)) >=
-      H * [...A, ...B].reduce((s, u) => s + Math.abs(dt(u, n)), 0) - 1e-6,
-  );
-}
-function depth(a, b) {
-  const d = [0, 1, 2].map((k) => b[0][k] - a[0][k]);
-  const A = E.map((e) => rot(a[1], e).map((v) => v / H)),
-    B = E.map((e) => rot(b[1], e).map((v) => v / H)),
-    ax = [...A, ...B];
-  for (const p of A)
-    for (const q of B) {
-      const c = [
-          p[1] * q[2] - p[2] * q[1],
-          p[2] * q[0] - p[0] * q[2],
-          p[0] * q[1] - p[1] * q[0],
-        ],
-        n = Math.hypot(...c);
-      if (n > 1e-3) ax.push(c.map((v) => v / n));
-    }
-  const dt = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-  return Math.max(
-    0,
-    Math.min(
-      ...ax.map(
-        (n) =>
-          H * [...A, ...B].reduce((s, u) => s + Math.abs(dt(u, n)), 0) -
-          Math.abs(dt(d, n)),
-      ),
-    ),
-  );
-}
-const deepest = (pose) => {
-  const s = [...Array(64).keys()].map(pose);
-  let m = 0;
-  for (let i = 0; i < 64; i++)
-    for (let j = i + 1; j < 64; j++)
-      if (hit(s[i], s[j])) m = Math.max(m, depth(s[i], s[j]));
-  return m;
-};
-const clash = (pose) => {
-  const s = [...Array(64).keys()].map(pose);
-  let n = 0;
-  for (let i = 0; i < 64; i++)
-    for (let j = i + 1; j < 64; j++) if (hit(s[i], s[j])) n++;
-  return n;
-};
-function assign(A, B) {
-  const n = 64,
-    c = A.map((a) =>
-      B.map(
-        (b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2,
-      ),
-    ),
-    u = Array(n + 1).fill(0),
-    v = Array(n + 1).fill(0),
-    p = Array(n + 1).fill(0),
-    w = Array(n + 1).fill(0);
-  for (let i = 1; i <= n; i++) {
-    p[0] = i;
-    let j0 = 0;
-    const mn = Array(n + 1).fill(Infinity),
-      us = Array(n + 1).fill(false);
-    do {
-      us[j0] = true;
-      const i0 = p[j0];
-      let d = Infinity,
-        j1 = 0;
-      for (let j = 1; j <= n; j++)
-        if (!us[j]) {
-          const cur = c[i0 - 1][j - 1] - u[i0] - v[j];
-          if (cur < mn[j]) {
-            mn[j] = cur;
-            w[j] = j0;
-          }
-          if (mn[j] < d) {
-            d = mn[j];
-            j1 = j;
-          }
-        }
-      for (let j = 0; j <= n; j++)
-        if (us[j]) {
-          u[p[j]] += d;
-          v[j] -= d;
-        } else mn[j] -= d;
-      j0 = j1;
-    } while (p[j0]);
-    do {
-      const j1 = w[j0];
-      p[j0] = p[j1];
-      j0 = j1;
-    } while (j0);
-  }
-  const r = Array(n);
-  for (let j = 1; j <= n; j++) r[p[j] - 1] = j - 1;
-  return r;
-}
 const ids64 = [...Array(64).keys()];
 let seed = 3;
 const R = () =>
@@ -532,7 +406,8 @@ for (const [name, f] of Object.entries(FIG)) {
             w: as.map((j) => f[j].p[1] / hi),
           };
           let bad = false;
-          const at = (t) => clash((i) => legAt(L, i, 0.42 + 0.58 * t)) > 0;
+          const at = (t) =>
+            clash((i) => legAt(L, i, FALL + (1 - FALL) * t)) > 0;
           for (let t = 1; t < 48 && !bad; t += 2) bad = at(t / 48);
           if (!bad) for (let t = 0; t <= 500 && !bad; t++) bad = at(t / 500);
           if (!bad) {
@@ -600,7 +475,7 @@ for (let T = 0; T <= total; T += 1 / 1009) {
     k = T - 6;
   n++;
   if (!c) continue;
-  if (k > 0 && k < M.legs.length && k % 1 < 0.42) {
+  if (k > 0 && k < M.legs.length && k % 1 < FALL) {
     inFall++;
     deep = Math.max(
       deep,

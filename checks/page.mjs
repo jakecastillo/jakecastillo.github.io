@@ -9,6 +9,17 @@ export const launch = () =>
         ? ["--use-angle=metal", "--enable-gpu"]
         : ["--enable-gpu"],
   });
+// Tells about everything that goes wrong in a page. A robot that fails at its work says so on the console only.
+export const listen = (p, say) => {
+  p.on("pageerror", (e) => say(e.message));
+  p.on("console", (m) => m.type() === "error" && say(m.text().slice(0, 200)));
+};
+// The result of a check, each fault once.
+export const finish = (name, faults) => {
+  const bad = [...new Set(faults)].sort();
+  console.log(bad.length ? bad.join("\n") : `${name}: all good`);
+  process.exitCode = bad.length ? 1 : 0;
+};
 // Does everything at once, or a few at a time on a slow or busy computer: PAGES=2 node checks/crew.mjs
 export const together = async (jobs) => {
   const left = [...jobs];

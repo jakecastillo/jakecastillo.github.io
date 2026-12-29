@@ -472,80 +472,6 @@ function part(s, side) {
   });
   for (const b of bits) b.tall = [b.el.offsetHeight, b.el.offsetHeight];
 }
-// On a wide screen the two entries of Security stand as a pair at the foot of the build: the shared checks beside the base that carries everything, the feedback above it, on the height of the repositories. Where that brings a card too near to a block or to the link, they stay a list.
-function pair(s, side) {
-  const l = s.lay,
-    { bits, boards } = s,
-    was = [s.view, l.base],
-    top = l.base - l.h,
-    turns = turnsOf(s),
-    own = [bits.filter((q) => !q.board && !q.label), ...boards].map((b, n) => {
-      const mine = n ? bits.filter((q) => q.board === b) : b;
-      return stackUp(
-        { ...s, bits: mine },
-        new Map(mine.map((q) => [q, q.el.offsetHeight])),
-      ).flow.map((at) => at.map((p) => ({ ...p, y: p.y - (n && first()) })));
-    }),
-    deep = (at) => Math.max(...at.map((p) => p.y + p.h)),
-    // Where the base ends at its lower left, in the middle of the section.
-    foot = (v) => {
-      pose(v, (turns[0] + turns.at(-1)) / 2);
-      return posesFor(s)
-        .filter((_, i) => M.tags.lock[i] === "base")
-        .flatMap(([[x, y, z]]) =>
-          [-0.5, 0.5].map((e) => toPx(v3.set(x + e, y - 0.5, z + 0.5))),
-        )
-        .sort(([a], [b]) => a - b)[0][1];
-    };
-  if (!s.slim || boards.length !== 2 || W < 1180 || H <= 700) return;
-  // The build has to stand beside the whole column now.
-  l.base = safe - 28;
-  let done = null;
-  for (let n = 0; n < 40 && !done; n++) {
-    s.view = [...was[0]];
-    s.view[0] += 0.005 * (n % 10);
-    s.view[2] *= 1 - 0.02 * Math.floor(n / 10);
-    s.tight = false;
-    const v = frameFor(s),
-      low = Math.min(foot(v), safe - 28),
-      flow = own[0].map((go, k) => {
-        const [a, b] = [own[1][k], own[2][k]],
-          y1 = low - top - deep(a),
-          y2 = y1 - 9 - deep(b);
-        return [
-          // Not a card, but nobody stands in front of it either.
-          ...go.map((p) => (p.of.go ? { ...p, w: l.w } : p)),
-          ...a.map((p) => ({ ...p, y: p.y + y1 })),
-          ...b.map((p) => ({ ...p, y: p.y + y2 })),
-        ].map((p) => (boards.includes(p.of) ? { ...p, w: l.w } : p));
-      }),
-      high = Math.min(
-        ...flow.flat().map((p) => (boards.includes(p.of) ? p.y : Infinity)),
-      );
-    if (
-      high >= deep(own[0].flat()) + 40 &&
-      clearOf(s, v, turns, [[side, top + high, side + l.w, low]])
-    )
-      done = { flow, low };
-  }
-  if (!done) {
-    [s.view, l.base] = was;
-    s.tight = false;
-    return;
-  }
-  const h = done.low - top;
-  Object.assign(l, {
-    slots: true,
-    stems: line,
-    total: l.total - l.h + h,
-    h,
-    base: done.low,
-    flow: l.flow.map((at, k) => [
-      ...at.filter((p) => p.of.label),
-      ...done.flow[k],
-    ]),
-  });
-}
 // On a wide screen every job stands above its own years: the newest at the top right over the end of the stair, the older ones further down to the left. Where that brings a card too near to a block or to the edge, everything stays as it is.
 function arrange(s, side) {
   const l = s.lay,
@@ -953,7 +879,6 @@ function measure() {
     }
     if (s.el.id === "history" && !stack) arrange(s, side);
     if (s.el.id === "delivery" && !stack) part(s, side);
-    if (s.el.id === "security" && !stack) pair(s, side);
   }
   // The names of the blocks are laid out again as soon as the camera knows where to stand.
   flank.fresh = false;
@@ -1981,7 +1906,8 @@ function finish() {
           : null;
   // Nor one that something stands on at the beginning or the end of an entry.
   if (PAUSES[fig]) for (const i of bearing(s)) go.add(i);
-  crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
+  // Nobody opens a padlock again that has just been shut.
+  crew.fixed = M.work[fig] ?? ids.map((i) => +(fig === "lock" || !!go?.has(i)));
   // Nor a block that carries a sign, now or in the next step: it would be missing then.
   const due = new Map();
   for (const { when, all, line, own, list } of tokens.get(s) || [])
@@ -3766,7 +3692,7 @@ function draw(t) {
               : null,
         mine = now?.has.has(i) && !(tale_ && due_(fig, i, tale_)),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
-        off = !now || mine || busy_ ? 0 : racks ? 0.72 : 0.26,
+        off = !now || mine || busy_ ? 0 : racks ? 0.36 : 0.26,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
@@ -4302,7 +4228,8 @@ const notes = new Map(
       s.el.dataset.notes.split(";").map((n) => {
         const [when, parts, text, how] = n.split("|"),
           a = document.createElement("span"),
-          has = partsOf(s.el.dataset.b, parts.split(" "));
+          has = partsOf(s.el.dataset.b, parts.split(" ")),
+          height = (i) => poseAt(M, s.T, i)[0][1];
         // "small line/large line": on phones there is only room for the small one.
         const [date, title, firm] = text.split("/");
         a.append(date);
@@ -4319,7 +4246,10 @@ const notes = new Map(
         $("names").append(a);
         return {
           a,
-          own: [...has],
+          // A column of the chart is not always lit up to its top.
+          own: parts.startsWith("bar")
+            ? [...has].sort((a, b) => height(a) - height(b)).slice(0, 1)
+            : [...has],
           when: when.split(",").map(Number),
           // Only once the tools can be seen.
           open: how === "open",
@@ -4457,7 +4387,7 @@ const inRow = (fig, tag, a = 0) => {
           ...inRow("lighthouse", "bandA", 1)
             .reverse()
             .filter((i) => wish[i] >= 0)
-            .map((i, n) => [i, 0.25 + 0.3 * n, wish[i], -1]),
+            .map((i, n) => [i, 0.01 + 0.02 * n, wish[i], -1]),
         ];
       },
       // The release has come to this application.

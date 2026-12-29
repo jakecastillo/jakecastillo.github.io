@@ -215,8 +215,6 @@ header :focus-visible {
     left: 16px;
     bottom: 12px;
   }
-}
-@media (max-width: 760px), (max-width: 1099px) and (max-aspect-ratio: 20/23) {
   #first em {
     display: none;
   }
@@ -315,9 +313,6 @@ nav {
   min-width: 7.6em;
   text-align: left;
 }
-html:not(.live) #snd {
-  visibility: hidden;
-}
 #plain {
   padding-left: clamp(14px, 1.9vw, 28px);
   background: linear-gradient(currentColor 0 0) 0 50% / 2px 1em no-repeat;
@@ -334,9 +329,6 @@ html:not(.live) #snd {
   gap: 0 15px;
   max-width: min(78vw, 1040px);
   font-size: 0.97em;
-}
-#marks[hidden] {
-  display: none;
 }
 header #marks a {
   display: flex;
@@ -1062,9 +1054,6 @@ html.live {
 @media (max-width: 760px) {
   .live #cue {
     z-index: 7;
-    right: auto;
-    left: 16px;
-    top: calc(100svh - 34px);
   }
 }
 /* It comes slowly and is gone at once: after a jump it must not lie over other words. */
@@ -1167,7 +1156,6 @@ html.live {
   inset: 0;
   pointer-events: none;
 }
-#names a,
 #names span {
   opacity: 0;
   visibility: hidden;
@@ -1201,9 +1189,6 @@ html.live {
 #names b {
   font-size: 17px;
 }
-#names a.on {
-  pointer-events: auto;
-}
 /* A card above its part needs no name there, only the line. */
 #names .stem {
   padding: 0;
@@ -1236,12 +1221,7 @@ html.live {
 .live #names .loose::before {
   opacity: 0;
 }
-#names a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 @media (max-width: 760px) {
-  #names a,
   #names span {
     padding: 5px 8px;
     font-size: 13px;
@@ -1408,12 +1388,10 @@ html.live {
     height: 88px;
   }
 }
-@media (max-width: 760px), (max-width: 1100px) and (max-aspect-ratio: 20/23) {
-  .live #cue {
-    right: auto;
-    left: 16px;
-    top: calc(100svh - 34px);
-  }
+.live.stack #cue {
+  right: auto;
+  left: 16px;
+  top: calc(100svh - 34px);
 }
 /* On a phone the marks are where the thumb is, in one row that slides sideways. */
 @media (max-width: 1100px) {
@@ -1445,8 +1423,6 @@ html.live {
   .live header #marks a:last-child {
     margin-right: auto;
   }
-}
-@media (max-width: 1100px) {
   .live #marks b {
     inset: auto 10px 7px;
   }

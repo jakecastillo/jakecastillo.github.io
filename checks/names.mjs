@@ -1,5 +1,5 @@
 // The names on the builds: each line has to end on a side of its part that can be seen, no name may cover another one, the words or the edge, and no two lines may cross.
-import { launch, together, url } from "./page.mjs";
+import { finish, launch, listen, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -18,7 +18,7 @@ const meet = (a, c) =>
 await together(
   Object.entries(screens).map(([screen, options]) => async () => {
     const p = await b.newPage(options);
-    p.on("pageerror", (e) => bad.add(`${screen}: ${e.message}`));
+    listen(p, (e) => bad.add(`${screen}: ${e}`));
     await p.goto(url);
     await p.waitForFunction(() => window.ready);
     const stops = await p.evaluate(() =>
@@ -93,7 +93,7 @@ await together(
     phone: screens.phone,
   }).map(([screen, options]) => async () => {
     const p = await b.newPage(options);
-    p.on("pageerror", (e) => bad.add(`${screen}: ${e.message}`));
+    listen(p, (e) => bad.add(`${screen}: ${e}`));
     await p.goto(url);
     await p.waitForFunction(() => window.ready);
     for (const [id, rows] of await p.evaluate(() => test.kits())) {
@@ -188,7 +188,7 @@ await together(
   ].map(([width, height]) => async () => {
     const p = await b.newPage({ viewport: { width, height } }),
       say = (t) => bad.add(`${width}x${height} toolkit: ${t}`);
-    p.on("pageerror", (e) => say(e.message));
+    listen(p, say);
     await p.goto(url);
     await p.waitForFunction(() => window.ready);
     await p.evaluate(() => test.go("toolkit"));
@@ -277,5 +277,4 @@ await together(
 );
 await b.close();
 console.log(`${looks} looks, ${moved} names changed their place`);
-console.log(bad.size ? [...bad].sort().join("\n") : "names: all good");
-process.exitCode = bad.size ? 1 : 0;
+finish("names", bad);

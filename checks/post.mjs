@@ -1,6 +1,6 @@
 // Whoever is posted at the part the open card is about: there soon, next to the part, with a pennant in the colour of the card that covers nothing, and still there later.
 // On a clock of its own, so that the load of the computer does not matter: node checks/post.mjs [desktop|narrow|all] [seeds]
-import { launch, together, url, warp } from "./page.mjs";
+import { finish, launch, together, url, warp, listen } from "./page.mjs";
 const [only = "all", seeds = "51,52"] = process.argv.slice(2),
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -93,12 +93,7 @@ await together(
     .flatMap(([screen, options]) =>
       seeds.split(",").map((seed) => async () => {
         const p = await b.newPage(options);
-        p.on(
-          "console",
-          (m) =>
-            m.type() === "error" &&
-            bad.push(`${screen}: ${m.text().slice(0, 300)}`),
-        );
+        listen(p, (e) => bad.push(`${screen}: ${e}`));
         await p.addInitScript(warp, +seed);
         await p.goto(url);
         await p.waitForFunction(
@@ -160,5 +155,4 @@ const looks = Object.values(sum).reduce((n, v) => n + v.looks, 0);
 console.log(`not in place in ${late.length} of ${looks}`);
 // A helper on its way or without a spot does no harm, but it should be the exception.
 if (!looks || late.length > looks / 5) bad.push(...late);
-console.log(bad.length ? bad.sort().join("\n") : "post: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("post", bad);

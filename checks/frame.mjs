@@ -1,5 +1,5 @@
 // Every finished build should sit inside the part of the screen the layout gives it: below the header, off the edges and clear of the words.
-import { launch, url } from "./page.mjs";
+import { finish, launch, listen, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -29,7 +29,7 @@ const touch = { isMobile: true, hasTouch: true },
 await Promise.all(
   Object.entries(screens).map(async ([screen, options]) => {
     const p = await b.newPage(options);
-    p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+    listen(p, (e) => bad.push(`${screen}: ${e}`));
     await p.goto(url);
     await p
       .waitForFunction(() => window.ready, null, { timeout: 6000 })
@@ -142,6 +142,7 @@ await Promise.all(
 // Where the words change sides, the old build is still there, whole, until its blocks fall. No screenshot shows that.
 {
   const p = await b.newPage(screens.desktop);
+  listen(p, (e) => bad.push(`old build: ${e}`));
   await p.goto(url);
   await p.waitForFunction(() => window.ready);
   for (const [from, to] of [
@@ -254,6 +255,7 @@ await Promise.all(
     [1920, 1080],
   ].map(async ([width, height]) => {
     const p = await b.newPage({ viewport: { width, height } });
+    listen(p, (e) => bad.push(`${width}x${height}: ${e}`));
     await p.goto(url);
     await p.waitForFunction(() => window.ready, null, { timeout: 9000 });
     const all = [];
@@ -321,5 +323,4 @@ await Promise.all(
   }),
 );
 await b.close();
-console.log(bad.length ? bad.sort().join("\n") : "frame: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("frame", bad);

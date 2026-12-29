@@ -1,7 +1,7 @@
 // Every frame of the change from one section to the next: no robot stands in front of words, neither the old nor the new ones, and never more than one of them is under the floor.
 // The words are there after a sixth of a second and the camera is on its way for much longer, so this is not the same as standing well once it rests. On a clock of its own, because a busy computer would skip the frames that matter.
 // node checks/clear.mjs [desktop|narrow|phone|all] [seeds]
-import { launch, together, url, warp } from "./page.mjs";
+import { finish, launch, listen, together, url, warp } from "./page.mjs";
 const [only, seeds = "21,22,23"] = process.argv.slice(2),
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
@@ -82,14 +82,8 @@ await together(
     .flatMap(([screen, options]) =>
       seeds.split(",").map((seed) => async () => {
         const p = await b.newPage(options);
-        p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+        listen(p, (e) => bad.push(`${screen}: ${e}`));
         // After an error the page goes on without robots, and nobody would stand in front of anything.
-        p.on(
-          "console",
-          (m) =>
-            m.type() === "error" &&
-            bad.push(`${screen}: ${m.text().slice(0, 300)}`),
-        );
         await p.addInitScript(warp, +seed);
         await p.goto(url);
         await p.waitForFunction(() => window.ready);
@@ -138,5 +132,4 @@ if (twos.length > 1) bad.push(...twos);
 console.log(
   `${sum.changes} changes, somebody over the words in ${sum.over} looks, somebody under the floor in ${Math.round((100 * sum.under) / sum.frames)} % of the time, ${sum.had} times somebody was in front of the words already`,
 );
-console.log(bad.length ? bad.sort().join("\n") : "clear: all good");
-process.exitCode = bad.length ? 1 : 0;
+finish("clear", bad);
