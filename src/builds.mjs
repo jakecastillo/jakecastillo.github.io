@@ -80,7 +80,7 @@ export const paint = {
     bar2: ["#ffc233", 0.2],
     bar3: ["#f4532e", 0.2],
     ring: ["#2440e0", 0],
-    handle: ["#2440e0", 0],
+    handle: ["#ffc233", 0],
     ai: ["#ffd84d", 0.25],
     drive: ["#1f9a86", 0],
     file: ["#f2ece0", 0],
@@ -88,7 +88,7 @@ export const paint = {
   lock: {
     base: ["#f2ece0", 0],
     bodyA: ["#ffc233", 0],
-    bodyB: ["#f4532e", 0],
+    bodyB: ["#8583b8", 0],
     bodyC: ["#7cc4ec", 0],
     key: ["#2b2b3a", 0],
     shackle: ["#dfe2ea", 0],
@@ -185,7 +185,13 @@ const stair = [],
   }
   ids
     .map((i) => [poseAt(M, 12, i)[0], i])
-    .sort(([a], [b]) => a[0] - b[0] || a[1] - b[1])
+    // Column by column, in each the front before the back and the lower before the upper. What was earned comes out of the front.
+    .sort(
+      ([a], [b]) =>
+        Math.round(a[0] / 1.02 + 7.5) - Math.round(b[0] / 1.02 + 7.5) ||
+        Math.round(b[2]) - Math.round(a[2]) ||
+        a[1] - b[1],
+    )
     .forEach(([, i], n) => {
       stair[i] = n >> 1;
       M.tags.stairs[i] = `s${JOBS.findLastIndex((j) => j.half <= n >> 1)}`;

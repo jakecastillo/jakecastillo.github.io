@@ -8,6 +8,8 @@ import {
   directLeg,
   working,
   FALL,
+  aa,
+  qm,
   cl,
   out,
   sm,
@@ -2443,7 +2445,26 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   acts = new Float32Array(64),
   prog = { v: 0 },
   // Parts move with the scroll, and hardly at all by themselves.
-  swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3));
+  swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3)),
+  // The same without any life of its own: nothing but the scroll.
+  pull = () => cl(prog.v * 1.08),
+  // Parts that answer the scroll although no words of their own go with them, and how far each block is turned by it.
+  PLAYS = { arcade: new Set(["stick", "button"]) },
+  twist = new Float32Array(64),
+  // What was earned, in the order of its dates: the first is there from the start, the others follow at this point of the way and take this long.
+  earned = new Map(
+    secs
+      .find((s) => s.el.id === "credentials")
+      .boards.map((b) => [
+        b.lit,
+        b.el.dataset.lit.slice(1).split(/[-/]/).map(Number),
+      ])
+      .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
+      .flatMap(([lit], n) => [...lit].map((i) => [i, n])),
+  ),
+  DUE = [null, [0.08, 0.2], [0.42, 0.3]],
+  // How far it comes out of the front of the stair.
+  OUT = 0.48;
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
 const down_ = [0, -0.7, 0],
   // The new service comes in from the front, past the edge of the cloud.
@@ -2483,7 +2504,7 @@ const moving = (s) => {
           : fig === "car"
             ? { on: /./, by: [road(), 0, 0] }
             : s.el.id === "credentials"
-              ? { on: /./, by: [0, 0.25, 1.5], only: s.lit[0]?.has }
+              ? { on: /./, by: [0, 0.25, OUT], only: s.lit[0]?.has }
               : null;
 };
 // The blocks that do so.
@@ -2614,8 +2635,16 @@ function act(fig, i, p, q, k) {
     p[0] += cl(prog.v * 2.1) * k;
   } else if (fig === "stairs" && goal.s.el.id === "credentials") {
     // What was earned comes out of the stair, towards the visitor.
-    p[2] += 1.5 * k;
+    const due = DUE[earned.get(i) ?? 0];
+    p[2] += OUT * k * (due ? sm((pull() - due[0]) / due[1]) : 1);
     p[1] += 0.25 * k;
+  } else if (tag === "stick") {
+    // The knob makes half a turn.
+    twist[i] = Math.PI * pull() * k;
+  } else if (fig === "arcade" && tag === "button") {
+    // One button after the other goes down and comes back.
+    const at = cl(pull() * 3 - (Math.round(p[0]) + 1));
+    p[1] -= 0.22 * k * Math.sin(Math.PI * at) ** 2;
   } else if (tag === "span") {
     // The middle is loaded and gives way a little.
     p[1] -= 0.26 * swing() * k;
@@ -2968,7 +2997,11 @@ function draw(t) {
       spread(pp, apart);
     }
     {
-      const part = fig && !still && lit?.has.has(i) ? 1 : 0;
+      const part =
+        fig && !still && (lit?.has.has(i) || PLAYS[fig]?.has(M.tags[fig]?.[i]))
+          ? 1
+          : 0;
+      if (fig) twist[i] = 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
       if (fig === "cloud") {
@@ -2997,6 +3030,8 @@ function draw(t) {
           off[i * 3 + a] *= still ? 0 : Math.exp(-dt * 11);
           pp[a] += off[i * 3 + a];
         }
+      if (!fig) twist[i] *= still ? 0 : Math.exp(-dt * 11);
+      if (Math.abs(twist[i]) > 1e-4) q = qm(aa(0, 1, 0, twist[i]), q);
     }
     data.set(q, 256 + o);
     const wk =

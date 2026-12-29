@@ -15,6 +15,7 @@ const life = [
     ["frame"],
     ["crew"],
     ["stay", "40"],
+    ["clip"],
     ["even"],
     ["load"],
     ["read"],

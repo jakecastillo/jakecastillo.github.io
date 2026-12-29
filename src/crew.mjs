@@ -602,7 +602,7 @@ export class Crew {
   // The same for every cell of the floor. It changes with the step and with the camera.
   get mask() {
     const key = this.shown?.length
-      ? this.zone + ":" + this.shown[0].map((v) => Math.round(v / 12))
+      ? `${this.zone}:${this.shown.map((n) => [0, 1].map((a) => Math.round(n[a] / 12)))}`
       : "";
     if (key !== this.masked) {
       this.masked = key;
