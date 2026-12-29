@@ -1667,7 +1667,17 @@ function finish() {
           ? new Set([LETTER])
           : null;
   crew.fixed = M.work[fig] ?? ids.map((i) => +!!go?.has(i));
-  crew.signed = (i) => wish[i] >= 0 || badge[i] >= 0;
+  // Nor a block that carries a sign, now or in the next step: it would be missing then.
+  const due = new Map();
+  for (const { when, all, line, own, list } of tokens.get(s) || [])
+    own.forEach((i, n) => {
+      if (all || (line && list[n] >= 64))
+        due.set(i, [...(due.get(i) ?? []), ...when]);
+    });
+  crew.signed = (i) =>
+    wish[i] >= 0 ||
+    badge[i] >= 0 ||
+    !!due.get(i)?.some((k) => k === goal.b.k || k === goal.b.k + 1);
   crew.hands = loose(s);
   crew.settle(posesFor(s), sign, fig, swept(s));
   if (still) return;
@@ -3730,6 +3740,10 @@ function mean(b) {
         },
       );
   }
+  // A block that gets a sign while somebody has it goes straight back.
+  if (b && S.T === b.s.T && !S.leg)
+    for (const l of crew.loads.values())
+      if (l.crew && wish[l.id] >= 0) crew.toss(l);
 }
 const badge = new Int8Array(64).fill(-1),
   badges = { s: null };
@@ -4731,7 +4745,13 @@ window.test = {
     goal.s.bits.every((b) => (b.on ? b.v > 0.99 : !b.v)) &&
     signs.every((q) => q === sign || !q.show),
   settled: () =>
-    here() === goal.b && S.T === goal.T && !kicked && !sliding && !S.leg,
+    here() === goal.b &&
+    S.T === goal.T &&
+    !kicked &&
+    !sliding &&
+    !S.leg &&
+    // The glass is where it belongs.
+    (goal.s.look !== "laptop" || glass === +(goal.b.k === 1)),
   saved: () => secs[history.state?.place?.i]?.el.id,
   mark: () => mark,
   // How bright the sign's board is on screen.
