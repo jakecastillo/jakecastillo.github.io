@@ -82,15 +82,15 @@ await Promise.all(
             each[each.length - 1] = add(each.at(-1));
           }
         // Close views run off the screen on purpose: beside the words on the side away from them, below the words a little on both.
-        const c = test.secs.find((s) => s.el.id === id).c,
+        const { c, lay } = test.secs.find((s) => s.el.id === id),
           stack = test.mode().stack;
         return [
           ...a,
-          // A build across the whole screen may pass below the words, so there every block counts for itself.
+          // A build across the whole screen may pass below the words, and entries may stand around a build. There every block counts for itself, against every card.
           test
             .words()
             .some((w) =>
-              (c.wide ? each : [a]).some(
+              (c.wide || lay.slots ? each : [a]).some(
                 ([l, t, r, u]) =>
                   r > w[0] + 6 && l < w[2] - 6 && u > w[1] + 6 && t < w[3] - 12,
               ),

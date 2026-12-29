@@ -365,6 +365,8 @@ const jobs = {
               !at ||
               (at.classList.contains("on") &&
                 r.top >= 0 &&
+                r.left >= 0 &&
+                r.right <= innerWidth + 1 &&
                 r.bottom <= innerHeight + 1)
             );
           },

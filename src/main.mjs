@@ -478,6 +478,104 @@ function stackUp(s, h) {
   }
   return { flow, deep, depth };
 }
+// On a wide screen the second entry of Delivery stands on the other side of the gate, above the tower it is about. Where it would come too near to a block, the entries stay below each other.
+function part(s, side) {
+  const l = s.lay,
+    { bits, boards } = s,
+    was = [s.c, s.view],
+    base = l.base - l.h,
+    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
+    turns = still
+      ? [0]
+      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
+    set = (b, w) => {
+      for (const q of bits)
+        if (q.board === b) q.el.style.width = w - 2 * PAD + "px";
+    },
+    // From the edge of the screen to the gate, wherever the stage stands.
+    room = (v) => {
+      let x0 = 0;
+      for (const turn of turns) {
+        pose(v, turn);
+        for (const [i, [p]] of posesFor(s).entries())
+          if (!["belt", "desk", "monitor", "item"].includes(M.tags.gate[i])) {
+            const [x] = toPx(v3.set(...p)),
+              e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+            x0 = Math.max(x0, x + e);
+          }
+      }
+      return W - side - x0 - 24;
+    },
+    clear_ = (v, a, b) =>
+      turns.every((turn) => {
+        pose(v, turn);
+        return posesFor(s).every(([p]) => {
+          const [x, y] = toPx(v3.set(...p)),
+            e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
+          return x + e < a || y - e > b;
+        });
+      });
+  if (!s.slim || boards.length !== 2 || W < 1180) return;
+  s.c = { ...s.c, wide: false };
+  const own = [
+    [0, l.w],
+    [0, 0],
+  ];
+  let done = null;
+  for (let size = 1; size > 0.8 && !done; size -= 0.03) {
+    s.view = [
+      0.55,
+      (safe - 8 - (safe - 200) * 0.5 * size) / H,
+      0.84 * size,
+      ((safe - 200) / H) * size,
+    ];
+    const v = frameFor(s),
+      w = Math.floor(Math.min(room(v), 440));
+    if (w < 330) continue;
+    own[1] = [W - 2 * side - w, w];
+    const flows = boards.map((b, n) => {
+      set(b, own[n][1]);
+      const mine = bits.filter((q) => q.board === b),
+        { flow } = stackUp(
+          { ...s, bits: mine },
+          new Map(mine.map((q) => [q, q.el.offsetHeight])),
+        );
+      return flow;
+    });
+    const deep = Math.max(...flows.flat(2).map((p) => p.y + p.h));
+    if (
+      clear_(
+        v,
+        W - side - w,
+        base + Math.max(...flows[1].flat().map((p) => p.y + p.h)),
+      )
+    )
+      done = { flows, deep };
+  }
+  if (!done) {
+    [s.c, s.view] = was;
+    for (const b of boards) set(b, l.w);
+    return;
+  }
+  Object.assign(l, {
+    slots: true,
+    stems: (n) => boards[1].lit.has(n.own[0]),
+    h: done.deep,
+    total: l.total - l.h + done.deep,
+    base: base + done.deep,
+    flow: l.flow.map((at, k) => [
+      ...at.filter((p) => p.of.title || p.of.label),
+      ...done.flows.flatMap((flow, n) =>
+        flow[k].map((p) => ({
+          ...p,
+          x: p.x + own[n][0],
+          ...(p.of === boards[n] && { w: own[n][1] }),
+        })),
+      ),
+    ]),
+  });
+  for (const b of bits) b.tall = [b.el.offsetHeight, b.el.offsetHeight];
+}
 // On a wide screen every job stands above its own years: the newest at the top right over the end of the stair, the older ones further down to the left. Where that brings a card too near to a block or to the edge, everything stays as it is.
 function arrange(s, side) {
   const l = s.lay,
@@ -571,6 +669,8 @@ function arrange(s, side) {
   const deep = Math.max(...groups.map((g, n) => tops[n] + g.deep));
   Object.assign(l, {
     slots: true,
+    // The lines from the cards say which years they are about.
+    stems: () => true,
     w: Math.round(wide),
     h: deep,
     total: head + deep,
@@ -899,6 +999,7 @@ function measure() {
       );
     }
     if (s.el.id === "history" && !stack) arrange(s, side);
+    if (s.el.id === "delivery" && !stack) part(s, side);
   }
   for (const b of shelves) {
     b.style.transform = b.at = "";
@@ -2245,6 +2346,7 @@ function progress() {
   document.querySelector("header").style.setProperty("--far", all);
 }
 // Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
+let pressed = false;
 let filled = "";
 function fill({ s, k, from, to }) {
   const b = s.boards.findLast((q) => q.entry && q.on && q.entry.at === k),
@@ -2669,7 +2771,10 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // The same without any life of its own: nothing but the scroll.
   pull = () => cl(prog.v * 1.08),
   // Parts that answer the scroll although no words of their own go with them, and how far each block is turned by it.
-  PLAYS = { arcade: new Set(["stick", "button"]) },
+  PLAYS = {
+    arcade: new Set(["stick", "button"]),
+    camera: new Set(["shutter"]),
+  },
   twist = new Float32Array(64),
   // What was earned, in the order of its dates: the first is there from the start, the others follow at this point of the way and take this long.
   earned = new Map(
@@ -2683,6 +2788,8 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
       .flatMap(([lit], n) => [...lit].map((i) => [i, n])),
   ),
   DUE = [null, [0.08, 0.2], [0.42, 0.3]],
+  // The shutter of the camera is pressed this fast.
+  PRESS = 0.06,
   // How far it comes out of the front of the stair.
   OUT = 0.48;
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
@@ -2860,6 +2967,10 @@ function act(fig, i, p, q, k) {
     const due = DUE[earned.get(i) ?? 0];
     p[2] += OUT * k * (due ? sm((pull() - due[0]) / due[1]) : 1);
     p[1] += 0.25 * k;
+  } else if (tag === "shutter") {
+    // The button comes up, and then it is pressed.
+    const u = pull();
+    p[1] += 0.34 * k * sm(cl(u / 0.4)) * (1 - cl((u - 0.5) / PRESS));
   } else if (tag === "stick") {
     // The knob makes half a turn.
     twist[i] = Math.PI * pull() * k;
@@ -3539,6 +3650,16 @@ function draw(t) {
   if (fig === "gate") {
     alarmed_.v = still ? alarm : cl(alarmed_.v + (alarm ? dt : -dt) / 0.15);
     lamp.color.set(s.c.k[0]).lerp(alarmed_.red, alarmed_.v);
+  }
+  // Whoever scrolls takes the picture: the flash goes off when the button is down.
+  if (fig === "camera") {
+    const down = pull() > 0.5 + PRESS;
+    if (down !== pressed && down && !still) {
+      show?.seek(890);
+      const i = M.tags.camera.indexOf("shutter");
+      animate(fx[i], { gl: [0.9, 0], sq: [0.86, 1], duration: 420 });
+    }
+    pressed = down;
   }
   // Somebody has looked at the result long enough: it gets its tick, and loses it on the way back.
   if (fig === "laptop" && k === 1) {
@@ -4351,9 +4472,16 @@ function place_(now, ahead) {
         l_.x - l_.w / 2 - 8,
         l_.foot - l_.total - 8,
         l_.x + l_.w / 2 + 8,
-        l_.foot + 8,
+        l_.slots ? l_.foot - l_.h : l_.foot + 8,
       ],
+      ...(l_.slots ? places(l_, goal.b.k) : []).map(([a, b, c, d]) => [
+        a - 8,
+        b - 8,
+        c + 8,
+        d + 8,
+      ]),
     ],
+    first_ = taken.length,
     // Below the menu. Where a chapter has no topics, the menu is one row only.
     over = stack ? 52 : $("marks").hidden ? 64 : 124,
     // Every block on the screen, so that names stand beside the build and not on it.
@@ -4371,9 +4499,14 @@ function place_(now, ahead) {
     // Room for the line between a name and its part.
     far = stack ? 16 : 24,
     lines = [];
-  for (const { n } of put) n.a.classList.toggle("stem", !!l_.slots);
-  if (l_.slots) {
-    if (!ahead) for (const { n } of put) stem(n);
+  for (const p of [...put]) {
+    const own = !!l_.stems?.(p.n);
+    p.n.a.classList.toggle("stem", own);
+    if (!own) continue;
+    if (!ahead) stem(p.n);
+    put.splice(put.indexOf(p), 1);
+  }
+  if (!put.length) {
     crew.names = topic();
     return;
   }
@@ -4567,7 +4700,7 @@ function place_(now, ahead) {
   // Robots stand neither behind a name, nor in front of the block it points at, nor in front of the part the words are about.
   crew.names = [
     ...topic(),
-    ...taken.slice(1),
+    ...taken.slice(first_),
     ...put.flatMap(({ n, e }) => (n.end ? [around(n.end[0], e * 0.5)] : [])),
   ];
 }
