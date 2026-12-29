@@ -285,10 +285,8 @@ export class Sign {
         if (!now) b.v = 0;
       }
       b.on = true;
-      b.x = x;
-      b.wide = w;
-      b.to = [y, h];
-      if (now || this.still || !b.v) [b.y, b.h] = b.to;
+      b.to = { x, y, h, ...(w && { wide: w }) };
+      if (now || this.still || !b.v) Object.assign(b, { wide: w }, b.to);
       if (this.still) b.v = 1;
     }
   }
@@ -374,12 +372,7 @@ export class Sign {
         b.v = this.still
           ? +b.on
           : Math.max(0, Math.min(1, b.v + (want ? dt / up : -dt / down)));
-        if (b.to && b.on)
-          for (const [k, n] of [
-            ["y", 0],
-            ["h", 1],
-          ])
-            b[k] += (b.to[n] - b[k]) * near;
+        if (b.to && b.on) for (const k in b.to) b[k] += (b.to[k] - b[k]) * near;
       };
     this.lay.boards.forEach((b, n) => {
       go(b, 0.3, 0.13);
@@ -420,7 +413,7 @@ export class Sign {
           !b.v &&
           b.on &&
           board?.to &&
-          Math.abs(board.to[0] - board.y) > 6;
+          Math.abs(board.to.y - board.y) > 6;
       if (folded || sliding) b.v = 0;
       else go(b, 0.13, 0.06);
     }

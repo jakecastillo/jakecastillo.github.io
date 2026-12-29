@@ -480,6 +480,8 @@ function stackUp(s, h) {
   }
   return { flow, deep, depth };
 }
+// A note without words is the line from a card to its part.
+const line = (n) => !n.a.textContent;
 // Whether all blocks stay clear of these cards, each [left, top, right, bottom], however far the stage is turned.
 const clearOf = (s, v, turns, cards) =>
   turns.every((turn) => {
@@ -567,10 +569,25 @@ function part(s, side) {
     for (const b of boards) set(b, l.w);
     return;
   }
-  const deep = Math.max(...done.map((c) => c.deep));
+  const deep = Math.max(...done.map((c) => c.deep)),
+    [x1, w1] = own[1],
+    title = bits.find((q) => q.board === boards[1] && q.head).el;
+  // Closed, the second card is only as wide as its title and stands over the middle of its tower.
+  title.style.width = "max-content";
+  const shut = Math.ceil(title.getBoundingClientRect().width) + 2 * PAD;
+  title.style.width = shut - 2 * PAD + "px";
+  pose(frameFor(s), (turns[0] + turns.at(-1)) / 2);
+  const tower = posesFor(s)
+      .filter((_, i) => M.tags.gate[i] === "monitor")
+      .map(([p]) => toPx(v3.set(...p))[0]),
+    mid = (Math.min(...tower) + Math.max(...tower)) / 2 - side,
+    place = (n, k) =>
+      n && boards[1].turn !== k
+        ? [cl(mid - shut / 2, x1, x1 + w1 - shut), shut]
+        : own[n];
   Object.assign(l, {
     slots: true,
-    stems: (n) => boards[1].lit.has(n.own[0]),
+    stems: line,
     h: deep,
     total: l.total - l.h + deep,
     base: base + deep,
@@ -579,8 +596,8 @@ function part(s, side) {
       ...done.flatMap(({ flow }, n) =>
         flow[k].map((p) => ({
           ...p,
-          x: p.x + own[n][0],
-          ...(p.of === boards[n] && { w: own[n][1] }),
+          x: p.x + place(n, k)[0],
+          ...(p.of === boards[n] && { w: place(n, k)[1] }),
         })),
       ),
     ]),
@@ -3919,7 +3936,10 @@ function draw(t) {
     !rest
       ? []
       : (notes.get(s) ?? []).filter(
-          (n) => n.when.includes(k) && (!n.open || kit.v > 0.5),
+          (n) =>
+            n.when.includes(k) &&
+            (!n.open || kit.v > 0.5) &&
+            (s.lay.slots ? !n.list : !line(n)),
         ),
   );
   if (hot >= 0) {
@@ -4151,7 +4171,7 @@ const notes = new Map(
     .map((s) => [
       s,
       s.el.dataset.notes.split(";").map((n) => {
-        const [when, parts, text, open] = n.split("|"),
+        const [when, parts, text, how] = n.split("|"),
           a = document.createElement("span"),
           has = partsOf(s.el.dataset.b, parts.split(" "));
         // "small line/large line": on phones there is only room for the small one.
@@ -4173,7 +4193,9 @@ const notes = new Map(
           own: [...has],
           when: when.split(",").map(Number),
           // Only once the tools can be seen.
-          open: !!open,
+          open: how === "open",
+          // Only where the entries are a list. Where the card stands at its part, it says so itself.
+          list: how === "list",
           w: 0,
           h: 0,
         };
@@ -4560,9 +4582,18 @@ function stem(n) {
     top = l.foot - l.h + b.y,
     // The oldest ones stand beside their steps, the others above them.
     over = b.x > Math.min(...goal.s.boards.map((q) => q.x)) + 1,
-    at = (i) => sideAt(i, 3),
+    // Beside its part the line of a card goes to the nearest side that can be seen, otherwise to the top.
+    near = !over && line(n),
+    at = (i, side = 3) => sideAt(i, near ? side : 3),
+    start = near ? [left + b.wide, top + 20] : [left + b.wide / 2, top],
+    far = (p) => Math.hypot(p[0] - start[0], p[1] - start[1]),
     // High up on the stair the tops are hardly to be seen, but their front is.
-    face = (i) => [3, 5].find((side) => seen(i, side)),
+    face = (i) =>
+      near
+        ? [0, 1, 3, 5]
+            .filter((side) => seen(i, side))
+            .sort((a, c) => far(at(i, a)) - far(at(i, c)))[0]
+        : [3, 5].find((side) => seen(i, side)),
     // Straight down, where the card is above its part.
     fits = ([x]) => !over || (x > left + 24 && x < left + b.wide - 24);
   if (
@@ -4571,18 +4602,17 @@ function stem(n) {
     !seen(...n.end) ||
     !fits(at(n.end[0]))
   ) {
-    const [x, y] = [left + b.wide / 2, top];
     n.zone = crew.zone;
     n.end =
       n.own
-        .filter((i) => face(i) && fits(at(i)))
-        .map((i) => [i, Math.hypot(at(i)[0] - x, at(i)[1] - y)])
-        .sort(([, a], [, c]) => a - c)
-        .map(([i]) => [i, face(i)])[0] ?? null;
+        .filter((i) => fits(at(i)))
+        .map((i) => [i, face(i)])
+        .filter(([, side]) => side !== undefined)
+        .sort((a, c) => far(at(...a)) - far(at(...c)))[0] ?? null;
   }
   n.a.classList.toggle("on", !!n.end);
   if (!n.end) return;
-  const [x, y] = at(n.end[0]),
+  const [x, y] = at(...n.end),
     from = over ? [x, top + b.h] : [left + b.wide, top + 20];
   n.at = from;
   n.a.style.transform = `translate(${from[0].toFixed(1)}px,${from[1].toFixed(1)}px)`;
