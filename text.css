@@ -125,6 +125,8 @@ html:not(.live):not(.boot) {
     box-shadow: 0 var(--edge) 0 var(--ink);
     padding: 0.85em 1em;
     margin-top: calc(12px + var(--edge));
+    /* A link to an entry stops below the bar at the top. */
+    scroll-margin-top: 7rem;
   }
   li.fact {
     margin-top: 0;

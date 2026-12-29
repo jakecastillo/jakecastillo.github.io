@@ -65,11 +65,13 @@ r.shadowMap.type = T.PCFShadowMap;
 export const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(22, 1, 1, 400);
 // Also needed again when the browser has thrown the graphics away and given them back.
-export const relight = () =>
-  (scene.environment = new T.PMREMGenerator(r).fromScene(
-    new RoomEnvironment(),
-    0.04,
-  ).texture);
+export const relight = () => {
+  const maker = new T.PMREMGenerator(r),
+    room = new RoomEnvironment();
+  scene.environment = maker.fromScene(room, 0.04).texture;
+  room.dispose();
+  maker.dispose();
+};
 relight();
 scene.environmentIntensity = 0.62;
 export const sun = new T.DirectionalLight("#fff4e4", 2.5);
@@ -246,6 +248,11 @@ const CELL = 256,
     m.anisotropy = 8;
     m.generateMipmaps = true;
     m.minFilter = T.LinearMipmapLinearFilter;
+    // The graphics chip has it now. After a lost context it is drawn again.
+    m.onUpdate = () => {
+      c.width = c.height = 1;
+      m.onUpdate = null;
+    };
     return m;
   };
 {

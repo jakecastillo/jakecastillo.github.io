@@ -475,6 +475,152 @@ const jobs = {
       await still(d, i, `window ${h} px high`);
     }
   },
+  // Links to one entry or to a phrase open that entry, not only its section.
+  async entries() {
+    for (const [to, i, k] of [
+      ["beginning", "history", 2],
+      ["engineer", "history", 1],
+      [":~:text=evaluation%20tools", "ai-work", 1],
+    ]) {
+      const p = await (await b.newContext(desk)).newPage();
+      await p.goto(`${url}#${to}`);
+      await p.waitForFunction(() => window.ready);
+      await p.waitForTimeout(600);
+      const at = await p.evaluate(() => `${test.id()}:${test.goal.b.k}`);
+      need(at === `${i}:${k}`, `the link #${to} opens ${at}, not ${i}:${k}`);
+      await p.context().close();
+    }
+    const p = await (await b.newContext(desk)).newPage();
+    await p.addInitScript(() => localStorage.setItem("plain", "1"));
+    await p.goto(`${url}#beginning`);
+    await p.waitForFunction(
+      () => window.test && !document.documentElement.matches(".boot"),
+    );
+    await p.waitForTimeout(400);
+    const y = await p.evaluate(
+      () => document.getElementById("beginning").getBoundingClientRect().top,
+    );
+    need(y > 40 && y < 400, `on the text page #beginning is at ${y | 0} px`);
+    // Nothing of the scene stays marked on the text page.
+    const q = await open(desk);
+    await go(q, "skills");
+    await q.waitForSelector(".copy .hot", { state: "attached" });
+    await q.click("#plain");
+    need(
+      !(await q.locator("main .hot").count()),
+      "a tool stays underlined on the text page",
+    );
+  },
+  // Things that come at a bad moment: a click on the last build, a jump while the window changes, an error while the page is laid out.
+  async mishaps() {
+    const p = await open(desk),
+      errors = [];
+    p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    const stands = (i, what) =>
+      p
+        .waitForFunction(
+          (i) =>
+            test.mode().live &&
+            test.id() === i &&
+            test.S.T === test.goal.s.T &&
+            test.settled() &&
+            document.querySelector("section.on")?.id === i,
+          i,
+          { timeout: 12000 },
+        )
+        .catch(() => need(false, `${what}: ${i} does not come to stand`));
+    for (const i of ["contact", "cars"]) {
+      await p.evaluate((i) => test.go(i), i);
+      await stands(i, "before the knock");
+      await p.evaluate(() => test.kick());
+      await p.waitForTimeout(300);
+      await stands(i, "knocked over");
+    }
+    await p.evaluate(() => (test.go("contact"), test.kick()));
+    await p.waitForTimeout(500);
+    await p.evaluate(() => test.go("games"));
+    await stands("games", "left in the middle of a knock");
+    await p.evaluate(() => test.go("lead-work"));
+    await stands("lead-work", "before the window changes");
+    await p.setViewportSize({ width: 1200, height: 780 });
+    await p.evaluate(() =>
+      document.querySelector('a[href="#contact"]').click(),
+    );
+    await stands("contact", "a link while the window changes");
+    // The row that leads back from Contact exists in small windows only.
+    const row = () =>
+      p.evaluate(() => !document.getElementById("marks").hidden);
+    await p.setViewportSize({ width: 393, height: 760 });
+    await p.waitForTimeout(600);
+    need(await row(), "no way back from Contact after the window got small");
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.waitForTimeout(600);
+    need(!(await row()), "a row of topics on Contact in a large window");
+    need(!errors.length, `errors: ${errors.join(" | ").slice(0, 300)}`);
+    // The whole toolkit opened by a link is as open as when one scrolls there.
+    const q = await (await b.newContext(hand)).newPage();
+    await q.goto(`${url}#toolkit`);
+    await q.waitForFunction(() => window.ready);
+    await q.waitForTimeout(3000);
+    const open_ = await q.evaluate(() => test.apart.all);
+    need(
+      Math.abs(open_ - 0.3) < 0.02,
+      `the toolkit opened by a link is open by ${open_}`,
+    );
+    // Whatever goes wrong while the page is laid out, the text page is still there.
+    await q.evaluate(() => {
+      test.crew.offSign = () => {
+        throw new Error("on purpose");
+      };
+    });
+    await q.setViewportSize({ width: 380, height: 740 });
+    await q.waitForTimeout(700);
+    need(
+      await q.evaluate(
+        () =>
+          !test.mode().live &&
+          !document.documentElement.classList.contains("live"),
+      ),
+      "an error while laying out leaves an empty scene",
+    );
+    // Robots are on the floor when the scene comes back, wherever they were.
+    const r = await open(desk);
+    await go(r, "cars");
+    await r.evaluate(() => {
+      const [a, c] = test.crew.all;
+      a.y = 3;
+      c.y = -1.5;
+      c.hidden = true;
+    });
+    await r.click("#plain");
+    await r.waitForTimeout(300);
+    const off = await r.evaluate(async () => {
+      document.getElementById("plain").click();
+      const all = [];
+      for (let n = 0; n < 8; n++) {
+        await new Promise(requestAnimationFrame);
+        all.push(
+          ...test.crew.all.filter((m) => m.down || m.hidden || m.y < -0.01),
+        );
+      }
+      return all.length;
+    });
+    need(!off, `robots come back in the air or in the floor (${off} looks)`);
+    // With less motion the padlocks are open in the first entry, and shut in the second.
+    const c = await open({ ...desk, reducedMotion: "reduce" });
+    const top = async (k) => {
+      await c.evaluate((k) => test.go("security", k), k);
+      await c.waitForTimeout(500);
+      return c.evaluate(() =>
+        Math.max(...Array.from({ length: 64 }, (_, i) => test.data[i * 4 + 1])),
+      );
+    };
+    const [up, down] = [await top(0), await top(1)];
+    need(
+      up - down > 0.9,
+      `with less motion the padlocks are ${(up - down).toFixed(2)} higher when open`,
+    );
+  },
   async menu() {
     for (const size of [
       hand,

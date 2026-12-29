@@ -5,6 +5,7 @@ const life = [
     "find errors hands places reload linked",
     "change start turn menu low graphics",
     "bare paper grow links upset",
+    "entries mishaps",
   ],
   alone = [["speed"], ["fast"]],
   shared = [

@@ -1499,6 +1499,15 @@ export class Crew {
     yield* this.face(m, load.home[0], load.home[2]);
     m.reach = 0.5;
     yield* this.wait(0.16);
+    // By now it may have got a sign, or be what the words are about.
+    if (this.hands || this.topic?.has(load.id) || this.signed?.(load.id)) {
+      this.stop(mate);
+      m.busy = false;
+      m.dest = null;
+      m.reach = 0;
+      this.served = false;
+      return;
+    }
     this.loads.set(load.traj, load);
     this.knock(0.5, 1.4);
     m.squash = 0.86;
@@ -1686,7 +1695,10 @@ export class Crew {
       near = l.live || Math.hypot(...from.map((v, i) => v - l.home[i])) < 1.15;
     l.up = l.go = l.air = false;
     if (l.by) l.by.reach = 0;
+    const pair = l.crew ?? [];
     l.by = l.crew = null;
+    // Nobody goes on working on a block that is on its way home.
+    for (const m of pair) if (m.job) this.stop(m);
     // Nobody goes on carrying what is already on its way.
     for (const m of this.all) if (m.load === l) m.load = null;
     animate(l, {
@@ -1878,6 +1890,8 @@ export class Crew {
       !this.move &&
       !o.on &&
       !o.busy &&
+      // Whoever is posted at a part stays there.
+      o.keeps == null &&
       !o.fly &&
       !o.hidden &&
       Math.hypot(o.x - m.x, o.z - m.z) < 2.6
@@ -2012,14 +2026,15 @@ export class Crew {
           0.9,
         );
     if (!s) return;
+    if (post) m.keeps = zone;
     yield* this.walk(m, ...s, { pace: 5, easy: true });
     if (post) {
-      // Another entry is open by now, so the pennant would be for the wrong part.
-      if (this.zone !== zone) return;
+      const near = Math.hypot(post[0] - m.x, post[1] - m.z) < 1;
       // Somebody was in the way: whoever is nearest then tries again.
-      if (Math.hypot(post[0] - m.x, post[1] - m.z) > 1) {
-        yield* this.wait(0.8);
-        this.tended = null;
+      if (!near) yield* this.wait(0.8);
+      // Or another entry is open by now, and the pennant would be for the wrong part.
+      if (!near || this.zone !== zone) {
+        this.lower(m);
         return;
       }
       this.hoist(m, post);
@@ -2042,7 +2057,6 @@ export class Crew {
   hoist(m, at) {
     m.dye.color.set(this.hue).multiplyScalar(0.42);
     m.dye.emissive.set(this.hue).multiplyScalar(0.55);
-    m.keeps = this.zone;
     this.fly(m, at);
   }
   // Called away from the part: down with it.
@@ -2062,7 +2076,8 @@ export class Crew {
   }
   // Posted at the part for as long as its card is open: turned to the visitor, with a look at the part now and then.
   *keep(m, p, at) {
-    const { zone } = this,
+    // Of the entry it came for, which need not be the open one any more.
+    const zone = m.keeps,
       here = () =>
         this.zone === zone &&
         this.topic &&
@@ -2076,6 +2091,7 @@ export class Crew {
       m.want = this.viewer + Math.sign(wrap(to - this.viewer) || 1) * 0.6;
       m.nod = up ? (p[1] > 2 ? -0.5 : -0.35) : 0;
       const dt = yield;
+      if (!here()) break;
       t += dt;
       // Names and signs move with the scroll, and others push: it goes where it covers none of them, but not for every moment.
       const well =
@@ -2086,7 +2102,7 @@ export class Crew {
       const s = this.beside(m, p);
       if (!s) {
         // Somebody looks once more whether there is a place now.
-        this.tended = null;
+        this.lower(m);
         break;
       }
       if (Math.hypot(s[0] - m.x, s[1] - m.z) < 0.4) continue;
@@ -2105,8 +2121,10 @@ export class Crew {
     if (s) yield* this.walk(m, ...s, { pace: 2.3, easy: true });
     m.want = this.viewer + (Math.random() - 0.5) * 0.7;
   }
-  // Clicked on.
-  *hello(m) {
+  // Clicked on. "rest" is what it was doing up on the heading: it goes on with that, and comes down by itself.
+  *hello(m, rest = null) {
+    // Up there a second click must not catch it between two leaps.
+    if (rest) m.busy = true;
     m.joy = 1.4;
     m.wave = 1.2;
     animate(m, { spin: [0, 6.2832], duration: 720, ease: "inOut(2)" });
@@ -2119,6 +2137,10 @@ export class Crew {
     yield* this.leap(m, keep || (() => [m.x, 0, m.z]), 1.2, 0.6);
     m.on = keep;
     this.knock(0.8, 2.8);
+    if (!rest) return;
+    m.busy = false;
+    let dt = 0;
+    while (!rest.next(dt).done) dt = yield;
   }
   greet(m) {
     if (this.still) {
@@ -2132,7 +2154,7 @@ export class Crew {
     }
     // Somebody goes back to the part it was posted at.
     this.lower(m);
-    m.job = this.hello(m);
+    m.job = this.hello(m, m.on ? m.job : null);
   }
 
   // ---- Orders from the page
@@ -2187,10 +2209,6 @@ export class Crew {
         this.spot(m, m.x, m.z, 0.35, (x) => x < l || x > r) ||
         (this.clears(m.x, m.z) ? null : this.spot(m, m.x, m.z));
     return to;
-  }
-  // The new words are known: whoever is on the way down looks again where to land.
-  reland() {
-    for (const m of this.all) if (m.down) m.down = this.fall(m, this.beyond(m));
   }
   // The words change while the build stays: whatever was planned for the old view is off.
   clear() {
@@ -2341,6 +2359,9 @@ export class Crew {
       m.dest = s;
       [m.x, m.z] = s;
       m.y = 0;
+      m.down = null;
+      m.hidden = false;
+      m.hatch.scale.set(0.01, 0.02, 0.01);
       m.yaw = m.want = (this.viewer ?? this.facing) + (m.n - 1.5) * 0.25;
     }
   }
@@ -2569,9 +2590,8 @@ export class Crew {
         try {
           if (m.job.next(dt).done) m.job = null;
         } catch (e) {
-          m.job = null;
-          m.busy = false;
           console.error(e);
+          this.stop(m);
         }
       }
       if (m.on) [m.x, m.y, m.z] = m.on();

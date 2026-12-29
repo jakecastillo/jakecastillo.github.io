@@ -1134,6 +1134,8 @@ function measure() {
   }
   // The names of the blocks are laid out again as soon as the camera knows where to stand.
   flank.fresh = false;
+  // The type of the names depends on the window.
+  for (const n of [...notes.values()].flat()) n.w = 0;
   for (const b of shelves) {
     b.style.transform = b.at = "";
     if (rows_) [b.wide, b.tall] = [b.offsetWidth, b.offsetHeight];
@@ -1578,7 +1580,7 @@ function next() {
     return;
   }
   // Blocks that are out go back to their places before the build as a whole starts to move.
-  if (a <= 6 && t <= 6) {
+  if (a <= 6 && (t <= 6 || (a > 0 && a < 6))) {
     const hold = stand();
     if (hold) {
       sliding = true;
@@ -2025,10 +2027,11 @@ function kick() {
   S.f = 0;
   S.leg = {
     A: t,
-    B: t + 1,
+    // It is built again as what it was. The last build has no way on, so it falls as on the way back.
+    B: t,
     rate: 1,
     wait: Math.max(0.3, hold / 1000),
-    L: M.legs[t - 6] ?? M.fall9,
+    L: M.legs[t - 6] ?? route(t, t - 1).L,
     kick: () => {
       const l = S.leg;
       // Down, a moment to pick things up, and up again.
@@ -2086,7 +2089,13 @@ function clasp() {
   const last = goal.s.n - 1,
     b = goal.s.steps[last],
     a = goal.s.steps[last - 1];
-  if (!a || still) return;
+  if (!a) return;
+  if (still) {
+    shut.on = goal.b.k === last;
+    shut.v = +shut.on;
+    lift.v = shut.on ? 0 : 1.05;
+    return;
+  }
   const want = 1.05 * (1 - cl((scrollY - a.from) / (b.from - a.from)));
   lift.v += (want - lift.v) * 0.3;
   const closed = goal.b.k === last && lift.v < 0.06;
@@ -2258,6 +2267,8 @@ function enter(s, k = 0) {
     ]) {
       const now = u === U.uFl && old && !still && !S.leg && breaks(S.T, s.T);
       if (u === U.uFl) {
+        // It has not begun yet: what is on screen is still the old colour.
+        if (U.uSp.value.z < 0) u.value.copy(U.uFo.value);
         // What still bursts is done at once when another topic comes.
         burst.run?.cancel();
         burst.run = null;
@@ -2389,6 +2400,8 @@ const TOPICS = {
   ],
 };
 let marked = "",
+  // The chapter, also where no row is shown for it.
+  chapter_,
   // The width of the window the row was measured in, whether it has the short names, and the longest link at its end.
   rowed = 0,
   brief = false,
@@ -2416,6 +2429,7 @@ function names_(list, end, next) {
 }
 // A small block for every topic of this chapter. The present one is filled, says its name and shows its steps.
 function marks(s, k, chapter) {
+  chapter_ = chapter;
   const box = $("marks"),
     // The last chapter has only one topic. Phones still show the way back from it.
     list =
@@ -4250,7 +4264,11 @@ function open() {
       if (still) return;
       animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
       if (apart.all)
-        animate(apart, { all: 0, duration: 1500, ease: "inOut(3)" });
+        animate(apart, {
+          all: openAs(live ? goal.s : null).all,
+          duration: 1500,
+          ease: "inOut(3)",
+        });
     },
     leave = (ms) =>
       box
@@ -5787,8 +5805,9 @@ const placeOf = (e) => {
           (b) => b.el.contains(e) || e.contains(b.el) || b.board?.el === e,
         );
   // An entry in a list is meant with its details.
-  const open = s.bits.find((q) => q.only && q.board?.el === e);
-  return { i: s.i, k: (open ?? b)?.at ?? 0 };
+  const bit = s.bits.find((q) => q.only && q.board?.el === e) ?? b;
+  // Before the page is laid out for the first time nothing has a step yet. mode() then asks the piece itself.
+  return { i: s.i, k: bit?.at ?? 0, bit };
 };
 const named = () => placeOf(document.getElementById(location.hash.slice(1)));
 // The browser goes to the element itself, which may still be waiting somewhere else in the page.
@@ -5814,7 +5833,7 @@ function phrase(i) {
     if (!words) return null;
     const s = has(secs[i]) ? secs[i] : secs.find(has),
       b = s?.bits.find((b) => plain(b.el.textContent).includes(words));
-    return s ? { i: s.i, k: b?.at ?? 0 } : null;
+    return s ? { i: s.i, k: b?.at ?? 0, bit: b } : null;
   } catch {
     return null;
   }
@@ -5848,6 +5867,8 @@ function place() {
   return { i: scrollY > 40 ? reading() : 0, k: 0 };
 }
 function settleDown() {
+  // No tool stays underlined on the text page or on paper.
+  guide(goal.s, false, 0);
   run?.pause();
   run = null;
   show?.revert?.();
@@ -5858,7 +5879,7 @@ function settleDown() {
   S.f = 0;
   for (const f of fx) f.sq = 1;
   for (const q of signs) q.drop();
-  lift.v = drop.v = pop.v = 0;
+  lift.v = drop.v = pop.v = ledge.v = 0;
   Object.assign(apart, openAs(null));
   for (const m of crew.all) {
     crew.stop(m);
@@ -5867,6 +5888,15 @@ function settleDown() {
   crew.loads.clear();
 }
 function mode() {
+  try {
+    layOut();
+  } catch (e) {
+    console.error(e);
+    // The text page is the way out.
+    trouble.then();
+  }
+}
+function layOut() {
   mark = place();
   root.classList.add("live");
   let ok = false;
@@ -5882,6 +5912,10 @@ function mode() {
   } catch (e) {
     console.error(e);
   }
+  // Now it is known which step a linked piece is in. The mark itself goes into the history, where no element may be.
+  const { bit } = mark;
+  delete mark.bit;
+  if (bit) mark.k = bit.at ?? 0;
   // Without the picture of the first moment there is nothing to turn into the scene. Once it is on its way there, it goes by itself, also when the page is laid out once more in the meantime.
   if (!root.classList.contains("boot") && !(ok && opened)) $("first")?.remove();
   root.classList.remove("boot");
@@ -5919,6 +5953,11 @@ function mode() {
       }
     }
     if (mark.i || mark.k || begun) jump(mark);
+    if (bit?.board && !begun) {
+      bit.board.el.scrollIntoView();
+      mark = { i: mark.i, k: scrollY - topOf(mark.i), flat: true };
+      parked = scrollY;
+    }
     whereabouts();
     wide = root.clientWidth;
     begun = true;
@@ -5945,7 +5984,6 @@ function mode() {
     hand.c = null;
     enter(s, k);
     survey();
-    crew.reland();
     S.T = goal.T = s.T;
     rows.v = +!!s.rows;
     crew.arrive();
@@ -5954,15 +5992,15 @@ function mode() {
     finish();
     cancelAnimationFrame(loop);
     loop = requestAnimationFrame(frame);
-  } else {
+  } else if (goal.b.s === goal.s) {
+    // Another section comes with the next draw(), which also goes there.
     crew.offSign(sign);
-    goal.s = goal.b.s;
     if (!sliding && !S.leg && !S.T && !goal.T) {
       rows.v = +!!goal.s.rows;
       Object.assign(apart, openAs(goal.s));
     }
     sign.set(goal.s.lay, 0, goal.b.k);
-    if (marked) marks(goal.s, goal.b.k, marked);
+    marks(goal.s, goal.b.k, chapter_);
     survey();
     if (crew.ready) {
       crew.clear();
@@ -6166,12 +6204,7 @@ window.test = {
   info: () => ({ ...r.info.render }),
 };
 document.fonts.ready.then(() => {
-  try {
-    mode();
-  } catch (e) {
-    console.error(e);
-    trouble.then();
-  }
+  mode();
   let was = [root.clientWidth, $("c").clientHeight];
   const changed = () => {
     const now = [root.clientWidth, $("c").clientHeight || was[1]];
