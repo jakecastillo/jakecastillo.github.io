@@ -80,7 +80,7 @@ export const paint = {
     bar2: ["#ffc233", 0.2],
     bar3: ["#f4532e", 0.2],
     ring: ["#2440e0", 0],
-    handle: ["#ffc233", 0],
+    handle: ["#f2ece0", 0],
     ai: ["#ffd84d", 0.25],
     drive: ["#1f9a86", 0],
     file: ["#f2ece0", 0],

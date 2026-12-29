@@ -549,7 +549,8 @@ function arrange(s, side) {
           );
         });
       });
-  let ok = tops[1] >= 14 && s.slim;
+  // In a narrower window the second card would not stand above its steps.
+  let ok = tops[1] >= 14 && s.slim && W >= 1180;
   if (ok) {
     s.c = { ...s.c, right: true, wide: false };
     ok = false;
@@ -624,6 +625,7 @@ function measure() {
   // On a wide screen the whole toolkit stands in seven stacks.
   const rows_ = !stack && W >= 1180 && H >= 690;
   root.classList.toggle("rows", rows_);
+  root.classList.toggle("stack", stack);
   for (const s of secs) {
     s.c = LOOK[s.look];
     s.rows = rows_ && s.el.id === "toolkit";
@@ -766,15 +768,20 @@ function measure() {
       depth.forEach((d, k) => (depth[k] = Math.max(0, d - up)));
     }
     const trim =
-        (s.groups.length === 1 && TRIM[s.groups[0]]) ||
-        // The letters hang over its edge here and there, so it has to stand out from them.
-        (dark
-          ? // Without a line of text on it, a dark one looked like a seam in the ground.
-            (s.c.bars ??
-            (label ? mix(s.c.g, "#000000", 0.42) : mix(s.c.g, "#ffffff", 0.3)))
-          : s.look === "tools"
-            ? WHITE
-            : CREAM),
+        // The name is the second thing to be read. White letters hang over its edge, so it is not white.
+        hero && !stack
+          ? "#ffc233"
+          : (s.groups.length === 1 && TRIM[s.groups[0]]) ||
+            // The letters hang over its edge here and there, so it has to stand out from them.
+            (dark
+              ? // Without a line of text on it, a dark one looked like a seam in the ground.
+                (s.c.bars ??
+                (label
+                  ? mix(s.c.g, "#000000", 0.42)
+                  : mix(s.c.g, "#ffffff", 0.3)))
+              : s.look === "tools"
+                ? WHITE
+                : CREAM),
       // A heading of several lines has been read after the first step. Then it gets small, and what it said last is large.
       less = 1,
       // On phones the words move up into the room it leaves.
@@ -1258,7 +1265,7 @@ function shelve(to) {
   if (hold) animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
   sliding = shelving = true;
   crew.ready = false;
-  const ms = (to ? 1500 : 700) * Math.abs(to - from);
+  const ms = (to ? 1050 : 700) * Math.abs(to - from);
   crew.plan((u) => rowPoses(from + (to - from) * u), ms / 1000);
   crew.track = () => (rows.v - from) / (to - from);
   run = animate(rows, {
@@ -3749,6 +3756,8 @@ function open() {
   const l = goal.s.lay,
     name_ = box.querySelector("b"),
     lead = box.querySelector("p"),
+    who = box.querySelector("em"),
+    tag = goal.s.el.querySelector(".name"),
     cube = box.querySelector("svg"),
     own = goal.s.el.querySelector(".lead"),
     all = [];
@@ -3792,7 +3801,14 @@ function open() {
     transformOrigin: "0 0",
     transform: lay_,
   });
-  const o = own.getBoundingClientRect();
+  const o = own.getBoundingClientRect(),
+    t_ = tag.getBoundingClientRect();
+  Object.assign(who.style, {
+    left: `${t_.left}px`,
+    top: `${t_.top}px`,
+    fontSize: getComputedStyle(tag).fontSize,
+    lineHeight: getComputedStyle(tag).lineHeight,
+  });
   Object.assign(lead.style, {
     left: `${o.left}px`,
     top: `${o.top}px`,
@@ -4100,12 +4116,29 @@ for (const b of shelves)
 openShelf(-1);
 let posted = [];
 // The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
+const PIPE = 0.5,
+  // Whether two lines, each [x, y, x, y], cross.
+  cross = ([a, b, c, d], [e, f, g, h]) => {
+    const turn = (x, y) => (c - a) * (y - b) - (d - b) * (x - a),
+      back = (x, y) => (g - e) * (y - f) - (h - f) * (x - e);
+    return turn(e, f) * turn(g, h) < 0 && back(a, b) * back(c, d) < 0;
+  };
 const sideAt = (i, side) => {
   const p = new T.Vector3();
   p.setComponent(side >> 1, (side & 1 ? 0.5 : -0.5) * data[i * 4 + 3])
     .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
     .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3)));
   return toPx(p);
+};
+// Where the line of a name ends: on that side of the block, but for the exhaust on its pipe, which sticks out of the back.
+const tipAt = (i, side) => {
+  if (goal.s.look !== "car" || M.tags.car[i] !== "exhaust")
+    return sideAt(i, side);
+  return toPx(
+    new T.Vector3(-0.5 - PIPE, 0, 0)
+      .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
+      .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3))),
+  );
 };
 // Whether this side can really be seen: nothing stands in front of it, and it is not turned away.
 const seen = (i, side) => {
@@ -4336,7 +4369,8 @@ function place_(now, ahead) {
         return [x - e, y - e * 1.3, x + e, y + e * 1.2];
       }),
     // Room for the line between a name and its part.
-    far = stack ? 16 : 24;
+    far = stack ? 16 : 24,
+    lines = [];
   for (const { n } of put) n.a.classList.toggle("stem", !!l_.slots);
   if (l_.slots) {
     if (!ahead) for (const { n } of put) stem(n);
@@ -4429,6 +4463,8 @@ function place_(now, ahead) {
               q += 90;
           }
         for (const o of put) q += meet(x, y, o.box);
+        // Two lines that cross make it hard to see which name belongs to what.
+        for (const o of lines) if (cross(o, [mx, my, ex, ey])) q += 600;
         return {
           x,
           y,
@@ -4436,6 +4472,7 @@ function place_(now, ahead) {
           wrong,
           hit: taken.some((b) => meet(x, y, b) > 0),
           q: q + wrong + (wrong > 40 ? 4000 : 0),
+          line: [mx, my, ex, ey],
         };
       };
     // It is looked for once for every step. From then on it goes with its part, unless something comes in its way for longer.
@@ -4463,6 +4500,7 @@ function place_(now, ahead) {
     }
     if (ahead) {
       p.n.full = stack && place.wrong > 40;
+      if (!p.n.full) lines.push(place.line);
       if (!p.n.full)
         taken.push([
           place.x - 4,
@@ -4482,6 +4520,7 @@ function place_(now, ahead) {
     p.n.a.classList.toggle("on", !p.n.full);
     if (p.n.full) continue;
     taken.push([x - 4, y - 4, x + w + 4, y + h + 4]);
+    lines.push(place.line);
     p.n.a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     // The line ends on the nearest side of its part that can be seen, and stays there while it can.
     const kept = p.n.end && seen(...p.n.end);
@@ -4509,7 +4548,7 @@ function place_(now, ahead) {
     p.n.a.classList.toggle("loose", !p.n.end);
     // Nor a name while its part is still on its way.
     if (!p.n.end && time < p.n.since + 1.5) p.n.a.classList.remove("on");
-    const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
+    const tip = p.n.end ? tipAt(...p.n.end) : [x + w / 2, y + h / 2],
       to = [tip[0] - x - w / 2, tip[1] - y - h / 2],
       span = Math.hypot(...to),
       // It ends at the edge of a sign, not on it.

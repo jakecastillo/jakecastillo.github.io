@@ -114,6 +114,18 @@ header :focus-visible {
   font-weight: 500;
   text-wrap: pretty;
 }
+#first em {
+  display: block;
+  width: fit-content;
+  margin-top: 0.5em;
+  padding: 0.3em 0.7em;
+  background: #ffc233;
+  color: #2b2b3a;
+  font-size: clamp(22px, 1.75vw, 32px);
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
 #first .four {
   display: none;
 }
@@ -136,7 +148,7 @@ header :focus-visible {
 #first.there > div {
   display: contents;
 }
-#first.there :is(b, p) {
+#first.there :is(b, p, em) {
   position: absolute;
   margin: 0;
 }
@@ -192,6 +204,11 @@ header :focus-visible {
     right: auto;
     left: 16px;
     bottom: 12px;
+  }
+}
+@media (max-width: 760px), (max-width: 1099px) and (max-aspect-ratio: 20/23) {
+  #first em {
+    display: none;
   }
 }
 @media (max-width: 760px) {
@@ -890,6 +907,10 @@ html.live {
 }
 .live .label {
   white-space: nowrap;
+}
+/* Who it is comes right after the question. On a phone the plank is as wide as the screen already. */
+.live:not(.stack) #top .name {
+  font-size: 1.42em;
 }
 /* In the scene the headings are solid letters. Here they are only for reading aloud and for searching. */
 .live :is(h1, h2) {

@@ -1282,7 +1282,7 @@ export class Crew {
           Math.hypot(a - mate.x, b - mate.z) * 0.4 -
           (dir[0] * (x - front[0]) + dir[2] * (z - front[1])) * 0.5 +
           // Not before the signs of the open entry, if there is another place.
-          (mask[c] + mask[cellOf(a, b)]) * 1.5;
+          (mask[c] + mask[cellOf(a, b)]) * 4;
         if (q >= cost) continue;
         // Rather at an angle to the visitor: two side by side and anybody next to them make a row of three.
         const high = this.project(this.v.set(x, 0.5, z))[1],
