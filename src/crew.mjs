@@ -297,6 +297,90 @@ export class Crew {
       this.solid,
     );
   }
+  // Would a robot here stand in front of words in this picture, as large as it is seen?
+  inked({ project, unit, up, old }, x, y, z) {
+    if (!up && !old) return false;
+    // With some air: the ground shakes.
+    const e = 0.39 * this.big * unit + 12,
+      [a, b] = project(this.v.set(x, y + 0.45, z)),
+      foot = project(this.v.set(x, 0, z))[1],
+      low = Math.min(b + 1.2 * e, foot),
+      meets = (w) =>
+        a + e > w[0] && a - e < w[2] && low > w[1] && b - 1.3 * e < w[3];
+    return (up && this.words.some(meets)) || (old && this.past.some(meets));
+  }
+  // Where somebody on the way down is at the moment t, from 0 to 1. With a place to land it goes sideways first and then down.
+  glide({ y, from, to }, t) {
+    if (!to) return [from[0], y * (1 - t * t), from[1]];
+    const k = 1 - (1 - t) ** 2.4;
+    return [
+      from[0] + (to[0] - from[0]) * k,
+      y * (1 - Math.max(0, (t - 0.4) / 0.6) ** 2) + 1.6 * t * (1 - t),
+      from[1] + (to[1] - from[1]) * k,
+    ];
+  }
+  // New words come up while the camera is still on its way to them. Whoever would be in front of them then leaps clear before they are there.
+  flee(solid, secs) {
+    // The first moments still show the old words. After the last one there is time to walk.
+    const views = [
+        0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2, 0.24, 0.28, 0.35, 0.45, 0.55,
+      ].map((t) => [t, this.later(t, secs)]),
+      last = views.at(-1)[1],
+      // How long it would be seen in front of words.
+      bad = (d, least = 1e9) => {
+        let n = 0;
+        for (const [t, view] of views) {
+          const at = this.glide(d, Math.min(1, d.t + t / d.secs));
+          if (this.inked(view, ...at) && ++n >= least) break;
+        }
+        return n;
+      };
+    for (const m of this.all) {
+      if (m.hidden || m.on || m.load) continue;
+      const least = bad(m.down ?? { t: 0, y: 0, from: [m.x, m.z], secs: 1 });
+      if (!least) continue;
+      const high = m.y > 1,
+        ways = [];
+      // Every other place on the floor will do.
+      for (let c = 0; c < CELLS; c += c % N === N - 1 ? N + 1 : 2) {
+        const to = [X(c), Z(c)],
+          far = Math.hypot(to[0] - m.x, to[1] - m.z);
+        if (far > (high ? 18 : 12) || solid[c]) continue;
+        const [a] = last.project(this.v.set(to[0], 0.45, to[1])),
+          e = 0.39 * this.big * last.unit,
+          // From the heading of a phone the nearest way out is over the edge.
+          out = a < -e || a > this.screen[0] + e;
+        if (out ? !high : this.veil[c] > 4) continue;
+        // Rather not behind the build.
+        let q = far + (out ? 8 : this.veil[c] * 2);
+        for (const o of this.all) {
+          if (o === m || o.hidden) continue;
+          const [x, z] = o.down?.to ?? [o.x, o.z];
+          if (Math.hypot(x - to[0], z - to[1]) < 1.6) q += 4;
+        }
+        // Not through the build.
+        for (let k = 0.2; k < 1 && !high; k += 0.2)
+          if (solid[cellOf(m.x + (to[0] - m.x) * k, m.z + (to[1] - m.z) * k)])
+            q += 3;
+        ways.push([q, to]);
+      }
+      ways.sort((a, b) => a[0] - b[0]);
+      let best = null,
+        cost = 1e9;
+      for (const [q, to] of ways) {
+        if (q >= cost) break;
+        for (const secs of high ? [0.45, 0.3, 0.18] : [0.3, 0.22]) {
+          const d = { t: 0, y: m.y, from: [m.x, m.z], to, secs },
+            n = bad(d, least + 1),
+            all = q + n * 20 + (0.45 - secs) * 6;
+          if (n > least || all >= cost) continue;
+          cost = all;
+          best = d;
+        }
+      }
+      if (best) m.down = best;
+    }
+  }
   // Is this spot on the far side of the sign?
   behind(x, z) {
     const s = this.sign;
@@ -343,7 +427,8 @@ export class Crew {
 
   // ---- Moving through moving blocks
   // at(u) gives all 64 poses. The path has one cell per slice of time; standing still is free, being hit is very expensive.
-  dodge(from, slices, taken, wish, full = false) {
+  // ink: the places in front of the words in each slice, for as long as the camera is on its way. wait: so many slices pass before it lands from a heading.
+  dodge(from, slices, { taken, wish, full, ink, wait }) {
     const K = slices.length,
       veil = full ? this.tall : this.veil;
     let cost = new Float32Array(CELLS).fill(1e9);
@@ -359,12 +444,14 @@ export class Crew {
         const a = c % N,
           b = (c - a) / N;
         for (const [i, j, d] of NEAR) {
+          if (d && k < wait) continue;
           const x = a + i,
             z = b + j;
           if (x < 0 || z < 0 || x >= N || z >= N) continue;
           const t = x + N * z;
           let q = v + d * 0.5 + veil[t] * (veil[t] > 6 ? 1.2 : 0.25);
           if (hit[t]) q += 60;
+          if (ink[k][t]) q += 30;
           for (const o of taken) {
             const w = o[k + 1] ?? o.at(-1),
               room = full && o.full ? 4 : 2;
@@ -387,7 +474,11 @@ export class Crew {
       best = 1e9;
     for (let c = 0; c < CELLS; c++) {
       if (cost[c] > 9e8) continue;
-      const q = cost[c] + veil[c] * (veil[c] > 6 ? 9 : 3) + wish(c);
+      const q =
+        cost[c] +
+        veil[c] * (veil[c] > 4 ? 9 : 3) +
+        (ink[K - 1][c] ? 90 : 0) +
+        wish(c);
       if (q < best) {
         best = q;
         end = c;
@@ -396,6 +487,7 @@ export class Crew {
     const path = [end];
     for (let k = K - 1; k >= 0; k--) path.unshift(back[k][path[0]]);
     path.hits = path.filter((c, k) => k && slices[k - 1][c]).length;
+    path.inked = path.filter((c, k) => k && ink[k - 1][c]).length;
     return path;
   }
   // A new stretch of block movement: at(u) for u from 0 to 1, lasting about "secs".
@@ -417,10 +509,20 @@ export class Crew {
       this.floor(at((k + 1) / K), 0.58 + 0.42 * this.big, undefined, s);
       slices.push(s);
     }
-    const taken = [];
+    const ink = slices.map((_, k) => {
+        const view = this.later((secs * (k + 1)) / K, secs),
+          s = new Uint8Array(CELLS);
+        // Some still come out of a jump.
+        for (let c = 0; c < CELLS; c++)
+          s[c] = +this.inked(view, X(c), 0.4, Z(c));
+        return s;
+      }),
+      taken = [];
+    let below = this.all.some((m) => m.hidden);
     this.move = { u: 0, K, after };
+    for (const m of this.all) this.stop(m);
+    this.flee(slices[0], secs);
     for (const m of this.all) {
-      this.stop(m);
       if (m.hidden) {
         // Up through a hatch where nothing comes down for as long as this lasts. Otherwise it waits below.
         const c = this.calm(m, slices, taken);
@@ -432,11 +534,19 @@ export class Crew {
       if (full) m.reach = 1;
       const aim = wishes[m.n],
         path = this.dodge(
-          cellOf(m.x, m.z),
+          cellOf(...(m.down?.to ?? [m.x, m.z])),
           full ? tall : slices,
-          taken,
-          (c) => (aim ? Math.hypot(X(c) - aim[0], Z(c) - aim[1]) * 1.6 : 0),
-          full,
+          {
+            taken,
+            wish: (c) =>
+              aim ? Math.hypot(X(c) - aim[0], Z(c) - aim[1]) * 1.6 : 0,
+            full,
+            ink,
+            wait:
+              m.down?.to && m.y > 1
+                ? Math.ceil(((1 - m.down.t) * m.down.secs * K) / secs)
+                : 0,
+          },
         );
       path.full = full;
       taken.push(path);
@@ -453,10 +563,10 @@ export class Crew {
           ];
           return shut[i - 1][cellOf(...q)] || shut[i]?.[cellOf(...q)] ? p : q;
         });
-      m.path[0] = [m.x, m.z];
-      // No way out, or one that leads across the words: down the hatch, and up again once it is quiet.
-      const across = path.slice(3).some((c) => this.veil[c] > 6);
-      if (path.hits > (full ? 0 : 1) || (across && !full)) {
+      m.path[0] = m.down?.to ?? [m.x, m.z];
+      // No way out, or one that leads across the words: down the hatch, and up again once it is quiet. One at a time, though: the others keep to the best way there is.
+      if ((path.hits > (full ? 0 : 1) || (path.inked && !full)) && !below) {
+        below = true;
         this.stats.trapped++;
         m.path = null;
         m.job = full ? this.dive(m, m.load) : this.hide(m, null);
@@ -487,7 +597,10 @@ export class Crew {
   arrive() {
     const f = this.move?.after;
     this.move = null;
-    this.all.forEach((m) => (m.path = null));
+    for (const m of this.all) {
+      if (m.path && m.down?.to) m.down.to = m.path.at(-1);
+      m.path = null;
+    }
     f?.();
   }
 
@@ -682,8 +795,7 @@ export class Crew {
   }
   // A good place to stand: in full view, off the words, clear of the others and near "x, z".
   // "ok" can rule out parts of the screen, from left to right.
-  // If nothing is left, a place in front of the part in question is better than none.
-  spot(m, x, z, far = 0.35, ok = null, any = false) {
+  spot(m, x, z, far = 0.35, ok = null) {
     const mask = this.mask;
     let best = -1,
       cost = 1e9;
@@ -691,12 +803,15 @@ export class Crew {
       if (this.solid[c] || this.veil[c] > 0.5) continue;
       const a = X(c),
         b = Z(c);
-      if (!any && this.named(a, b)) continue;
-      const own = (this.alike(m, a, b) ? 7 : 0) + mask[c] * 40;
+      const own =
+        (this.alike(m, a, b) ? 7 : 0) +
+        mask[c] * 40 +
+        // Behind a name only where the next best place is inside somebody else.
+        (this.named(a, b) ? 45 : 0);
       let q =
         Math.hypot(a - x, b - z) * far * 3 +
         own +
-        (any ? 0 : Math.min(3, this.front?.[c] ?? 0) * 1.2);
+        Math.min(3, this.front?.[c] ?? 0) * 1.2;
       if (q >= cost) continue;
       const [sx, sy] = this.project(this.v.set(a, 0.5, b));
       if (ok && !ok(sx)) continue;
@@ -725,8 +840,7 @@ export class Crew {
         best = c;
       }
     }
-    if (best < 0) return any ? null : this.spot(m, x, z, far, ok, true);
-    return [X(best), Z(best)];
+    return best < 0 ? null : [X(best), Z(best)];
   }
   size(x, z) {
     const a = this.project(this.v.set(x, 0, z))[1];
@@ -984,8 +1098,8 @@ export class Crew {
       wide = load ? 0.95 : 0.6;
     this.stats.hatch++;
     m.hidden = true;
-    // Out of a jump straight through the hatch: the landing would lift it up again.
-    m.down = null;
+    // Out of a jump it comes down first. It may be on its way out of the words.
+    while (m.down) yield;
     const from = m.y;
     m.hatch.position.set(m.x, -0.004, m.z);
     animate(m.hatch, {
@@ -1853,7 +1967,7 @@ export class Crew {
     m.fly = false;
     m.reach = 0;
     m.squash = 1;
-    m.down = { t: 0, y: m.y };
+    m.down = this.fall(m);
   }
   stop(m) {
     m.job = null;
@@ -1870,9 +1984,13 @@ export class Crew {
       m.hidden = false;
       animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
     }
-    if (!m.hidden && (m.on || m.y > 0.02))
-      m.down = { t: 0, y: m.y, ...this.beyond(m) };
+    // Whoever is on the way down already goes on falling.
+    if (!m.hidden && !m.down && (m.on || m.y > 0.02))
+      m.down = this.fall(m, this.beyond(m));
     m.on = m.home = m.rides = null;
+  }
+  fall(m, to = null) {
+    return { t: 0, y: m.y, from: [m.x, m.z], to, secs: to ? 0.6 : 0.36 };
   }
   // Whoever would fall through the words on its way down jumps clear of them instead.
   beyond(m) {
@@ -1892,12 +2010,11 @@ export class Crew {
       to =
         this.spot(m, m.x, m.z, 0.35, (x) => x < l || x > r) ||
         (this.clears(m.x, m.z) ? null : this.spot(m, m.x, m.z));
-    return to && { from: [m.x, m.z], to };
+    return to;
   }
   // The new words are known: whoever is on the way down looks again where to land.
   reland() {
-    for (const m of this.all)
-      if (m.down) m.down = { t: 0, y: m.y, ...this.beyond(m) };
+    for (const m of this.all) if (m.down) m.down = this.fall(m, this.beyond(m));
   }
   // The words change while the build stays: whatever was planned for the old view is off.
   clear() {
@@ -1925,10 +2042,9 @@ export class Crew {
   // Everybody jumps and lands together, and that is what brings a build down.
   stomp() {
     this.ready = false;
-    for (const m of this.all) {
-      this.stop(m);
-      if (!m.hidden) m.job = this.slam(m);
-    }
+    for (const m of this.all) this.stop(m);
+    this.flee(this.floor(this.blocks, 0.64 + 0.42 * this.big));
+    for (const m of this.all) if (!m.hidden && !m.down) m.job = this.slam(m);
   }
   // Can a robot jump here without covering any words?
   clears(x, z) {
@@ -1945,20 +2061,18 @@ export class Crew {
     return this.clears(x, z) && !this.fat?.[cellOf(x, z)];
   }
   *slam(m) {
-    const a = m.y,
-      { from, to } = m.down ?? {};
-    m.down = null;
     m.want = Math.atan2(-m.x, -m.z);
     // Where a jump would end up in front of the words, stamping has to do.
-    const high = this.clears(m.x, m.z) ? 1.15 : 0.12;
+    const high =
+      this.clears(m.x, m.z) &&
+      ![0.03, 0.16, 0.2, 0.25].some((t) =>
+        this.inked(this.later(t), m.x, 1.15, m.z),
+      )
+        ? 1.15
+        : 0.12;
     for (let t = 0; t < 1; t += (yield) / 0.3) {
       const k = Math.min(1, t);
-      if (to) {
-        const w = 1 - (1 - k) ** 2.4;
-        m.x = from[0] + (to[0] - from[0]) * w;
-        m.z = from[1] + (to[1] - from[1]) * w;
-      }
-      m.y = a * (1 - k) + high * 4 * k * (1 - k);
+      m.y = high * 4 * k * (1 - k);
       m.reach = k < 0.7 ? 1 : 0;
       m.squash = 1 + 0.2 * Math.sin(Math.PI * k);
     }
@@ -2252,15 +2366,12 @@ export class Crew {
       }
       if (m.down) {
         const d = m.down;
-        d.t = Math.min(1, d.t + dt / (d.to ? 0.6 : 0.36));
-        m.y = d.y * (1 - (d.to ? Math.max(0, (d.t - 0.4) / 0.6) : d.t) ** 2);
-        if (d.to) {
-          // Sideways first, then down.
-          const k = 1 - (1 - d.t) ** 2.4;
-          m.x = d.from[0] + (d.to[0] - d.from[0]) * k;
-          m.z = d.from[1] + (d.to[1] - d.from[1]) * k;
-          m.y += 1.6 * d.t * (1 - d.t);
-        }
+        d.t = Math.min(1, d.t + dt / d.secs);
+        // Its way through the rubble begins where it lands, and may already lead on from there.
+        const way = m.path && this.move ? [m.x, m.z] : null,
+          at = this.glide(d.to && way ? { ...d, to: way } : d, d.t);
+        m.y = at[1];
+        if (d.to) [m.x, , m.z] = at;
         if (d.t === 1) {
           m.down = null;
           m.y = 0;

@@ -67,6 +67,7 @@ node checks/all.mjs load story    # only these
 | `checks/names.mjs` | Every name on a build points at a part that can be seen, and covers neither words nor another name                  |
 | `checks/clip.mjs`  | No block stands inside another one, in every build and through the movements that follow the scroll                 |
 | `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together |
+| `checks/clear.mjs` | Between two sections nobody is in front of words either, in no frame, and never more than one is under the floor    |
 | `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps     |
 | `checks/frame.mjs` | Every build fits its part of five different screens                                                                 |
 | `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly               |
