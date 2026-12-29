@@ -30,6 +30,7 @@ npm start        # builds dist/index.html and opens it
 | `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates                  |
 | `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                          |
 | `src/crew.mjs`                       | The robots: finding their way, and their jobs                                            |
+| `src/flank.mjs`                      | The names beside the open stack of the toolkit, and the room for them                    |
 | `src/builds.mjs`                     | What the builds are made of and what their parts are called; no graphics                 |
 | `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                                 |
 | `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners                  |

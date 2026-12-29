@@ -9,7 +9,7 @@ const items = () => {
   const range = document.createRange(),
     out = [];
   for (const e of document.querySelectorAll(
-    "header a, header button, .on .now:not(h1, h2), .on .now :is(p, li, h3, a, button)",
+    "header a, header button, .on .now:not(h1, h2), .on .now :is(p, li, h3, a, button), #flank .on",
   )) {
     if (
       !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
@@ -26,7 +26,7 @@ const items = () => {
       const { currentNode: t } = words;
       if (
         !t.data.trim() ||
-        t.parentElement.closest("a, button, li, h3, p") !== e
+        t.parentElement.closest("a, button, li, h3, p, #flank .on") !== e
       )
         continue;
       // Without the spaces at either end: the edge of a logo may reach into them.
@@ -117,7 +117,26 @@ await together(
         await look(p, `${screen} ${i} moving`);
         await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
         await p.waitForTimeout(700);
+        // The first group of the toolkit opens about now. Its button changes colour, and that must not happen between the reading and the picture.
+        if (i === "toolkit" && screen === "desktop")
+          await p
+            .waitForFunction(() => test.leaf().there === 1, null, {
+              timeout: 3000,
+            })
+            .catch(() => bad.push("no group of the toolkit opens"));
         await look(p, `${screen} ${i} built`);
+        // The names of every group beside its blocks.
+        for (let g = 0; g < 7 && i === "toolkit" && screen === "desktop"; g++) {
+          await p.locator("[data-shelf]").nth(g).click();
+          await p
+            .waitForFunction(() => test.leaf().there === 1, null, {
+              timeout: 3000,
+            })
+            .catch(() => bad.push(`no names beside group ${g + 1}`));
+          const was = n;
+          await look(p, `${screen} ${i}, group ${g + 1}`);
+          if (n < was + 10) bad.push(`the names of group ${g + 1} are missing`);
+        }
         const head = await p.evaluate(() => {
           const L = (h) => {
               const [r, g, b] = [1, 3, 5]

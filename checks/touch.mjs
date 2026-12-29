@@ -340,6 +340,51 @@ const jobs = {
       (await p.evaluate(() => location.hash)) === "#toolkit",
       "the address does not follow",
     );
+    // The scroll opens groups without a word to those who listen. Whoever picks one hears its names, once.
+    await p.evaluate(() => {
+      window.told = 0;
+      new MutationObserver(() => window.told++).observe(
+        document.querySelector("[aria-live].shelf, .shelf [aria-live]"),
+        {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        },
+      );
+    });
+    const pressed = () =>
+        p.evaluate(() =>
+          [...document.querySelectorAll("[data-shelf]")]
+            .filter((e) => e.ariaPressed === "true")
+            .map((e) => e.textContent)
+            .join(),
+        ),
+      was = await pressed();
+    for (let k = 0; k < 4; k++) {
+      await p.mouse.wheel(0, k < 2 ? -90 : 90);
+      await p.waitForTimeout(700);
+    }
+    need((await pressed()) !== was, "the scroll opens no group");
+    need(
+      !(await p.evaluate(() => window.told)),
+      "the scroll changes what is read aloud",
+    );
+    const [first] = await p.locator("[data-shelf]").all();
+    await first.focus();
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(100);
+    need(
+      (await pressed()) === "Frameworks & libraries" &&
+        (await names()).some((t) => t.includes("Express")),
+      `Enter on the second group opens "${await pressed()}"`,
+    );
+    // Two parts of the list change: the old names go and the new ones come.
+    need(
+      (await p.evaluate(() => window.told)) === 1,
+      "a pick is not read aloud once",
+    );
     await go(p, "top");
     await p.waitForTimeout(300);
     need(

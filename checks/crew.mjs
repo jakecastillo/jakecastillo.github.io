@@ -10,6 +10,7 @@ const touch = { isMobile: true, hasTouch: true },
     ["delivery", "lead-work", "history", "skills"],
     ["skills-ai", "skills-cloud", "approach"],
     ["away", "games", "cars", "contact"],
+    ["toolkit"],
   ];
 const b = await launch(),
   bad = [],
@@ -57,6 +58,7 @@ const watch = () => {
     n: 0,
     out: {},
     words: {},
+    names: {},
     load: 0,
     body: 0,
     deep: 0,
@@ -132,6 +134,26 @@ const watch = () => {
         o.stuck = `robot ${m.n} at ${m.x.toFixed(1)},${m.z.toFixed(1)} busy ${m.busy} job ${!!m.job} solid ${crew.solid[crew.cell(m.x, m.z)]}, block ${o.which}`;
       }
       const [x, y] = test.toPx([m.x, m.y + 0.5, m.z]);
+      // Nor in front of the names beside the stacks of the toolkit.
+      if (test.leaf().there) {
+        const foot = test.toPx([m.x, m.y, m.z])[1],
+          head = test.toPx([m.x, m.y + 0.8 * k, m.z])[1],
+          half = 0.45 * (foot - head);
+        if (
+          test
+            .leaf()
+            .boxes.some(
+              (w) =>
+                x + half > w[0] &&
+                x - half < w[2] &&
+                foot > w[1] &&
+                head < w[3],
+            )
+        ) {
+          o.names[m.n] = (o.names[m.n] || 0) + 1;
+          o.whose = `at ${m.x.toFixed(1)},${m.y.toFixed(1)},${m.z.toFixed(1)} veil ${crew.veil[crew.cell(m.x, m.z)]} busy ${m.busy} job ${!!m.job} gait ${m.gait}`;
+        }
+      }
       // Walking back into view is fine; standing out there is not.
       if (!m.job && (x < 0 || x > innerWidth || y < 40 || y > innerHeight)) {
         o.out[m.n] = (o.out[m.n] || 0) + 1;
@@ -167,7 +189,15 @@ await together(
         await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
         await p.waitForTimeout(500);
         await p.evaluate(watch);
-        await p.waitForTimeout(8500);
+        // On a wide screen the scroll goes through all groups of the toolkit meanwhile, and the stacks move.
+        for (let g = 0; g < 7; g++) {
+          if (i === "toolkit")
+            await p.evaluate((g) => {
+              const q = test.beats().find((o) => o.s.el.id === "toolkit");
+              scrollTo(0, q.from + ((q.to - q.from) * (g + 0.5)) / 7);
+            }, g);
+          await p.waitForTimeout(1215);
+        }
         const s = await p.evaluate(() => {
           const s = window.seen;
           window.seen = null;
@@ -205,6 +235,9 @@ await together(
         for (const [k, v] of Object.entries(s.words))
           if (pc(v) > 0)
             says.push(`robot ${k} over the words ${pc(v)}% ${s.why}`);
+        for (const [k, v] of Object.entries(s.names))
+          if (pc(v) > 0)
+            says.push(`robot ${k} in front of a name ${pc(v)}% ${s.whose}`);
         if (s.hole > 12) says.push("a hatch stays open behind its robot");
         if (s.ink) says.push(`a hatch opens in the words (${s.ink} looks)`);
         if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);

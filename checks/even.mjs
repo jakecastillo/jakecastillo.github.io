@@ -102,9 +102,118 @@ const visit = async (screen, options) => {
   }
   await p.close();
 };
+// In the toolkit every notch opens the next groups in order. None is left out, on the way down and on the way back, however many go by with one notch.
+const groups = async () => {
+  const p = await b.newPage({ viewport: { width: 1440, height: 860 } });
+  p.on("pageerror", (e) => bad.push(`toolkit: ${e.message}`));
+  await p.goto(url);
+  await p.waitForFunction(() => window.ready);
+  await p.evaluate(() => {
+    const q = test.beats().find((o) => o.s.el.id === "toolkit");
+    scrollTo(0, Math.ceil(q.from) + 2);
+  });
+  await p.waitForFunction(() => test.leaf().there === 1, null, {
+    timeout: 15000,
+  });
+  const walk = (notch, wait) =>
+    p.evaluate(
+      async ([notch, wait]) => {
+        const { from, to } = test.beats().find((o) => o.s.el.id === "toolkit"),
+          seen = [test.leaf().open];
+        let on = true;
+        (function look() {
+          const { open } = test.leaf();
+          if (open !== seen.at(-1)) seen.push(open);
+          if (on) requestAnimationFrame(look);
+        })();
+        for (let y = scrollY + notch; y > from && y < to; y += notch) {
+          scrollTo(0, y);
+          await new Promise((done) => setTimeout(done, wait));
+        }
+        scrollTo(0, notch > 0 ? to - 3 : from + 3);
+        await new Promise((done) => setTimeout(done, 3500));
+        on = false;
+        return seen.join("");
+      },
+      [notch, wait],
+    );
+  for (const [notch, wait, want] of [
+    [NOTCH, 400, "0123456"],
+    [-NOTCH, 400, "6543210"],
+    // One flick.
+    [NOTCH * 3, 30, "0123456"],
+    [-NOTCH * 3, 30, "6543210"],
+  ]) {
+    const got = await walk(notch, wait);
+    if (got !== want)
+      bad.push(`toolkit: notches of ${notch} px show the groups ${got}`);
+  }
+  await p.close();
+};
+// In the topics of the toolkit every notch brings the next row or the next tool, and nothing moves on while nobody scrolls.
+const rows = async (screen, options) => {
+  const p = await b.newPage(options);
+  p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+  await p.goto(url);
+  await p.waitForFunction(() => window.ready);
+  for (const id of ["skills", "skills-cloud", "skills-ai"]) {
+    await p.evaluate((id) => {
+      const q = test.beats().find((o) => o.s.el.id === id);
+      scrollTo(0, Math.ceil(q.from) + 2);
+    }, id);
+    await p.waitForTimeout(150);
+    await p.waitForFunction(
+      () => test.settled() && test.row().out === 1,
+      null,
+      {
+        timeout: 15000,
+      },
+    );
+    const now = () =>
+        p.evaluate(() => {
+          const { n, out, flag, marked } = test.row();
+          return [n, out, flag, marked].join();
+        }),
+      first = await now();
+    await p.waitForTimeout(2500);
+    if ((await now()) !== first)
+      bad.push(`${screen} ${id}: the flag moves by itself`);
+    for (const way of [1, -1]) {
+      let was = await now();
+      for (;;) {
+        const y = await p.evaluate(
+          ([id, d]) => {
+            const { from, to } = test.beats().find((o) => o.s.el.id === id),
+              y = scrollY + d;
+            if (y < from + 1 || y > to - 1) return null;
+            scrollTo(0, y);
+            return y;
+          },
+          [id, way * NOTCH],
+        );
+        if (y === null) break;
+        await p.waitForTimeout(700);
+        const is = await now();
+        if (is === was) bad.push(`${screen} ${id}: a notch changes nothing`);
+        was = is;
+      }
+    }
+  }
+  await p.close();
+};
 await Promise.all([
   visit("desktop", { viewport: { width: 1440, height: 860 } }),
   visit("phone", {
+    viewport: { width: 393, height: 760 },
+    isMobile: true,
+    hasTouch: true,
+  }),
+]);
+// Afterwards, because more pages at once make the turns above uneven on a busy computer.
+await Promise.all([
+  groups(),
+  rows("desktop", { viewport: { width: 1440, height: 860 } }),
+  rows("phone", {
     viewport: { width: 393, height: 760 },
     isMobile: true,
     hasTouch: true,

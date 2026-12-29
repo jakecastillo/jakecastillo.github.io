@@ -42,6 +42,7 @@ import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park, places } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
+import { Flank } from "./flank.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9])
   L.fall = new Int16Array(
@@ -1012,6 +1013,8 @@ function measure() {
     if (s.el.id === "history" && !stack) arrange(s, side);
     if (s.el.id === "delivery" && !stack) part(s, side);
   }
+  // The names of the blocks are laid out again as soon as the camera knows where to stand.
+  flank.fresh = false;
   for (const b of shelves) {
     b.style.transform = b.at = "";
     if (rows_) [b.wide, b.tall] = [b.offsetWidth, b.offsetHeight];
@@ -1265,6 +1268,7 @@ function stand() {
     [lift, 200],
     [drop, 120],
     [pop, 230],
+    [ledge, 120],
   ])
     if (v.v > 0.001) {
       ms = Math.max(ms, t + 10);
@@ -1311,14 +1315,55 @@ const openAs = (s) => {
 };
 // Whether the piece of a block still lies next to the cube in this step of the toolkit.
 const waits = (i, T) => order.slice(0, T).includes(grid[i]);
+// The topics of the toolkit name their tools in rows, and the row the scroll is at has its blocks a step out of the cube.
+const LEDGE = 0.35,
+  // How far the blocks of this row are out.
+  ledge = { v: 0, row: null, full: false },
+  // Every row: its tools in the list, and which way the block of each can step. Two that step into the same place would meet there, so each place is taken once. Whoever has nowhere to go stays and glows.
+  kits = new Map(
+    secs
+      .filter((s) => s.groups.length)
+      .map((s) => {
+        const at = (i, way) => M.home[i].map((v, a) => v + way[a]).join(),
+          here = [0, 0, 0],
+          full = ids.filter((i) => !waits(i, s.T)).map((i) => at(i, here));
+        return [
+          s,
+          [...s.copy.querySelectorAll(".job p")].map((p) => {
+            const taken = new Set(full),
+              tools = [...p.querySelectorAll("[data-t]")],
+              out = new Map();
+            for (const { dataset } of tools) {
+              const i = name.indexOf(dataset.t),
+                // Towards the visitor, up, or to the side the camera sees.
+                way = [
+                  [0, 0, 1],
+                  [0, 1, 0],
+                  [1, 0, 0],
+                ].find((w) => !taken.has(at(i, w)));
+              if (way) taken.add(at(i, way));
+              out.set(i, way ?? null);
+            }
+            return { p, tools, out };
+          }),
+        ];
+      }),
+  );
 // What the robots have to walk around in a section: an opened cube takes more room.
 const seat = () =>
     (seat.at ??= seats(
       grid,
       shelves.map((b) => +b.dataset.shelf),
     )),
-  rowPoses = (u) =>
-    ids.map((i) => [rowAt(i, u, seat()[i]).slice(0, 3), [0, 0, 0, 1]]);
+  // "by" says how far the stack of a block has stepped aside.
+  rowPoses = (u, by = () => 0) =>
+    ids.map((i) => {
+      const [x, y, z] = rowAt(i, u, seat()[i]);
+      return [
+        [x + by(i, u), y, z],
+        [0, 0, 0, 1],
+      ];
+    });
 const posesFor = (s) => {
   if (s.rows) return rowPoses(1);
   const all = posesAt(Math.round(s.T));
@@ -1328,6 +1373,11 @@ const posesFor = (s) => {
       if (waits(i, s.T)) for (const a of [0, 2]) p[a] *= 5;
     });
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
+  // The tools of a row step out of their pieces: those places are taken as well.
+  for (const { out } of kits.get(s) ?? [])
+    for (const [i, way] of out)
+      if (way)
+        all.push([all[i][0].map((v, a) => v + way[a] * LEDGE), all[i][1]]);
   return all;
 };
 function route(A, B) {
@@ -1377,12 +1427,13 @@ let shelving = false;
 const stacked = () => +!!goal.s?.rows;
 function shelve(to) {
   const from = rows.v,
-    hold = apart.v > 0.001 ? 240 : 0;
+    hold = apart.v > 0.001 ? 240 : ledge.v ? 130 : 0;
   if (hold) animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
+  if (ledge.v) animate(ledge, { v: 0, duration: 120, ease: "inQuad" });
   sliding = shelving = true;
   crew.ready = false;
   const ms = (to ? 1050 : 700) * Math.abs(to - from);
-  crew.plan((u) => rowPoses(from + (to - from) * u), ms / 1000);
+  crew.plan((u) => rowPoses(from + (to - from) * u, aside), ms / 1000);
   crew.track = () => (rows.v - from) / (to - from);
   run = animate(rows, {
     v: to,
@@ -1993,6 +2044,9 @@ function finish() {
         due.set(i, [...(due.get(i) ?? []), ...when]);
     });
   crew.signed = (i) =>
+    // Nor one that steps out when its row is meant, or the place where it does.
+    i > 63 ||
+    kits.get(goal.s)?.some(({ out }) => out.has(i)) ||
     wish[i] >= 0 ||
     badge[i] >= 0 ||
     !!due.get(i)?.some((k) => k === goal.b.k || k === goal.b.k + 1);
@@ -2650,6 +2704,7 @@ function lean(s, k, v) {
 // Tells the robots what the settled view will look like.
 function survey() {
   const s = goal.s;
+  if (s.rows) label(s);
   Object.assign(goalV, lean(s, goal.b?.k ?? 0, frameFor(s)));
   // As it will look in the middle of this step.
   const c = s.chapter,
@@ -2685,6 +2740,7 @@ function survey() {
         l.slots ? l.foot - l.h : l.foot,
       ],
       ...(l.slots ? places(l, b.k) : []),
+      ...(s.rows && flank.on ? flank.put : []),
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -2908,8 +2964,18 @@ const raised = (s) =>
       )
     : [];
 const swept = (s) => {
-  // The stacks become a cube again where the cube was, so nobody stands there.
-  if (s.rows) return poses(0);
+  // The stacks become a cube again where the cube was, so nobody stands there. Nor anywhere between them, where they step aside.
+  if (s.rows)
+    return [
+      ...poses(0),
+      ...(flank.on ? rowPoses(1).filter(([p]) => p[1] < 1) : []).flatMap(
+        ([p, q]) =>
+          [-1, -0.5, 0, 0.5, 1].map((k) => [
+            [p[0] + k * flank.most, p[1], p[2]],
+            q,
+          ]),
+      ),
+    ];
   if (PAUSES[s.look]) return trail(s);
   const { by } = moving(s) ?? {};
   const all = [...(parting(s) ?? [])].map((i) => {
@@ -3356,6 +3422,7 @@ function draw(t) {
       if (guest) crew.clear();
     }
   }
+  leafing(s, rest && rows.v === 1, dt);
   // In the toolkit it is the groups the words are about.
   const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
@@ -3399,11 +3466,13 @@ function draw(t) {
     let [p0, q] = l ? legAt(l.L, tr, f) : poseAt(M, S.T, i);
     const o = i * 4,
       x = fx[i];
+    let held = false;
     if (crew.loads.size)
       for (const c of crew.loads.values())
         if (l && f >= FALL ? c.traj === tr : c.id === i) {
           p0 = c.p;
           q = c.q;
+          held = true;
         }
     const pp =
       pop.v && grid[i] === LK && S.T < 0.01
@@ -3412,9 +3481,13 @@ function draw(t) {
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
+    const way = ledge.v && !(l && S.f) && !held && ledge.row.out.get(i);
+    if (way) for (const a of [0, 1, 2]) pp[a] += way[a] * LEDGE * sm(ledge.v);
     let big = 1;
-    if (rows.v && S.T < 0.01 && !(l && S.f))
+    if (rows.v && S.T < 0.01 && !(l && S.f)) {
       [pp[0], pp[1], pp[2], big] = rowAt(i, rows.v, seat()[i]);
+      pp[0] += aside(i, rows.v);
+    }
     {
       const part =
         fig && !still && (lit?.has.has(i) || PLAYS[fig]?.has(M.tags[fig]?.[i]))
@@ -3651,6 +3724,8 @@ function draw(t) {
       g *= 1 - tagged[i];
     }
     if (i === hot || i === fromList) g += 0.55;
+    // A tool of this row that has no room to step out.
+    else if (ledge.v && ledge.row.out.get(i) === null) g += 0.3 * ledge.v;
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
@@ -3841,7 +3916,7 @@ function draw(t) {
     tools = s.look === "tools";
   // A tap shows the name for a moment, because fingers cannot hover.
   hot = tools && rest ? (clock < tapped.until ? tapped.i : over) : -1;
-  const shown = guide(s, rest);
+  const shown = guide(s, rest, dt);
   if (hot < 0 && shown >= 0) {
     hot = shown;
     [mx_, my_] = toPx(v3.set(...data.slice(shown * 4, shown * 4 + 3)));
@@ -3897,14 +3972,21 @@ function draw(t) {
           my_ - tall - (0.95 * H) / (FOV * V.d),
         ),
         x = cl(mx_ - wide / 2, 8, W - wide - 8);
-      $("tag").style.setProperty("--line", `${Math.max(0, my_ - y - tall)}px`);
+      // A block that is hidden altogether gets no line: it would end on another one.
+      $("tag").style.setProperty(
+        "--line",
+        `${tour.side === undefined ? 0 : Math.max(0, my_ - y - tall)}px`,
+      );
       $("tag").style.setProperty("--at", `${mx_ - x}px`);
       $("tag").style.transform = `translate(${x}px,${y}px)`;
     } else
       $("tag").style.transform =
         `translate(${Math.min(mx_ + 18, W - wide - 8)}px,${Math.max(8, my_ - 70)}px)`;
   }
-  if (s.rows && sign.lay === s.lay) caps(s);
+  if (s.rows && sign.lay === s.lay) {
+    caps(s);
+    stick(s);
+  }
   r.render(scene, cam);
   if (!window.ready) {
     window.ready = true;
@@ -4053,42 +4135,66 @@ function open() {
   ).then(go, go);
 }
 
-// Once a piece of the toolkit has arrived, its tools light up one after the other, in the list and on their blocks. Once only, then it is quiet.
+// Once the pieces of a topic have arrived, the scroll goes through its rows: the present one is marked in the list, its blocks step out of the cube, and a flag goes from tool to tool. Nothing moves by itself.
 const tour = { s: null, t: 0, li: null };
-function guide(s, on) {
-  if (!on || still || !s.groups.length) {
+function guide(s, on, dt) {
+  const rows = kits.get(s);
+  if (!on || still || !rows) {
     if (tour.s) {
       tour.li?.classList.remove("hot");
-      Object.assign(tour, { s: null, li: null });
+      tour.row?.p.classList.remove("hot");
+      Object.assign(tour, { s: null, li: null, row: null });
     }
+    if (on) ledge.v = cl(ledge.v - dt / 0.14);
     return -1;
   }
+  const { from, to } = goal.b,
+    u = cl((scrollY - from) / (to - from));
   if (tour.s !== s)
     Object.assign(tour, {
       s,
       t: clock + 0.5,
-      y: scrollY,
       own: false,
-      all: [...s.copy.querySelectorAll(".job [data-t]")],
+      // An address leads a little way into its section: that is still the first tool.
+      first: u < 1 / 3 ? 0 : u,
     });
-  // By itself it goes through all tools once. Whoever scrolls on moves it by hand: every notch leads to the next tool.
   if (clock < tour.t) tour.y = scrollY;
   else if (Math.abs(scrollY - tour.y) > 24) tour.own = true;
-  const { from, to } = goal.b,
-    n = tour.own
-      ? Math.min(
-          tour.all.length - 1,
-          Math.floor(
-            cl((scrollY - from) / (to - from), 0, 1) * tour.all.length,
-          ),
-        )
-      : Math.floor((clock - tour.t) / 0.7),
-    li = (fromList < 0 && tour.all[n]) || null;
+  const at = tour.own ? u : tour.first,
+    // At the very end all blocks are back in.
+    far = rows.length * cl(at / 0.97),
+    n = Math.min(rows.length - 1, Math.floor(far)),
+    row = rows[n],
+    own = row.tools,
+    li =
+      (clock >= tour.t &&
+        fromList < 0 &&
+        own[Math.min(own.length - 1, Math.floor((far - n) * own.length))]) ||
+      null;
   if (li !== tour.li) {
     tour.li?.classList.remove("hot");
     li?.classList.add("hot");
     tour.li = li;
   }
+  if (clock >= tour.t && row !== tour.row) {
+    tour.row?.p.classList.remove("hot");
+    row.p.classList.add("hot");
+    tour.row = row;
+  }
+  // One row goes in before the next one comes out, and none is left out, however fast it goes. Blocks that are still on their way to the cube come first.
+  const out =
+    tour.row &&
+    at < 0.97 &&
+    pop.v < 0.001 &&
+    ![...crew.loads.values()].some((o) => !o.crew);
+  if (out && !ledge.v && ledge.row !== row) {
+    const was = rows.indexOf(ledge.row);
+    ledge.row = rows[was < 0 ? n : was + Math.sign(n - was)];
+    ledge.full = false;
+  }
+  if (ledge.v === 1) ledge.full = true;
+  const way = out && (ledge.row === row || !ledge.full) ? dt : -dt;
+  ledge.v = cl(ledge.v + way / 0.14);
   return li ? name.indexOf(li.dataset.t) : -1;
 }
 // Some builds have their parts named on them: "0,1|rack|existing applications" says when, where and what.
@@ -4361,40 +4467,192 @@ let shelf = -1,
 const loose = (s) => !s.i || !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
 const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
 const shelves = [...document.querySelectorAll("[data-shelf]")];
+// The names of the open group stand beside its blocks, on a wide screen. The stacks around it step aside for them.
+const flank = new Flank({
+    words: name,
+    stacks: shelves.map((b) => [...RACKS[+b.dataset.shelf]]),
+    seat: seat(),
+  }),
+  slot = ids.map((i) => shelves.findIndex((b) => +b.dataset.shelf === grid[i])),
+  // How far each stack has stepped aside, in blocks.
+  steps = new Float32Array(7),
+  // It is back in its place before the blocks start to slide into the cube.
+  aside = (i, u) => steps[slot[i]] * sm((u - 0.65) / 0.35),
+  spot = (x, y, z) => toPx(v3.set(x, y, z)),
+  // The stack that is open, or -1.
+  racked = () => shelves.findIndex((b) => +b.dataset.shelf === shelf),
+  labels = name.map(() => document.createElement("span")),
+  // The group on show: how much of its names is there, since when it is open, and where the visitor was then.
+  leaf = { on: false, v: 0, since: 0, y: 0, boxes: [] },
+  board = document.createElement("div");
+board.id = "flank";
+// The list below the buttons says the same.
+board.ariaHidden = "true";
+board.append(...labels);
+shelves[0].parentElement.append(board);
+// Lays the names out for this window. Where they need more room, the stacks get a little smaller, and only then the type does. In a window where even that does not help, the names of a group stay in one list above the stacks.
+function label(s) {
+  if (flank.fresh) return;
+  flank.fresh = true;
+  const pen = new OffscreenCanvas(1, 1).getContext("2d"),
+    rem = parseFloat(getComputedStyle(root).fontSize),
+    side = Math.min(Math.round(W * 0.045), 84),
+    { from, to } = s.steps[0],
+    // On a large screen a little larger, as the words above are.
+    types = [cl(W / 1700, 1, 1.13), 0.875].map((k) => Math.round(k * rem)),
+    rooms = [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82, 0.79, 0.76];
+  s.room = 1;
+  types.some((type) =>
+    rooms.some((room) => {
+      s.room = room;
+      pose(frameFor(s), still ? 0 : turnAt(s.chapter, (from + to) / 2));
+      pen.font = `600 ${type}px "Blocks Sans"`;
+      return flank.fit(spot, {
+        type,
+        from: side,
+        to: W - side,
+        caps: shelves,
+        wide: (text) => pen.measureText(text).width,
+      });
+    }),
+  );
+  if (!flank.on) s.room = 1;
+  root.classList.toggle("named", flank.on);
+  board.style.fontSize = `${flank.type}px`;
+  if (flank.on)
+    flank.stacks.forEach((own, g) =>
+      own.forEach((i, n) => {
+        const e = labels[i],
+          { text, w } = flank.lay[g][n];
+        e.textContent = text;
+        e.style.width = `${w}px`;
+        e.classList.toggle("left", flank.left(i, g));
+      }),
+    );
+}
+// The scroll opens the groups one after the other, and none of them is skipped, however fast it goes. A click on a button holds its group until the visitor scrolls on.
+function leafing(s, up, dt) {
+  if (!s.rows || !flank.on || !up) {
+    if (leaf.on) {
+      Object.assign(leaf, { on: false, v: 0 });
+      openShelf(-1, false);
+    }
+    if (!flank.on) steps.fill(0);
+    return;
+  }
+  const { from, to } = goal.b,
+    far = 7 * cl((scrollY - from) / (to - from), 0, 0.999),
+    n = racked(),
+    show_ = (k) => {
+      openShelf(+shelves[k].dataset.shelf, false);
+      leaf.since = clock;
+    };
+  if (!leaf.on)
+    // The stacks are seen whole first. An address leads a little way into its section: that is still the first group.
+    Object.assign(leaf, {
+      on: true,
+      since: clock + 0.6,
+      own: false,
+      held: false,
+      want: null,
+      first: far < 7 / 3 ? 0 : Math.floor(far),
+    });
+  if (clock < leaf.since) leaf.y = scrollY;
+  else if (Math.abs(scrollY - leaf.y) > 24) {
+    leaf.own = true;
+    leaf.held = false;
+  }
+  const near = n >= 0 && far > n - 0.15 && far < n + 1.15,
+    // A resting hand on the border between two groups does not turn them to and fro.
+    next_ =
+      leaf.held || (leaf.own && near)
+        ? n
+        : leaf.own
+          ? Math.floor(far)
+          : leaf.first;
+  if (next_ !== n && clock >= leaf.since) {
+    if (n < 0 || still) show_(next_);
+    // The names go before their stack does.
+    else if (clock > leaf.since + 0.22 && !leaf.v)
+      show_(n + Math.sign(next_ - n));
+  }
+  const g = racked(),
+    // While the visitor turns the stage by hand, the stacks stay where they are and the names step back.
+    calm_ = Math.abs(dy) + Math.abs(dp) < 0.12;
+  if (calm_ || !leaf.want)
+    leaf.want = g < 0 ? null : flank.steps(g, flank.look(g, spot)).by;
+  let gap = 0;
+  steps.forEach((v, j) => {
+    const to = leaf.want?.[j] ?? 0;
+    steps[j] = still ? to : v + (to - v) * (1 - Math.exp(-dt / 0.09));
+    gap = Math.max(gap, Math.abs(to - steps[j]));
+  });
+  const there = g >= 0 && g === next_ && calm_ && gap < 0.1;
+  leaf.v = still ? +there : cl(leaf.v + (there ? dt / 0.12 : -dt / 0.1));
+}
+// Puts the names of the open group at its blocks.
+function stick({ lay }) {
+  const g = racked(),
+    [x0, y0] = corner(lay),
+    v = leaf.v.toFixed(2);
+  if (board.style.opacity !== v) board.style.opacity = v;
+  leaf.boxes = [];
+  if (g < 0 || !flank.on) return;
+  flank.stacks[g].forEach((i, n) => {
+    const { w, h } = flank.lay[g][n],
+      [a, b] = flank.anchor(i, g, spot, steps[g]),
+      x = Math.round(flank.left(i, g) ? a - w : a),
+      y = Math.round(b - h / 2),
+      e = labels[i],
+      at = `translate(${x - x0}px,${y - y0}px)`;
+    leaf.boxes.push([x, y, x + w, y + h]);
+    if (at !== e.at) e.style.transform = e.at = at;
+  });
+}
+// Where the list of the groups begins on the screen.
+const corner = (lay) => {
+  const p = lay.flow[0].find((q) => q.of.el?.matches(".shelf"));
+  return [
+    Math.round(lay.x - lay.w / 2 + p.x),
+    Math.round(lay.foot - lay.h + p.y),
+  ];
+};
 // The name of each group lies on top of its stack.
 function caps({ lay }) {
-  const p = lay.flow[0].find((q) => q.of.el?.matches(".shelf")),
-    x0 = Math.round(lay.x - lay.w / 2 + p.x),
-    y0 = Math.round(lay.foot - lay.h + p.y);
-  for (const b of shelves) {
-    const own = [...RACKS[+b.dataset.shelf]].map((i) => seat()[i]),
-      mid =
-        (Math.min(...own.map(([x]) => x)) + Math.max(...own.map(([x]) => x))) /
-        2,
-      [x, y] = toPx(v3.set(mid, Math.max(...own.map(([, h]) => h)) + 0.5, 0.5)),
+  const [x0, y0] = corner(lay);
+  shelves.forEach((b, j) => {
+    const [x, y] = spot(flank.middle[j] + steps[j], flank.high[j] + 0.5, 0.5),
       at = `translate(${Math.round(x - b.wide / 2) - x0}px,${Math.round(y - b.tall - 8) - y0}px)`;
     if (at !== b.at) b.style.transform = b.at = at;
-  }
+  });
   // It comes when the stack is there, and goes before the stack does.
   const there = `${+(rows.v > 0.97)}`,
     { style } = shelves[0].parentElement;
   if (style.getPropertyValue("--there") !== there)
     style.setProperty("--there", there);
 }
-const openShelf = (k) => {
+// The group that was picked by hand. A second click closes it.
+let picked = -1;
+const openShelf = (k, hand = true) => {
   shelf = k;
+  picked = hand ? k : -1;
   if (goal.s) {
     crew.hands = loose(goal.s);
     if (crew.hands) crew.recall();
   }
   for (const b of shelves)
     b.setAttribute("aria-pressed", `${+b.dataset.shelf === k}`);
-  for (const p of document.querySelectorAll("[data-of]"))
-    p.classList.toggle("on", +p.dataset.of === k);
+  for (const i of ids) labels[i].classList.toggle("on", grid[i] === k);
+  // Read aloud only when somebody asked for it.
+  if (hand)
+    for (const p of document.querySelectorAll("[data-of]"))
+      p.classList.toggle("on", +p.dataset.of === k);
 };
 for (const b of shelves)
-  b.onclick = () =>
-    openShelf(+b.dataset.shelf === shelf ? -1 : +b.dataset.shelf);
+  b.onclick = () => {
+    openShelf(+b.dataset.shelf === picked ? -1 : +b.dataset.shelf);
+    Object.assign(leaf, { held: true, y: scrollY, since: clock, v: 0 });
+  };
 openShelf(-1);
 let posted = [];
 // The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
@@ -4564,9 +4822,12 @@ function signpost(now) {
   crew.shown =
     // Nor in front of the lowest row of the stacks.
     goal.s.rows && rows.v > 0.97
-      ? ids
-          .filter((i) => seat()[i][1] < 1)
-          .map((i) => around(i, (0.4 * H) / (FOV * V.d)))
+      ? [
+          ...ids
+            .filter((i) => seat()[i][1] < 1)
+            .map((i) => around(i, (0.4 * H) / (FOV * V.d))),
+          ...leaf.boxes,
+        ]
       : S.T === goal.T && !S.leg && goal.s.look !== "tools"
         ? ids
             .filter(
@@ -4575,7 +4836,11 @@ function signpost(now) {
                 now.some((n) => n.end?.[0] === i),
             )
             .map((i) => around(i, (0.3 * H) / (FOV * V.d)))
-        : null;
+        : // Nor in front of the row of tools the scroll is at.
+          tour.row &&
+          [...tour.row.out.keys()].map((i) =>
+            around(i, (0.3 * H) / (FOV * V.d)),
+          );
   // Where the open entry is about nearly all of it, that would leave them nothing to do.
   const part_ = goal.s.lit[goal.b.k]?.has;
   crew.topic = part_?.size < 26 ? part_ : null;
@@ -5530,6 +5795,7 @@ window.test = {
   hand,
   beats: () => beats,
   busy: () => kicked || sliding || !!S.leg,
+  name: (t) => name.indexOf(t),
   sign: () => sign,
   mist: () => mist,
   here: () => here().s,
@@ -5551,6 +5817,30 @@ window.test = {
   },
   // Everything the words of the section on screen cover, as [left, top, right, bottom].
   words: () => sign.print(),
+  // The row of tools the scroll is at, how far its blocks are out, and which way each of them goes.
+  row: () => ({
+    n: (kits.get(goal.s) ?? []).indexOf(ledge.row),
+    out: ledge.v,
+    flag: tour.li?.dataset.t ?? null,
+    marked: tour.row?.p.textContent.trim().split(/\s/)[0] ?? null,
+    ways: [...(ledge.row?.out ?? [])],
+  }),
+  kits: () =>
+    [...kits].map(([s, rows]) => [
+      s.el.id,
+      rows.map(({ out }) => [...out.values()]),
+    ]),
+  // The stacks of the toolkit: whether names fit beside them, which one is open, how much of its names is there and where, how far each has stepped aside, and how far it would for each group.
+  leaf: () => ({
+    on: flank.on,
+    open: racked(),
+    there: leaf.v,
+    boxes: leaf.boxes,
+    steps: [...steps],
+    all: flank.on
+      ? flank.stacks.map((_, g) => [...flank.steps(g, flank.look(g, spot)).by])
+      : [],
+  }),
   // How many blocks of the open group can be seen, and how many it has.
   rack: () => [
     [...RACKS[shelf]].filter((i) =>
