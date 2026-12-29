@@ -488,7 +488,7 @@ const clearOf = (s, v, turns, cards) =>
     pose(v, turn);
     return posesFor(s).every(([p]) => {
       const [x, y] = toPx(v3.set(...p)),
-        e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
+        e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 14;
       return cards.every(
         ([a, b, c, d]) => x + e < a || x - e > c || y + e < b || y - e > d,
       );
@@ -603,6 +603,83 @@ function part(s, side) {
     ]),
   });
   for (const b of bits) b.tall = [b.el.offsetHeight, b.el.offsetHeight];
+}
+// On a wide screen the two entries of Security stand as a pair at the foot of the build: the shared checks beside the base that carries everything, the feedback above it, on the height of the repositories. Where that brings a card too near to a block or to the link, they stay a list.
+function pair(s, side) {
+  const l = s.lay,
+    { bits, boards } = s,
+    was = [s.view, l.base],
+    top = l.base - l.h,
+    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
+    turns = still
+      ? [0]
+      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
+    own = [bits.filter((q) => !q.board && !q.label), ...boards].map((b, n) => {
+      const mine = n ? bits.filter((q) => q.board === b) : b;
+      return stackUp(
+        { ...s, bits: mine },
+        new Map(mine.map((q) => [q, q.el.offsetHeight])),
+      ).flow.map((at) => at.map((p) => ({ ...p, y: p.y - (n && first()) })));
+    }),
+    deep = (at) => Math.max(...at.map((p) => p.y + p.h)),
+    // Where the base ends at its lower left, in the middle of the section.
+    foot = (v) => {
+      pose(v, (turns[0] + turns.at(-1)) / 2);
+      return posesFor(s)
+        .filter((_, i) => M.tags.lock[i] === "base")
+        .flatMap(([[x, y, z]]) =>
+          [-0.5, 0.5].map((e) => toPx(v3.set(x + e, y - 0.5, z + 0.5))),
+        )
+        .sort(([a], [b]) => a - b)[0][1];
+    };
+  if (!s.slim || boards.length !== 2 || W < 1180 || H <= 700) return;
+  // The build has to stand beside the whole column now.
+  l.base = safe - 28;
+  let done = null;
+  for (let n = 0; n < 40 && !done; n++) {
+    s.view = [...was[0]];
+    s.view[0] += 0.005 * (n % 10);
+    s.view[2] *= 1 - 0.02 * Math.floor(n / 10);
+    s.tight = false;
+    const v = frameFor(s),
+      low = Math.min(foot(v), safe - 28),
+      flow = own[0].map((go, k) => {
+        const [a, b] = [own[1][k], own[2][k]],
+          y1 = low - top - deep(a),
+          y2 = y1 - 9 - deep(b);
+        return [
+          // Not a card, but nobody stands in front of it either.
+          ...go.map((p) => (p.of.go ? { ...p, w: l.w } : p)),
+          ...a.map((p) => ({ ...p, y: p.y + y1 })),
+          ...b.map((p) => ({ ...p, y: p.y + y2 })),
+        ].map((p) => (boards.includes(p.of) ? { ...p, w: l.w } : p));
+      }),
+      high = Math.min(
+        ...flow.flat().map((p) => (boards.includes(p.of) ? p.y : Infinity)),
+      );
+    if (
+      high >= deep(own[0].flat()) + 40 &&
+      clearOf(s, v, turns, [[side, top + high, side + l.w, low]])
+    )
+      done = { flow, low };
+  }
+  if (!done) {
+    [s.view, l.base] = was;
+    s.tight = false;
+    return;
+  }
+  const h = done.low - top;
+  Object.assign(l, {
+    slots: true,
+    stems: line,
+    total: l.total - l.h + h,
+    h,
+    base: done.low,
+    flow: l.flow.map((at, k) => [
+      ...at.filter((p) => p.of.label),
+      ...done.flow[k],
+    ]),
+  });
 }
 // On a wide screen every job stands above its own years: the newest at the top right over the end of the stair, the older ones further down to the left. Where that brings a card too near to a block or to the edge, everything stays as it is.
 function arrange(s, side) {
@@ -1040,6 +1117,7 @@ function measure() {
     }
     if (s.el.id === "history" && !stack) arrange(s, side);
     if (s.el.id === "delivery" && !stack) part(s, side);
+    if (s.el.id === "security" && !stack) pair(s, side);
   }
   for (const b of shelves) {
     b.style.transform = b.at = "";
