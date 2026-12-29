@@ -2901,6 +2901,13 @@ function looking(fig, k, dt) {
   glass =
     fig !== "laptop" ? 0 : still ? +look : cl(glass + (look ? dt : -dt) / 1.9);
 }
+// What comes to the cloud as one piece: an application, the service from outside, the new service.
+const docked = (tag) =>
+  /app/.test(tag)
+    ? "app1"
+    : /vendor|prong/.test(tag)
+      ? "vendor"
+      : /svc|data|tab/.test(tag) && "svc";
 function docking(fig, k, dt) {
   for (const n in dock) {
     // First the service from outside plugs in, then the new one lands.
@@ -3351,14 +3358,10 @@ function draw(t) {
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
       if (fig === "cloud") {
-        const tag = M.tags.cloud[i],
-          own = /app/.test(tag)
-            ? "app1"
-            : /vendor|prong/.test(tag)
-              ? "vendor"
-              : /svc|data|tab/.test(tag) && "svc";
+        const own = docked(M.tags.cloud[i]);
         if (own)
-          for (const a of [0, 1, 2]) pp[a] += DOCK[tag][a] * sm(dock[own]);
+          for (const a of [0, 1, 2])
+            pp[a] += DOCK[M.tags.cloud[i]][a] * sm(dock[own]);
       } else if (
         fig === "laptop" &&
         glass &&
@@ -3896,8 +3899,9 @@ function open() {
         ),
       );
   const [xs, ys] = [0, 1].map((k) => all.map((v) => v[k])),
-    from = [name_, lead, cube].map((e) => e.getBoundingClientRect());
+    from = [name_, lead, cube, who].map((e) => e.getBoundingClientRect());
   // The scene decides where the lines break.
+  const rows_ = name_.querySelectorAll("br").length + 1;
   name_.replaceChildren(
     ...l.fit.lines.flatMap((t, i) =>
       i ? [document.createElement("br"), t] : [t],
@@ -3922,13 +3926,22 @@ function open() {
     transformOrigin: "0 0",
     transform: lay_,
   });
-  const o = own.getBoundingClientRect(),
-    t_ = tag.getBoundingClientRect();
+  const o = own.getBoundingClientRect();
+  // The strip with the name lies exactly over the plank, and its words over the words.
+  const words_ = document.createRange();
+  words_.selectNodeContents(tag.lastChild);
+  const t_ = words_.getBoundingClientRect(),
+    x_ = l.x - l.w / 2 - l.out - (l.inner < 0 ? l.bay : 0),
+    y_ = l.foot - l.h - l.fit.rise;
   Object.assign(who.style, {
-    left: `${t_.left}px`,
-    top: `${t_.top}px`,
+    left: `${x_}px`,
+    top: `${y_}px`,
+    width: `${l.w + 2 * l.out + l.bay}px`,
+    height: `${l.fit.rise}px`,
+    boxSizing: "border-box",
+    padding: `${t_.top - y_}px 0 0 ${t_.left - x_}px`,
     fontSize: getComputedStyle(tag).fontSize,
-    lineHeight: getComputedStyle(tag).lineHeight,
+    lineHeight: `${t_.height}px`,
   });
   Object.assign(lead.style, {
     left: `${o.left}px`,
@@ -3956,10 +3969,14 @@ function open() {
   // Whoever scrolls already does not wait for this.
   addEventListener("scroll", go, { passive: true, once: true });
   Promise.all(
-    [name_, lead, cube].map((e, i) => {
+    [name_, lead, cube, who].map((e, i) => {
       const to = e.getBoundingClientRect(),
         was = from[i],
-        k = was.height / to.height;
+        // With other line breaks it starts in the size it will have.
+        k =
+          i === 3 || (!i && rows_ !== l.fit.lines.length)
+            ? 1
+            : was.height / to.height;
       const own = i ? "" : lay_;
       return e.animate(
         {
@@ -4243,6 +4260,27 @@ const PIPE = 0.5,
     const turn = (x, y) => (c - a) * (y - b) - (d - b) * (x - a),
       back = (x, y) => (g - e) * (y - f) - (h - f) * (x - e);
     return turn(e, f) * turn(g, h) < 0 && back(a, b) * back(c, d) < 0;
+  },
+  // Or run so close past each other that they look it.
+  brush = ([a, b, c, d], [e, f, g, h], least) => {
+    const l2 = (g - e) ** 2 + (h - f) ** 2 || 1;
+    for (let k = 0; k < 1.01; k += 0.05) {
+      const x = a + (c - a) * k,
+        y = b + (d - b) * k,
+        u = cl(((x - e) * (g - e) + (y - f) * (h - f)) / l2);
+      if (Math.hypot(x - e - u * (g - e), y - f - u * (h - f)) < least)
+        return true;
+    }
+    return false;
+  },
+  // Whether a line runs through a box.
+  through = ([a, b, c, d], [l, t, r, u]) => {
+    for (let k = 0; k < 1.01; k += 0.04) {
+      const x = a + (c - a) * k,
+        y = b + (d - b) * k;
+      if (x > l && x < r && y > t && y < u) return true;
+    }
+    return false;
   };
 const sideAt = (i, side) => {
   const p = new T.Vector3();
@@ -4317,6 +4355,12 @@ function signpost(now) {
   // The glass gets its name when it is there.
   if (goal.s.look === "laptop" && goal.b.k === 1 && glass < 1)
     now = now.filter((n) => M.tags.laptop[n.own[0]] !== "ring");
+  // Nor does a piece that is still on its way to the cloud: its name would take a place that is wrong once it is there.
+  if (goal.s.look === "cloud" && !still)
+    now = now.filter((n) => {
+      const own = docked(M.tags.cloud[n.own[0]]);
+      return !own || dock[own] > 0.98;
+    });
   // A warning that has become a tick is no warning any more.
   if (goal.s.look === "lock" && goal.b.k === 0)
     now = now.filter(
@@ -4565,7 +4609,7 @@ function place_(now, ahead) {
               ),
             ) - (stack ? 90 : 150);
         // The words, another name, a sign, its own part: none of these may be covered.
-        const wrong =
+        let wrong =
           taken.reduce((t, b) => t + meet(x, y, b), 0) * 20 +
           signs.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
           own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
@@ -4596,8 +4640,22 @@ function place_(now, ahead) {
               q += 90;
           }
         for (const o of put) q += meet(x, y, o.box);
-        // Two lines that cross make it hard to see which name belongs to what.
-        for (const o of lines) if (cross(o, [mx, my, ex, ey])) q += 600;
+        // Two lines that cross make it hard to see which name belongs to what, and so does a line through another name. A part may still be on its way when the place is chosen, so this is looked at again later.
+        const line = [
+            mx,
+            my,
+            ...(p.n.end && p.n.zone === crew.zone
+              ? sideAt(...p.n.end)
+              : [ex, ey]),
+          ],
+          mixed =
+            lines.some(
+              (o) =>
+                cross(o, line) ||
+                brush(o, line, stack ? 13 : 18) ||
+                through(o, [x, y, x + w, y + h]),
+            ) || taken.slice(first_).some((b) => through(line, b));
+        if (mixed) wrong += 60;
         return {
           x,
           y,
@@ -4605,7 +4663,7 @@ function place_(now, ahead) {
           wrong,
           hit: taken.some((b) => meet(x, y, b) > 0),
           q: q + wrong + (wrong > 40 ? 4000 : 0),
-          line: [mx, my, ex, ey],
+          line,
         };
       };
     // It is looked for once for every step. From then on it goes with its part, unless something comes in its way for longer.
@@ -5304,7 +5362,14 @@ window.test = {
         spot: n.k,
         box: n.a.getBoundingClientRect().toJSON(),
         right: !!n.end && seen(...n.end),
+        // From the middle of the name to its part.
+        line:
+          n.end && !n.a.classList.contains("stem")
+            ? [n.at[0] + n.w / 2, n.at[1] + n.h / 2, ...tipAt(...n.end)]
+            : null,
       })),
+  // Whether two such lines cross or pass each other so closely that nobody can tell which name belongs to what.
+  mixed: (a, b) => cross(a, b) || brush(a, b, 8),
   // Whether those words can be read yet.
   shown: () =>
     goal.b === here() &&

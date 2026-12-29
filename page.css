@@ -144,6 +144,12 @@ header :focus-visible {
   font-weight: 650;
   opacity: 0;
 }
+/* Above the bar with the menu. */
+@media (max-width: 1099px) {
+  #first i {
+    bottom: 64px;
+  }
+}
 /* On its way into the scene each piece moves on its own. */
 #first.there > div {
   display: contents;
@@ -151,6 +157,10 @@ header :focus-visible {
 #first.there :is(b, p, em) {
   position: absolute;
   margin: 0;
+}
+/* The tails of the letters hang over the strip. */
+#first.there b {
+  z-index: 1;
 }
 .far #first > div {
   display: none;

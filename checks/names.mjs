@@ -1,4 +1,4 @@
-// The names on the builds: each line has to end on a side of its part that can be seen, and no name may cover another one, the words or the edge.
+// The names on the builds: each line has to end on a side of its part that can be seen, no name may cover another one, the words or the edge, and no two lines may cross.
 import { launch, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   screens = {
@@ -44,7 +44,13 @@ await together(
       for (let i = 0; i < 6; i++) {
         await p.waitForTimeout(200);
         const { names, words, W, H } = await p.evaluate(() => ({
-            names: test.names(),
+            names: test.names().map((m, k, all) => ({
+              ...m,
+              mixed: all.some(
+                (o, j) =>
+                  j > k && m.line && o.line && test.mixed(m.line, o.line),
+              ),
+            })),
             words: test.words(),
             W: innerWidth,
             H: innerHeight,
@@ -61,6 +67,7 @@ await together(
           if (at.some((o, j) => j > k && meet(at[k], o)))
             say("covers another name");
           if (words.some((w) => meet(at[k], w))) say("covers the words");
+          if (m.mixed) say("has a line that crosses that of another name");
           const [l, t, r, u] = at[k];
           if (l < 0 || t < 0 || r > W || u > H) say("is past the edge");
         });
