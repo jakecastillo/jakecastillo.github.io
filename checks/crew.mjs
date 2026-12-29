@@ -3,6 +3,8 @@ import { launch, together, url } from "./page.mjs";
 const touch = { isMobile: true, hasTouch: true },
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
+    // The narrower the window, the less floor there is beside the words.
+    narrow: { viewport: { width: 1000, height: 620 } },
     phone: { viewport: { width: 393, height: 760 }, ...touch },
   },
   lanes = [
@@ -250,7 +252,7 @@ await together(
 );
 await b.close();
 console.log(
-  `sections with a shared job ${sum.jobs}/${2 * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
+  `sections with a shared job ${sum.jobs}/${Object.keys(screens).length * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
 );
 console.log(bad.length ? bad.sort().join("\n") : "crew: all good");
 process.exitCode = bad.length ? 1 : 0;

@@ -2701,6 +2701,52 @@ function lean(s, k, v) {
   }
   return v;
 }
+// How the camera steps back while blocks fly, at the point f of a move.
+const back = (f, l) =>
+    1 +
+    Math.sin(Math.PI * cl((f - 0.12) / 0.88)) *
+      Math.min(
+        small ? 0.36 : 0.3,
+        (small ? 0.3 : 0.2) * (0.6 + 0.4 * (l ? force(l) : 1)),
+      ),
+  GLIDE = 4.2,
+  // From a place on the stage to one on the screen, through the camera as it stands now.
+  shot = () => {
+    const m = new T.Matrix4().multiplyMatrices(
+      cam.projectionMatrix,
+      cam.matrixWorldInverse,
+    );
+    return (p) => {
+      p.applyMatrix4(m);
+      return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H];
+    };
+  };
+// The picture t seconds from now, if what the blocks are doing takes "secs". New words are there long before the camera has arrived, so the robots have to know what is in front of them on the way.
+crew.later = (t, secs = 1e9) => {
+  const l = S.leg,
+    end = S.f < FALL ? FALL : 1,
+    turn = intro.y + grip().y,
+    near = Math.exp(-GLIDE * t),
+    was = cam.clone(),
+    v = { ...goalV };
+  for (const k in v) v[k] += (V[k] - v[k]) * near;
+  v.y = goalV.y + (V.y + (V.turn ?? turn) - goalV.y - turn) * near;
+  v.d = V.d;
+  for (let u = 0; u < t; u += 0.02)
+    v.d +=
+      (goalV.d * (l ? back(S.f + (end - S.f) * cl(u / secs), l) : 1) - v.d) *
+      (1 - Math.exp(-GLIDE * 0.02));
+  pose(v, turn, 0, intro.d);
+  const project = shot();
+  cam.copy(was);
+  return {
+    project,
+    unit: H / (FOV * v.d),
+    // Whether the new words are up by then, and the old ones still.
+    up: sign.hold - t < 0.02,
+    old: signs[signs.indexOf(sign) ^ 1].show - t / 0.06 > 0.1,
+  };
+};
 // Tells the robots what the settled view will look like.
 function survey() {
   const s = goal.s;
@@ -2718,14 +2764,7 @@ function survey() {
     crew.sign ?? {},
     placeSign(sign, goalV, turn, 0, s.lay),
   );
-  const vp = new T.Matrix4().multiplyMatrices(
-      cam.projectionMatrix,
-      cam.matrixWorldInverse,
-    ),
-    project = (p) => {
-      p.applyMatrix4(vp);
-      return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H];
-    };
+  const project = shot();
   project.eye = cam.position.clone();
   const l = s.lay;
   crew.survey(
@@ -3388,7 +3427,6 @@ function draw(t) {
     A = stops[l ? l.A : n],
     Bc = stops[l ? Math.max(l.B, 0) : Math.min(LAST, n + 1)],
     flying = !!l,
-    mid = flying ? Math.sin(Math.PI * cl((f - 0.12) / 0.88)) : 0,
     rest = !l && S.T === goal.T,
     since = time - settled,
     fig = rest ? FIGS[S.T - 7] : null,
@@ -3844,18 +3882,9 @@ function draw(t) {
       }
     }
   // The camera glides to its place and then holds still, so the words can be read.
-  const e = still || !V.on ? 1 : 1 - Math.exp(-dt * 4.2);
+  const e = still || !V.on ? 1 : 1 - Math.exp(-dt * GLIDE);
   for (const k in goalV) {
-    const want =
-        k === "d"
-          ? goalV.d *
-            (1 +
-              mid *
-                Math.min(
-                  small ? 0.36 : 0.3,
-                  (small ? 0.3 : 0.2) * (0.6 + 0.4 * (l ? force(l) : 1)),
-                ))
-          : goalV[k],
+    const want = k === "d" ? goalV.d * (l ? back(f, l) : 1) : goalV[k],
       gap = want - V[k];
     V[k] = Math.abs(gap) < (k === "d" ? 0.01 : 0.0004) ? want : V[k] + gap * e;
   }
