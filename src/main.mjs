@@ -676,7 +676,6 @@ function arrange(s, side) {
     total: head + deep,
     x: x0 + wide / 2,
     base: base + deep,
-    inner: -1,
     flow: l.flow.map((at, k) => [
       ...at.filter((p) => p.of.title),
       ...groups.flatMap((g, n) =>
@@ -738,6 +737,10 @@ function measure() {
             ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
             : col,
       ),
+      // The plank reaches a little further than the longest heading: there a robot can get on. The cards are as long as the plank.
+      long = w + (stack || s.rows ? 0 : Math.round(cl(W * 0.045, 52, 88))),
+      // Only the lines of the first screen stay as short as they are while the page loads.
+      text = hero ? w : long,
       // The words beside the heading.
       beside = s.rows ? Math.round(Math.min((W - 2 * side) * 0.45, 640)) : 0,
       label = s.bits.find((b) => b.label),
@@ -762,7 +765,7 @@ function measure() {
         b.el.style.width =
           b.label || b.title
             ? "auto"
-            : (beside || w - (b.board ? 2 * PAD : 0)) + "px";
+            : (beside || text - (b.board ? 2 * PAD : 0)) + "px";
       for (const b of s.bits) b.el.classList.remove("big");
       const m = new Map(s.bits.map((b) => [b, b.el.offsetHeight])),
         facts = s.bits.filter((b) => b.board && !b.board.entry);
@@ -891,7 +894,7 @@ function measure() {
         Math.max(...depth.map((d, k) => (k ? d - shift : d)), 0);
     s.lay = {
       slots: !!beside,
-      w,
+      w: long,
       h: total - headHeight(f),
       less,
       shift,
@@ -915,9 +918,8 @@ function measure() {
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
       out: small ? side : 4,
-      // A landing at the end of the plank next to the build. Robots get on there.
-      bay: stack || beside ? 0 : cl(W * 0.045, 52, 88),
-      inner: s.c.right ? -1 : 1,
+      // Where robots cannot get on at its right end, they come along the plank from the edge of the screen.
+      edge: stack || !!beside,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 20 : 64,
       trim,
@@ -954,6 +956,7 @@ function measure() {
   }
   // The build gets what is left of the screen, the same in every section that shows it.
   for (const s of secs) {
+    s.start = null;
     const l = s.lay,
       kin = secs.filter(
         (q) =>
@@ -982,7 +985,7 @@ function measure() {
       l.x = side + l.w / 2;
       l.base = rest + l.total;
     } else {
-      const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
+      const wide = Math.max(l.w + l.out, ...l.fit.w),
         left = !s.c.right,
         x0 = left ? side + wide + 14 : 16,
         x1 = left ? W - 16 : W - side - wide - 14;
@@ -2552,9 +2555,11 @@ function frameFor(
       const free = H - (bar || 24) - end;
       // In a low window it starts further to the right and is smaller.
       if (up > free && s.view[2] > 0.5) {
-        // In small steps, so that it loses no more than it has to.
-        s.view[0] += 0.0065;
-        s.view[2] -= 0.01;
+        // In small steps, so that it loses no more than it has to: for every size it is moved into the margin on the other side first.
+        const x0 = (s.start ??= ((s.view[2] = (R - l) / W), s.view[0]));
+        s.view[0] += 0.008;
+        if (s.view[0] + s.view[2] / 2 > 0.998)
+          s.view = [x0, cy0, s.view[2] - 0.008, h0];
         return frameFor(s, turn, tip, room);
       }
       v.cy += Math.min(up, free) / H;
@@ -2663,9 +2668,18 @@ function survey() {
         l.x - l.w / 2 - l.out,
         l.foot - l.h - l.fit.rise,
         l.x + l.w / 2 + l.out,
-        l.slots ? l.foot - l.h : l.foot,
+        l.foot - l.h,
       ],
-      ...(l.slots ? places(l, b.k) : []),
+      ...(l.slots
+        ? places(l, b.k)
+        : [
+            [
+              l.x - l.w / 2 - l.out,
+              l.foot - l.h,
+              l.x + l.w / 2 + l.out,
+              l.foot,
+            ],
+          ]),
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -3931,12 +3945,12 @@ function open() {
   const words_ = document.createRange();
   words_.selectNodeContents(tag.lastChild);
   const t_ = words_.getBoundingClientRect(),
-    x_ = l.x - l.w / 2 - l.out - (l.inner < 0 ? l.bay : 0),
+    x_ = l.x - l.w / 2 - l.out,
     y_ = l.foot - l.h - l.fit.rise;
   Object.assign(who.style, {
     left: `${x_}px`,
     top: `${y_}px`,
-    width: `${l.w + 2 * l.out + l.bay}px`,
+    width: `${l.w + 2 * l.out}px`,
     height: `${l.fit.rise}px`,
     boxSizing: "border-box",
     padding: `${t_.top - y_}px 0 0 ${t_.left - x_}px`,

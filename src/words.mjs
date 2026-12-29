@@ -185,13 +185,9 @@ export class Sign {
     const lit = this.lit;
     lit(this.front, lay.ink, lay.night ? 0.9 : 0.5);
     lit(this.trim, lay.trim, lay.night ? 0.8 : 0.55);
-    this.long = lay.w + 2 * lay.out + lay.bay;
+    this.long = lay.w + 2 * lay.out;
     this.strip.scale.set(this.long, lay.fit.rise, THICK);
-    this.strip.position.set(
-      (lay.inner * lay.bay) / 2,
-      lay.h + lay.fit.rise / 2,
-      0,
-    );
+    this.strip.position.set(0, lay.h + lay.fit.rise / 2, 0);
     for (const s of this.slabs) s.g.visible = false;
     lay.boards.forEach((b, n) => {
       this.slab(n);
@@ -488,7 +484,7 @@ export class Sign {
   }
   // Where a robot of this width in pixels can stand on the plank: "from" is where it gets on, clear of all words, and "x" is next to the letters. "side" is where the letters are, seen from there.
   perch(need) {
-    const { w, fit, h, out, bay, inner, less } = this.lay,
+    const { w, fit, h, out, edge, less } = this.lay,
       y = h + fit.rise,
       // As the heading stands in this step.
       k = this.k > 0 ? less : 1,
@@ -504,12 +500,11 @@ export class Sign {
         ...rows.filter((q) => q.y < y + need * 1.35).map((q) => q.end),
         end,
       );
-    if (bay) {
-      if (bay < need * 0.9) return null;
-      const from = inner * (w / 2 + out + bay / 2 - 4);
-      return inner > 0
-        ? { from, x: Math.min(from, right + need * 0.75), y, row, side: -1 }
-        : { from, x: -w / 2 - need * 0.7, y, row, side: 1 };
+    if (!edge) {
+      // On the end that the last line leaves free, or not at all.
+      const from = w / 2 + out - need * 0.55,
+        x = right + need * 0.75;
+      return x > from ? null : { from, x, y, row, side: -1 };
     }
     // Along the plank from the edge of the screen.
     const x = right + need * 0.95;
