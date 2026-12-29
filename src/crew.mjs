@@ -597,6 +597,53 @@ export class Crew {
       return y > b && Math.abs(x - a) < e * 0.75 && y - b < e * 0.85;
     });
   }
+  // Should it stand somewhere else? Only who has nothing to do, or only looks at something, and not again right away. As long as the build waits for its first block, that comes first.
+  amiss(m, t) {
+    return (
+      !m.busy &&
+      !m.load &&
+      !m.on &&
+      !m.hidden &&
+      !m.fly &&
+      !m.down &&
+      (!m.job || m.job.light) &&
+      !(m.gait > 0.1) &&
+      !(t < m.left + 4) &&
+      (this.crowded(m) ||
+        ((this.served || t < this.whole + (this.topic ? 4.2 : 0)) &&
+          this.lined(m)))
+    );
+  }
+  // Does another one stand in the same place?
+  crowded(m) {
+    return this.all.some(
+      (o) =>
+        o !== m &&
+        !o.on &&
+        !o.hidden &&
+        !o.fly &&
+        !(o.gait > 0.1) &&
+        Math.hypot(m.x - o.x, m.z - o.z) < 0.7 * this.big,
+    );
+  }
+  // Is it one of three that stand side by side, as if lined up?
+  lined(m) {
+    const at = (o, y) => this.project(this.v.set(o.x, y, o.z)),
+      tall = at(m, 0)[1] - at(m, 1)[1],
+      row = this.all
+        .filter((o) => !o.on && !o.hidden && !o.fly && !(o.gait > 0.1))
+        .map((o) => [o, ...at(o, 0.5)])
+        .sort((a, b) => a[1] - b[1]);
+    return row.some((_, i) => {
+      const [a, b, c] = row.slice(i, i + 3);
+      if (!c || ![a, b, c].some(([o]) => o === m)) return false;
+      const high = [a[2], b[2], c[2]];
+      return (
+        Math.max(...high) - Math.min(...high) < tall * 0.33 &&
+        Math.max(b[1] - a[1], c[1] - b[1]) < tall * 2.3
+      );
+    });
+  }
   // Would it stand in front of blocks of its own colour?
   alike(m, x, z) {
     const own = this.twins?.[m.n];
@@ -729,6 +776,14 @@ export class Crew {
           who.job = this.sidestep(who, m, p[i + 1]);
         v *= Math.exp(-dt * 14);
         continue;
+      }
+      // Somebody at work does not move away. Whoever only strolls stops there, instead of pressing on against it, and picks another way the next time.
+      if (patience <= 0 && m.job?.light) {
+        const o = this.ahead(m, p[i + 1]);
+        if (o && (o.busy || o.load) && !(o.gait > 0.1)) {
+          m.dest = null;
+          return;
+        }
       }
       v +=
         (Math.min(pace, 1.1 + Math.max(0, left) * 3.2) - v) *
@@ -1194,10 +1249,24 @@ export class Crew {
           )
         )
           continue;
-        const q =
+        let q =
           d +
           Math.hypot(a - mate.x, b - mate.z) * 0.4 -
           (dir[0] * (x - front[0]) + dir[2] * (z - front[1])) * 0.5;
+        if (q >= cost) continue;
+        // Rather at an angle to the visitor: two side by side and anybody next to them make a row of three.
+        const high = this.project(this.v.set(x, 0.5, z))[1],
+          low = this.project(this.v.set(a, 0.5, b))[1],
+          flat = this.size(x, z) * 0.36;
+        if (Math.abs(high - low) < flat) {
+          q += 0.7;
+          for (const o of this.all) {
+            if (o === m || o === mate || o.on || o.hidden) continue;
+            const [ox, oz] = o.dest || [o.x, o.z],
+              at = this.project(this.v.set(ox, 0.5, oz))[1];
+            if (Math.abs(at - high) < flat) q += 1.2;
+          }
+        }
         if (q < cost) {
           cost = q;
           pair = [
@@ -1946,6 +2015,14 @@ export class Crew {
       this.next = Math.min(this.next, t);
     if (this.guest && !this.all.every((m) => m.came === this.guest))
       this.next = Math.min(this.next, t);
+    if (
+      !this.guest &&
+      !this.hands &&
+      !(t < this.looked + 0.4) &&
+      (this.looked = t) &&
+      this.all.some((m) => this.amiss(m, t))
+    )
+      this.next = Math.min(this.next, t);
     if (t < this.next) return;
     this.next =
       t +
@@ -2035,8 +2112,8 @@ export class Crew {
           !(
             this.named(m.x, m.z) ||
             this.alike(m, m.x, m.z) ||
-            // The work on the build comes first: standing in a neat row can wait.
-            (this.served && this.eclipsed(m))
+            // The work on the build comes first: standing in a neat row can wait. While nobody may take a block yet, there is time for it.
+            ((this.served || !due) && this.eclipsed(m))
           )),
       lost = free.filter((m) => !seen(m));
     for (const m of lost) {
@@ -2055,6 +2132,16 @@ export class Crew {
       this.next = t + 0.3;
       return;
     }
+    // One of a row of three goes somewhere else, and so does one of two in the same place: whoever has nothing to do, or only looks at something. Not again right away.
+    const one = fit.find((m) => this.amiss(m, t));
+    if (one) {
+      if (one.job) this.stop(one);
+      one.left = t;
+      one.dest = this.home(one);
+      one.job = light(this.walk(one, ...one.dest, { pace: 4 }));
+      this.next = t + 0.6;
+      return;
+    }
     const m = free[Math.floor(Math.random() * free.length)],
       pal = free.find((o) => o !== m),
       dice = Math.random();
@@ -2068,7 +2155,13 @@ export class Crew {
       (!this.served || dice < 0.12)
     ) {
       m.job = this.service(m, pal);
-    } else if (pal && dice < 0.3) m.job = this.chat(m, pal);
+    } else if (
+      pal &&
+      dice < 0.3 &&
+      // Two who talk next to two who work make a row of four.
+      !this.out?.crew?.some((r) => r.busy)
+    )
+      m.job = this.chat(m, pal);
     else if (pal && dice < 0.46) m.job = this.ride(m, pal);
     else if (dice < 0.74) m.job = light(this.inspect(m, this.blocks));
     else m.job = light(this.wander(m));

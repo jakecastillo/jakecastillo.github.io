@@ -318,6 +318,8 @@ header #marks a {
   gap: 7px;
   padding: 7px 0;
   text-decoration: none;
+  /* Lighter than the chapters above. All alike, so that nothing moves when the topic changes. */
+  font-weight: 500;
 }
 #marks i {
   width: 10px;

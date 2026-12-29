@@ -114,6 +114,10 @@ const WHITE = "#fffdf8",
       p: 0.2,
       l: ["#ffe6bd", 1.9, 0.46],
       k: ["#6df0b2", 0, 0, 2, 3],
+      // One base for several repositories. The padlocks are tall, so they stand beside the words and not below them.
+      wide: true,
+      aside: 0.2,
+      steep: 0.7,
       // Planks and closed entries. The warm light adds the red they lack.
       bars: "#00543f",
     },
@@ -629,7 +633,9 @@ function measure() {
         (s.groups.length === 1 && TRIM[s.groups[0]]) ||
         // The letters hang over its edge here and there, so it has to stand out from them.
         (dark
-          ? (s.c.bars ?? mix(s.c.g, "#000000", 0.42))
+          ? // Without a line of text on it, a dark one looked like a seam in the ground.
+            (s.c.bars ??
+            (label ? mix(s.c.g, "#000000", 0.42) : mix(s.c.g, "#ffffff", 0.3)))
           : s.look === "tools"
             ? WHITE
             : CREAM),
@@ -1586,7 +1592,11 @@ function light(s, k) {
     },
   );
 }
-// The visitor closes the padlock: it comes down while the first principle is read, and shuts with the second.
+// Which of the three padlocks a block belongs to, from the left.
+const LOCK = posesAt(9).map(([p]) => Math.round(p[0] / 4) + 1),
+  // How far this one still has to go: they shut one after the other.
+  open_ = (n) => sm(cl((lift.v / 1.05 - 0.29 * (2 - n)) / 0.42));
+// The visitor closes the padlocks: they come down while the first entry is read, and are shut with the second.
 function clasp() {
   const last = goal.s.n - 1,
     b = goal.s.steps[last],
@@ -2206,13 +2216,14 @@ function frameFor(
           e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
         end = Math.max(end, q + e);
         if (a - e < x + w / 2 + s.lay.out)
-          up = Math.max(up, base + 34 - (q - e));
+          up = Math.max(up, base + 18 - (q - e));
       }
       const free = H - (bar || 24) - end;
       // In a low window it starts further to the right and is smaller.
       if (up > free && s.view[2] > 0.5) {
-        s.view[0] += 0.03;
-        s.view[2] -= 0.06;
+        // In small steps, so that it loses no more than it has to.
+        s.view[0] += 0.0065;
+        s.view[2] -= 0.01;
         return frameFor(s, turn, tip, room);
       }
       v.cy += Math.min(up, free) / H;
@@ -2273,7 +2284,7 @@ function lean(s, k, v) {
         if (s.c.wide && !stack && x - e < lx + lw / 2 + 20)
           under = Math.min(under, y - e);
       }
-      if (under < base + 30) break;
+      if (under < base + 14) break;
       if (r - l > x1 - x0 || b - t > y1 - y0) break;
       const dx = Math.max(0, x0 - l) - Math.max(0, r - x1),
         dy_ = Math.max(0, y0 - t) - Math.max(0, b - y1);
@@ -2396,6 +2407,7 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   GATE = { from: 0.415, last: 0.528, to: 0.585 },
   ROWS = [1, 2, 3].map((n) => partsOf("gate", [`@row${n}`])),
   RESULT = M.tags.laptop.indexOf("ai"),
+  KEYS = ids.filter((i) => M.tags.lock[i] === "key"),
   SAILS = ids.filter((i) => M.tags.lighthouse[i] === "sailB"),
   // The last build shows what it is made of: from the letter outwards, the tools appear on the table and its chairs.
   LETTER = M.tags.table.indexOf("letter"),
@@ -3030,7 +3042,8 @@ function draw(t) {
       }
     }
     if (stood && !M.work[stood]) pp[1] += drop.v;
-    if (stood === "lock" && M.tags.lock[i] === "shackle") pp[1] += lift.v;
+    if (stood === "lock" && M.tags.lock[i] === "shackle")
+      pp[1] += 1.05 * open_(LOCK[i]);
     data[o] = pp[0];
     data[o + 1] = pp[1];
     data[o + 2] = pp[2];
@@ -3084,12 +3097,16 @@ function draw(t) {
         g = note ? 0.9 : 0.12;
       }
       if (tg === "key") {
-        // Red while something is still open.
-        const warn = goal.b.k === s.n - 2 && !shut.on ? 1 : 0;
+        // Red as long as its padlock is still open.
+        const warn =
+            goal.b.k === s.n - 2 && !shut.on ? cl(open_(LOCK[i]) * 6) : 0,
+          safe_ = goal.b.k === s.n - 2 && !shut.on ? 1 - warn : shut.v;
         hue = KEY.map(
-          (v, a) => v + ((warn ? RED : MINT)[a] - v) * Math.max(warn, shut.v),
+          (v, a) =>
+            v +
+            (MINT[a] + (RED[a] - MINT[a]) * warn - v) * Math.max(warn, safe_),
         );
-        g = 0.25 * Math.max(warn, shut.v);
+        g = 0.25 * Math.max(warn, safe_);
       }
       if (wu >= 0 && fig === "gate") {
         const bad = fails(wk) && wu > GATE.last,
@@ -3260,6 +3277,17 @@ function draw(t) {
       }
     } else if (prog.v < 0.5 && wish[RESULT] === PASS) wish[RESULT] = SPARK;
   }
+  // A repository whose padlock is shut has nothing open any more: its warning becomes a tick.
+  if (fig === "lock" && k === 0)
+    for (const i of KEYS) {
+      const o = open_(LOCK[i]);
+      if (still || o > 0.12) wish[i] = WARN;
+      else if (o < 0.04 && wish[i] !== PASS) {
+        wish[i] = PASS;
+        animate(fx[i], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+        knock(0.7, 1.1);
+      }
+    }
   // The same for code on the sail: reviewed, it carries a tick.
   if (fig === "lighthouse" && k === 1) {
     const ok = prog.v > 0.62;
@@ -3665,6 +3693,7 @@ const tokens = new Map(
   ),
   CROSS = signed_("x"),
   CHANGE = signed_("git-commit"),
+  WARN = signed_("warning"),
   APP = signed_("app-window"),
   PASS = signed_("check"),
   SPARK = signed_("sparkle"),
@@ -3861,7 +3890,7 @@ function signpost(now) {
     );
   }
   // On a phone two names are enough, first those of the parts in question. In the career only the open job has its dates there.
-  if (stack && goal.s.el.id === "history")
+  if (stack && ["history", "security"].includes(goal.s.el.id))
     now = now.filter((n) =>
       n.own.some((i) => goal.s.lit[goal.b.k]?.has.has(i)),
     );
@@ -3997,7 +4026,7 @@ function place_(now, ahead) {
           own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
           // Nor a robot, when the place is chosen. Later they keep out of its way.
           (first === true
-            ? robots.reduce((t, b) => t + meet(x, y, b), 0) * 3
+            ? robots.reduce((t, b) => t + meet(x, y, b), 0) * (stack ? 0.5 : 3)
             : 0);
         // A long line would run right through the build.
         let q = Math.min(k, 9) * 40 + (stack ? 12 : 8) * Math.max(0, long);

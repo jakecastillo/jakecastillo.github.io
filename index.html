@@ -312,8 +312,8 @@
     <section
       id="security"
       data-b="lock"
-      data-notes="0|shackle|shared checks;0|key|a warning;1|key|early feedback"
-      data-signs="0|shackle|check|level;0|key|warning|all;1|key|chat-circle-text|all"
+      data-notes="0|base|shared checks;0|bodyB|a repository;0|key|a warning;1|key|early feedback"
+      data-signs="0,1|base|check|all;0,1|bodyA|code;0,1|bodyB|brackets-curly;0,1|bodyC|file-code;0|key|warning|all;1|key|chat-circle-text|all"
     >
       <span class="was" id="trust"></span>
       <div class="in">
@@ -321,16 +321,21 @@
         <div class="copy">
           <p class="label">{icon:shield-check}Where I focus now</p>
           <ul>
-            <li class="fact" data-at="1" data-paint="lock shackle">
+            <li class="fact" data-at="1" data-paint="lock base">
               <h3>Shared security checks</h3>
-              <p class="bit" data-at="1" data-only data-lit="shackle">
+              <p class="bit" data-at="1" data-only data-lit="base">
                 I write checks that adapt when a repository changes, and that
                 work across languages.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="lock body">
+            <li class="fact" data-at="1" data-paint="lock bodyA">
               <h3>Security feedback every day</h3>
-              <p class="bit" data-at="2" data-only data-lit="body key">
+              <p
+                class="bit"
+                data-at="2"
+                data-only
+                data-lit="bodyA bodyB bodyC key"
+              >
                 Developers get security feedback every day, while there’s still
                 time to act on it. The checks have to be useful to the people
                 who write the code.

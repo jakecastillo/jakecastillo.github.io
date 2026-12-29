@@ -1,4 +1,4 @@
-// How soon robots begin to work on a build together, ten times in each of ten sections. On a fast clock of its own, so the load of the computer does not matter.
+// How soon robots begin to work on a build together, twenty times in each of ten sections: with fewer, chance alone went over the limits now and then. On a fast clock of its own, so the load of the computer does not matter.
 import { launch, url, together, warp } from "./page.mjs";
 const stops = [
     "architecture",
@@ -23,13 +23,15 @@ const stops = [
   b = await launch(),
   starts = {},
   bad = [];
+// Twenty pages at once only slow each other down.
+process.env.PAGES ??= "5";
 let close = 0,
   rows = 0,
   holes = 0;
 const shown = [];
 await together(
   Object.keys(kinds).flatMap((kind) =>
-    [11, 12, 13, 14, 15].map((seed) => async () => {
+    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((seed) => async () => {
       const p = await b.newPage(kinds[kind]);
       p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
       await p.addInitScript(warp, seed);
@@ -130,9 +132,11 @@ console.log(
 );
 if (slow > shown.length * 0.05)
   bad.push(`nobody goes to the part in question in ${slow}`);
-if (late > 5) bad.push(`robots begin late in ${late} of ${all.length}`);
-if (close > 5) bad.push(`robots stand in one place in ${close}`);
-if (rows > 5) bad.push(`three robots stand lined up in ${rows}`);
+// At most one in twenty.
+const most = all.length / 20;
+if (late > most) bad.push(`robots begin late in ${late} of ${all.length}`);
+if (close > most) bad.push(`robots stand in one place in ${close}`);
+if (rows > most) bad.push(`three robots stand lined up in ${rows}`);
 for (const [k, v] of Object.entries(starts))
   if (v.every((t) => t > 8.5)) bad.push(`${k}: nobody works on the build`);
 console.log(bad.length ? bad.join("\n") : "work: all good");

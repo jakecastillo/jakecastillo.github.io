@@ -48,23 +48,24 @@ export const FIG = {
   // Applications that run on the cloud. Someone else’s service plugs in on the left, a new one docks on the right.
   cloud: drawn("cloud"),
   laptop: drawn("laptop"),
+  // Three repositories on one base of shared checks, each with a padlock of its own.
   lock: [
-    ...box(-2.5, 0, -0.5, 6, 4, 2, "body").map((b) =>
-      b.p[2] > 0 && Math.abs(b.p[0]) < 1 && (b.p[1] === 1.5 || b.p[1] === 2.5)
-        ? { ...b, t: "key" }
-        : { ...b, q: b.p[2] > 0 ? FRONT : I },
-    ),
-    ...[-0.5, 0.5].flatMap((z) => [
-      ...[-2.4, 2.4].map((x) => ({ p: [x, 4.55, z], q: I, t: "shackle" })),
-      ...row(6, (n) => {
-        const a = ((n + 0.5) / 6) * PI;
-        return {
-          p: [Math.cos(a) * 2.4, 5.1 + Math.sin(a) * 2.4, z],
-          q: aa(0, 0, 1, a),
-          t: "shackle",
-        };
-      }),
-    ]),
+    ...box(-5, 0, -0.5, 11, 1, 2, "base"),
+    ...["A", "B", "C"].flatMap((n, k) => {
+      const x = 4 * (k - 1);
+      return [
+        ...box(x - 1, 1, 0, 3, 3, 1, "body" + n).map((b) =>
+          b.p[0] === x && b.p[1] === 2.5 ? { ...b, t: "key" } : b,
+        ),
+        ...[
+          [-1, 4.5],
+          [1, 4.5],
+          [-1, 5.5],
+          [0, 5.5],
+          [1, 5.5],
+        ].map(([dx, y]) => ({ p: [x + dx, y, 0], q: I, t: "shackle" })),
+      ];
+    }),
   ],
   gate: [
     ...box(-6.5, 0, -0.5, 14, 1, 2, "belt"),

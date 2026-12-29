@@ -85,7 +85,14 @@ export const paint = {
     drive: ["#1f9a86", 0],
     file: ["#f2ece0", 0],
   },
-  lock: { body: ["#ffc233", 0], key: ["#2b2b3a", 0], shackle: ["#dfe2ea", 0] },
+  lock: {
+    base: ["#f2ece0", 0],
+    bodyA: ["#ffc233", 0],
+    bodyB: ["#f4532e", 0],
+    bodyC: ["#7cc4ec", 0],
+    key: ["#2b2b3a", 0],
+    shackle: ["#dfe2ea", 0],
+  },
   gate: {
     belt: ["#2b2b3a", 0],
     post: ["#2440e0", 0],

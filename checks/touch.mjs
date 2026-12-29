@@ -123,16 +123,21 @@ const jobs = {
   async ride() {
     const p = await open(desk);
     await go(p, "architecture");
-    await p.evaluate(() => {
+    // Nobody mounts where it would end up in front of the words, so the first pair that may do so is taken.
+    const up = await p.evaluate(async () => {
       const c = test.crew;
-      for (const m of c.all) c.stop(m);
-      const [a, b] = c.all;
-      c.next = 1e9;
-      a.job = c.ride(a, b);
+      for (const a of c.all)
+        for (const b of c.all) {
+          if (a === b) continue;
+          for (const m of c.all) c.stop(m);
+          c.next = 1e9;
+          a.job = c.ride(a, b);
+          for (let t = 0; t < 90 && a.job && !a.on; t++)
+            await new Promise((r) => setTimeout(r, 50));
+          if (a.on) return true;
+        }
+      return false;
     });
-    const up = await p
-      .waitForFunction(() => test.crew.all[0].on, null, { timeout: 9000 })
-      .catch(() => null);
     need(up, "no robot rides on another");
     if (!up) return;
     await p.evaluate(() => {
