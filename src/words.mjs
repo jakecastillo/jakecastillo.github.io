@@ -109,7 +109,7 @@ export function fit(
     best = rough;
   // The letters stand on a strip along the top of the board. Tails need a higher one where they would vanish against the board.
   best.rise =
-    best.size * (edge || /[gjpqy,]/.test(best.lines.at(-1)) ? 0.23 : 0.12);
+    best.size * (edge || /[gjpqy,]/.test(best.lines.at(-1)) ? 0.3 : 0.12);
   return best;
 }
 export const headHeight = (f) =>

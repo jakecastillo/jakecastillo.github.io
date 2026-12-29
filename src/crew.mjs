@@ -508,6 +508,7 @@ export class Crew {
       }
     const solid = wide ? this.fat : this.solid,
       veil = wide ? this.tall : this.veil,
+      mask = this.mask,
       cost = new Float64Array(CELLS).fill(1e9),
       via = new Int32Array(CELLS).fill(-1),
       heap = [[0, from]];
@@ -553,7 +554,7 @@ export class Crew {
         const w =
           q +
           crowd[t] * 14 +
-          d * (1 + veil[t] * 0.7 + (veil[t] > 6 ? 30 : 0)) +
+          d * (1 + mask[t] * 4 + veil[t] * 0.7 + (veil[t] > 6 ? 30 : 0)) +
           (solid[t] ? 40 : 0);
         if (w < cost[t]) {
           cost[t] = w;
@@ -586,6 +587,31 @@ export class Crew {
     return this.names.some(
       (n) => a > n[0] - e && a < n[2] + e && b > n[1] - e && b < n[3] + e,
     );
+  }
+  // Would it cover a sign the open entry is about?
+  covers(x, z) {
+    if (!this.shown?.length) return false;
+    const [a, b] = this.project(this.v.set(x, 0.55, z)),
+      e = this.size(x, z) * 0.4,
+      // Its head and what it wears count as well.
+      tall = e * 1.6;
+    return this.shown.some(
+      (n) => a > n[0] - e && a < n[2] + e && b > n[1] - e && b < n[3] + tall,
+    );
+  }
+  // The same for every cell of the floor. It changes with the step and with the camera.
+  get mask() {
+    const key = this.shown?.length
+      ? this.zone + ":" + this.shown[0].map((v) => Math.round(v / 12))
+      : "";
+    if (key !== this.masked) {
+      this.masked = key;
+      this.masks = new Uint8Array(CELLS);
+      if (key)
+        for (let c = 0; c < CELLS; c++)
+          if (!this.solid[c]) this.masks[c] = +this.covers(X(c), Z(c));
+    }
+    return this.masks;
   }
   // Is it mostly hidden behind another robot?
   eclipsed(m) {
@@ -658,6 +684,7 @@ export class Crew {
   // "ok" can rule out parts of the screen, from left to right.
   // If nothing is left, a place in front of the part in question is better than none.
   spot(m, x, z, far = 0.35, ok = null, any = false) {
+    const mask = this.mask;
     let best = -1,
       cost = 1e9;
     for (let c = 0; c < CELLS; c++) {
@@ -665,7 +692,7 @@ export class Crew {
       const a = X(c),
         b = Z(c);
       if (!any && this.named(a, b)) continue;
-      const own = this.alike(m, a, b) ? 7 : 0;
+      const own = (this.alike(m, a, b) ? 7 : 0) + mask[c] * 40;
       let q =
         Math.hypot(a - x, b - z) * far * 3 +
         own +
@@ -1215,7 +1242,8 @@ export class Crew {
       return;
     }
     const { front, dir } = load,
-      wide = (c) => this.fat[c] || this.tall[c] > 0.5;
+      wide = (c) => this.fat[c] || this.tall[c] > 0.5,
+      mask = this.mask;
     let pair = null,
       cost = 1e9;
     for (let c = 0; c < CELLS; c++) {
@@ -1252,7 +1280,9 @@ export class Crew {
         let q =
           d +
           Math.hypot(a - mate.x, b - mate.z) * 0.4 -
-          (dir[0] * (x - front[0]) + dir[2] * (z - front[1])) * 0.5;
+          (dir[0] * (x - front[0]) + dir[2] * (z - front[1])) * 0.5 +
+          // Not before the signs of the open entry, if there is another place.
+          (mask[c] + mask[cellOf(a, b)]) * 1.5;
         if (q >= cost) continue;
         // Rather at an angle to the visitor: two side by side and anybody next to them make a row of three.
         const high = this.project(this.v.set(x, 0.5, z))[1],
@@ -1411,6 +1441,7 @@ export class Crew {
           const flat = own[id].map((s) => Math.abs(s[0] * d[0] + s[2] * d[2]));
           return Math.max(...flat, Math.abs(d[1])) < 0.985;
         });
+    const mask = this.mask;
     this.blocks.forEach(([home, turn], id) => {
       if (home[1] > 1.6 || !own[id] || this.fixed?.[id]) return;
       // The part the words are about stays whole.
@@ -1454,6 +1485,8 @@ export class Crew {
             cost:
               Math.hypot(front[0] - m.x, front[1] - m.z) * 0.3 -
               seen * 2 +
+              // Rather one where they do not stand before the signs of the open entry.
+              mask[c] * 6 +
               Math.random() * 1.6,
           });
       }
@@ -2008,8 +2041,8 @@ export class Crew {
           !m.load &&
           !m.on &&
           !m.hidden &&
-          this.veil[cellOf(m.x, m.z)] > 4 &&
-          m.tried !== this.sign,
+          ((this.veil[cellOf(m.x, m.z)] > 4 && m.tried !== this.sign) ||
+            (this.covers(m.x, m.z) && !(t < m.left + 2))),
       )
     )
       this.next = Math.min(this.next, t);
@@ -2107,6 +2140,8 @@ export class Crew {
     }
     const seen = (m) =>
         this.veil[cellOf(m.x, m.z)] <= 0.5 &&
+        // Away from the signs, as often as it takes, but not all the time.
+        !(this.covers(m.x, m.z) && !(t < m.left + 2)) &&
         // Out from behind a name, but only once: some builds leave no better place.
         (m.shy === this.zone ||
           !(
@@ -2124,6 +2159,7 @@ export class Crew {
         (++m.tries === 2 && this.spot(m, -m.x, Math.max(m.z, 2), 0.3)) ||
         this.home(m);
       m.shy = this.zone;
+      m.left = t;
       m.dest = s;
       m.job =
         m.tries > 2 ? this.hide(m, s) : light(this.walk(m, ...s, { pace: 4 }));

@@ -416,8 +416,8 @@ const jobs = {
     );
     need(
       (await p.locator("#architecture .knob[aria-expanded=true]").count()) ===
-        2,
-      "the entries of a step do not both say they are open",
+        1,
+      "not exactly one entry says it is open",
     );
   },
   // The ring on the present chapter's tab has to stand out from every ground, in the pixels and not only in the styles.

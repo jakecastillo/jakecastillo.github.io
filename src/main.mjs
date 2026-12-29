@@ -612,7 +612,7 @@ function measure() {
             f.rise =
               tall +
               (/[gjpqy,]/.test(f.lines.at(-1))
-                ? f.size * 0.21
+                ? f.size * 0.28
                 : tall
                   ? 4
                   : f.size * 0.12);
@@ -666,8 +666,8 @@ function measure() {
       flow,
       top,
       ink: dark ? "#fffaf0" : INK,
-      // The edge of the letters: a lighter shade of their own colour, so that they look solid. A tone of the ground looked like a blurred shadow, white like a cut-out.
-      side: dark ? mix(s.c.g, "#000000", 0.5) : mix(INK, s.c.g, 0.42),
+      // The edge of the letters: cream on light grounds, so that they stay crisp. A shade of the ink or of the ground looked like a blurred shadow.
+      side: dark ? mix(s.c.g, "#000000", 0.5) : CREAM,
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
       out: small ? side : 4,
@@ -2017,8 +2017,8 @@ for (const [part, list] of Object.entries(TOPICS)) {
   const box = document.createElement("div");
   box.className = "subs";
   for (const [name, id] of list)
-    // The first topic often has the name of its chapter, or says no more than that.
-    if (id !== part || !["Overview", links[part].textContent].includes(name)) {
+    // The first topic may have the name of its chapter.
+    if (id !== part || links[part].textContent !== name) {
       const a = document.createElement("a");
       a.href = "#" + id;
       a.textContent = name;
@@ -2524,9 +2524,9 @@ const dock = { app1: 0, vendor: 0, svc: 0 },
     app3: 0,
     vendor: 1,
     prong: 1,
-    svc: 1,
-    data: 1,
-    tab: 1,
+    svc: 2,
+    data: 2,
+    tab: 2,
   };
 // Nothing drives off before the last block is in its place and nobody stands in the way.
 let clear_ = false;
@@ -3106,6 +3106,9 @@ function draw(t) {
         hue = note ? LANE[lane] : NIGHT;
         g = note ? 0.9 : 0.12;
       }
+      // Behind the screen the glass is as dark as the screen, so that it does not show through the joints.
+      if (fig === "laptop" && glass < 0.12 && /ring|handle/.test(tg))
+        hue = SCREEN;
       if (tg === "key") {
         // Red as long as its padlock is still open.
         const warn =
@@ -3875,9 +3878,19 @@ function signpost(now) {
   // The glass gets its name when it is there.
   if (goal.s.look === "laptop" && goal.b.k === 1 && glass < 1)
     now = now.filter((n) => M.tags.laptop[n.own[0]] !== "ring");
+  // A warning that has become a tick is no warning any more.
+  if (goal.s.look === "lock" && goal.b.k === 0)
+    now = now.filter(
+      (n) =>
+        !n.own.every((i) => KEYS.includes(i)) ||
+        wish[(n.end ?? n.own)[0]] !== PASS,
+    );
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
     for (const n of posted) if (!now.includes(n)) n.a.classList.remove("on");
-    for (const n of now) n.a.classList.add("on");
+    for (const n of now) {
+      n.a.classList.add("on");
+      if (!posted.includes(n)) n.since = time;
+    }
     posted = now;
   }
   // In the toolkit every block of the present group has something to show.
@@ -3888,6 +3901,18 @@ function signpost(now) {
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
       : topic();
   crew.zone = goal.s.i * 10 + goal.b.k;
+  // The signs of the open entry and the blocks with a name are there to be seen: nobody stands in front of them.
+  const said = goal.s.lit[goal.b.k]?.has;
+  crew.shown =
+    S.T === goal.T && !S.leg && goal.s.look !== "tools"
+      ? ids
+          .filter(
+            (i) =>
+              (wish[i] >= 0 && said?.has(i)) ||
+              now.some((n) => n.end?.[0] === i),
+          )
+          .map((i) => around(i, (0.3 * H) / (FOV * V.d)))
+      : null;
   // Where the open entry is about nearly all of it, that would leave them nothing to do.
   const part_ = goal.s.lit[goal.b.k]?.has;
   crew.topic = part_?.size < 26 ? part_ : null;
@@ -4045,6 +4070,25 @@ function place_(now, ahead) {
         // A long line would run right through the build.
         let q = Math.min(k, 9) * 40 + (stack ? 12 : 8) * Math.max(0, long);
         for (const c of cubes) q += 0.4 * on(x, y, c, 1);
+        // Nor does its line run over the sign of another part.
+        const [ex, ey] = own.reduce((a, c) =>
+            Math.hypot(c[0] - x - w / 2, c[1] - y - h / 2) <
+            Math.hypot(a[0] - x - w / 2, a[1] - y - h / 2)
+              ? c
+              : a,
+          ),
+          mx = x + w / 2,
+          my = y + h / 2;
+        for (const c of signs)
+          if (!own.includes(c)) {
+            const l2 = (ex - mx) ** 2 + (ey - my) ** 2 || 1,
+              u = cl(((c[0] - mx) * (ex - mx) + (c[1] - my) * (ey - my)) / l2);
+            if (
+              Math.hypot(c[0] - mx - u * (ex - mx), c[1] - my - u * (ey - my)) <
+              c[2] * 0.6
+            )
+              q += 90;
+          }
         for (const o of put) q += meet(x, y, o.box);
         return {
           x,
@@ -4124,6 +4168,8 @@ function place_(now, ahead) {
     }
     // Hidden altogether for a moment: no line rather than a wrong one.
     p.n.a.classList.toggle("loose", !p.n.end);
+    // Nor a name while its part is still on its way.
+    if (!p.n.end && time < p.n.since + 1.5) p.n.a.classList.remove("on");
     const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
       to = [tip[0] - x - w / 2, tip[1] - y - h / 2],
       span = Math.hypot(...to),

@@ -17,7 +17,7 @@ NAME = "Blocks Sans"
 HEAVY = {"wght": 850, "wdth": 112}
 # A capital I with serifs, so that "AI" is not read as "Al", and the two-storey a.
 FORMS = {"I": "I.ss02", "a": "a.ss05"}
-CHARS = " &,.’ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+CHARS = " &,.?’ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 MARKS = "āĀēĒīĪōŌūŪʻ‘’"
 TEXT = "".join(map(chr, range(0x20, 0x7F))) + "\u00a0©«°·»×é–—“”•…→" + MARKS
 
@@ -51,7 +51,7 @@ def cut(limits, chars, target):
 
 
 cut({"wght": (440, 750), "wdth": 98}, TEXT, "text.woff2")
-cut(HEAVY, CHARS + MARKS + "-?!0123456789", "sign.woff2")
+cut(HEAVY, CHARS + MARKS + "-!0123456789", "sign.woff2")
 
 solid = instancer.instantiateVariableFont(TTFont(SOURCE), HEAVY)
 names, letters = solid.getBestCmap(), {}

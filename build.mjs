@@ -44,7 +44,7 @@ const shelf =
   [2, 3, 4, 0, 5, 6, 1]
     .map(
       (k) =>
-        `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)} <small>${motion.names[k].items.length}</small></button>`,
+        `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)}</button>`,
     )
     .join(" ") +
   `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${[2, 3, 4, 0, 5, 6, 1].map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
@@ -149,14 +149,14 @@ for (const [id, [name, view]] of Object.entries(pics)) {
   for (const t of told)
     if (!all.includes(t) || told.indexOf(t) !== told.lastIndexOf(t))
       throw new Error(`"${t}" is unknown or named twice`);
-  // "20 more in the whole toolkit" has to be true.
+  // Where a topic leaves tools of its groups out, it says that there are more.
   for (const [, groups, words] of page.matchAll(
     /data-groups="([\d ]+)"([\s\S]*?)<\/section>/g,
   )) {
     const own = groups.split(" ").flatMap((k) => motion.names[k].items),
-      left = own.filter((t) => !words.includes(`data-t="${escape(t)}"`)).length,
-      said = +(words.match(/(\d+) more in the whole toolkit/)?.[1] ?? 0);
-    if (left !== said) throw new Error(`${left} tools are left, not ${said}`);
+      left = own.some((t) => !words.includes(`data-t="${escape(t)}"`));
+    if (left !== /More in the whole toolkit/.test(words))
+      throw new Error(`the link to the whole toolkit is wrong in ${groups}`);
   }
 }
 // The signs on the parts of the builds: data-signs="step|parts|icon,icon".

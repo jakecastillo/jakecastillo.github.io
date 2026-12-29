@@ -96,7 +96,7 @@ header :focus-visible {
   left: clamp(16px, 4.5vw, 84px);
   top: calc(50vh + min(59px, 6.2vh));
   width: 42vw;
-  padding-bottom: 223px;
+  padding-bottom: 268px;
   transform: translateY(-50%);
 }
 #first b {
@@ -366,9 +366,13 @@ header #marks .was {
   font-style: normal;
   font-weight: 500;
 }
+/* On wide screens it stands apart from the topics, and its arrow comes last. */
 @media (min-width: 761px) {
+  header #marks .then {
+    margin-left: 14px;
+  }
   header #marks .then i {
-    display: none;
+    order: 1;
   }
 }
 @media (max-width: 760px) {
@@ -870,6 +874,12 @@ html.live {
 .live .copy li {
   list-style: none;
 }
+/* What he does away from work is one sentence, so it is said large. */
+.live :is(#away, #games, #cars) .lead {
+  font-size: 1.42em;
+  line-height: 1.32;
+  font-weight: 650;
+}
 .live .label {
   white-space: nowrap;
 }
@@ -977,6 +987,9 @@ html.live {
   }
   #current .yr i {
     display: none;
+  }
+  .live .slim #current:not(.here) h3 {
+    letter-spacing: -0.012em;
   }
   .live #top .who b {
     font-size: 1em;
