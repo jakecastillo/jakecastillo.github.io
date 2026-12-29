@@ -171,6 +171,21 @@ dep.onBeforeCompile = (s) => {
     .replace("#include <common>", "#include <common>\n" + head)
     .replace("#include <begin_vertex>", xf);
 };
+// Where a turned shape touches its axis, one of the two triangles of each piece has no area. The graphics chip need not see those.
+const solid = (g) => {
+  const from = g.attributes.position.array,
+    [a, b, c] = [0, 1, 2].map(() => new T.Vector3()),
+    keep = [];
+  for (let i = 0; i < from.length; i += 9) {
+    [a, b, c].forEach((v, n) => v.fromArray(from, i + n * 3));
+    if (b.sub(a).cross(c.sub(a)).length() > 1e-9)
+      keep.push(...from.subarray(i, i + 9));
+  }
+  return new T.BufferGeometry().setAttribute(
+    "position",
+    new T.Float32BufferAttribute(keep, 3),
+  );
+};
 const lathe = new T.LatheGeometry(
     [
       [0, -0.5],
@@ -194,7 +209,7 @@ const lathe = new T.LatheGeometry(
   shapes = {
     box: new T.BoxGeometry(1, 1, 1),
     core: new T.BoxGeometry(1, 1, 1),
-    cyl: lathe.toNonIndexed(),
+    cyl: solid(lathe.toNonIndexed()),
     ring: ringG.toNonIndexed(),
   };
 shapes.cyl.computeVertexNormals();
@@ -323,26 +338,26 @@ const CELL = 256,
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
-const plane = new T.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
-  shade = new T.Mesh(
-    plane,
-    (() => {
-      const m = new T.ShadowMaterial({ color: "#0a0a24", opacity: 0.3 });
-      m.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, U);
-        s.fragmentShader = s.fragmentShader
-          .replace("void main() {", gob + "void main() {")
-          .replace(
-            "#include <fog_fragment>",
-            "#include <fog_fragment>\ngl_FragColor.a*=1.-mist();",
-          );
-      };
-      return m;
-    })(),
-  );
+const shade = new T.Mesh(
+  new T.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
+  (() => {
+    const m = new T.ShadowMaterial({ color: "#0a0a24", opacity: 0.3 });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, U);
+      s.fragmentShader = s.fragmentShader
+        .replace("void main() {", gob + "void main() {")
+        .replace(
+          "#include <fog_fragment>",
+          "#include <fog_fragment>\nif(gl_FragColor.a>0.)gl_FragColor.a*=1.-mist();",
+        );
+    };
+    return m;
+  })(),
+);
 shade.receiveShadow = true;
-const pegs = new T.Mesh(
-  plane,
+// As large as the stage, which changes: draw() sees to that. Beyond it there is nothing to draw.
+export const pegs = new T.Mesh(
+  new T.CircleGeometry(1, 64).rotateX(-Math.PI / 2),
   new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -357,5 +372,6 @@ over(c,ink,(1.-smoothstep(rad,rad+w,d))*(1.-smoothstep(uS-1.6,uS-.6,length(id)))
   }),
 );
 pegs.position.y = 0.001;
+pegs.frustumCulled = false;
 pegs.renderOrder = -1;
 scene.add(shade, pegs);

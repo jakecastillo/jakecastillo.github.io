@@ -28,6 +28,17 @@ const shape = (ch) =>
     bevelThickness: 0.012,
     bevelSegments: 2,
   }));
+// Cutting a letter into triangles takes a moment, so those of the later headings are made while nothing else is going on, one at a time.
+export const warm = (text) => {
+  const left = [...new Set(text)].filter((c) => c !== " " && !shapes[c]),
+    idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 60)),
+    next = () => {
+      if (!left.length) return;
+      shape(left.shift());
+      idle(next);
+    };
+  idle(next);
+};
 
 // The largest setting of a heading that fits, trying every way to break it into up to four lines.
 export function fit(

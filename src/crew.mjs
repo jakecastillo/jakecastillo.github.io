@@ -2,6 +2,7 @@
 // Block movement is known in advance, so while blocks are falling or flying the robots plan a path through space and time that dodges all of them. In between they work through small jobs, each written as a generator that runs one step per frame.
 import * as T from "three";
 import { animate } from "animejs";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { slerp } from "./motion.mjs";
 
 const STEP = 0.5,
@@ -42,6 +43,32 @@ function robots(scene) {
     yel = mat("#ffc233"),
     red = mat("#f4532e"),
     navy = mat("#24307e"),
+    painted = mat("#ffffff", { vertexColors: true }),
+    // Makes one piece of all that stands still in a group, with the colours in its corners: one thing to draw instead of five.
+    fuse = (group, besides = []) => {
+      const own = group.children.filter(
+        (q) => q.isMesh && !besides.includes(q),
+      );
+      if (own.length < 2) return;
+      const all = own.map((q) => {
+        q.updateMatrix();
+        const g = q.geometry.clone().applyMatrix4(q.matrix),
+          { r, g: green, b } = q.material.color,
+          n = g.attributes.position.count;
+        g.setAttribute(
+          "color",
+          new T.Float32BufferAttribute(
+            Array.from({ length: n }, () => [r, green, b]).flat(),
+            3,
+          ),
+        );
+        return g;
+      });
+      group.remove(...own);
+      const one = new T.Mesh(mergeGeometries(all), painted);
+      one.castShadow = one.receiveShadow = true;
+      group.add(one);
+    },
     cube = new T.BoxGeometry(1, 1, 1),
     disc = new T.CylinderGeometry(1, 1, 1, 20),
     cloth = new T.ExtrudeGeometry(
@@ -157,6 +184,9 @@ function robots(scene) {
       a(cube, bone, 0, 0.605, -0.02, 0.2, 0.03, 0.64);
       a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
     });
+    fuse(hd, eyes);
+    for (const part of [...arms, aerial, prop, ...new Set(Object.values(kit))])
+      fuse(part);
     // The pennant of whoever is posted at the part the words are about, in the hand that waves. It has the colour of the open card.
     const pole = new T.Group(),
       dye = mat("#ffffff", { side: T.DoubleSide });
@@ -164,10 +194,10 @@ function robots(scene) {
     pole.visible = false;
     hd.add(pole);
     add(pole, cube, ink, 0, 0.45, 0, 0.04, 0.9, 0.04);
-    add(pole, cloth, dye, 0.02, 0.76, -0.01, 0.42, 1, 1);
+    // It is drawn once, tiny, behind the picture of the first moment: its colour is the only one with two sides, and the graphics chip needs a while to prepare that.
+    add(pole, cloth, dye, 0.02, 0.76, -0.01, 0.42, 1, 1).frustumCulled = false;
     return {
       n,
-      colour: coat.color,
       pole,
       dye,
       flag: false,
@@ -212,6 +242,7 @@ export class Crew {
   constructor(ctx) {
     Object.assign(this, ctx);
     this.all = robots(ctx.scene);
+    this.warm = true;
     this.veil = new Float32Array(CELLS);
     // The same for somebody with a block overhead, who needs more room.
     this.tall = new Float32Array(CELLS);
@@ -239,6 +270,13 @@ export class Crew {
     this.past = this.words ?? [];
     this.words = words;
     this.screen = [W, H];
+    // The same view of the same things, as when the build of a topic lands: only what rubble() has replaced comes back.
+    const key = [project.key, W, H, this.big, keep, words, blocks].join();
+    if (key === this.known) {
+      this.solid = this.ground;
+      return;
+    }
+    this.known = key;
     const veil = this.veil;
     for (let c = 0; c < CELLS; c++) {
       const x = X(c),
@@ -317,6 +355,7 @@ export class Crew {
       undefined,
       this.solid,
     );
+    this.ground = this.solid;
   }
   // Would a robot here stand in front of words in this picture, as large as it is seen?
   inked({ project, unit, up, old }, x, y, z) {
@@ -2665,7 +2704,7 @@ export class Crew {
     });
     m.pole.position.x = 0.56 * m.side;
     m.pole.children[1].scale.x = 0.42 * m.side;
-    m.pole.visible = m.flown > 0;
+    m.pole.visible = m.flown > 0 || this.warm;
     m.pole.scale.setScalar(Math.max(0.01, m.flown));
     // The pennant itself is always seen from its broad side, and stirs a little.
     m.pole.rotation.y = this.viewer - m.yaw + Math.sin(time * 2.6 + m.n) * 0.16;

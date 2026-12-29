@@ -8,9 +8,29 @@ import { build, transform } from "esbuild";
 import { picture } from "./draw.mjs";
 import { icon, sheet } from "./icons.mjs";
 import { paintOf } from "./src/builds.mjs";
+import { pack, unpack } from "./src/falls.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
+// The recorded falls are most of the page. They are packed on the way into it, and the files of the planners stay as they are.
+const falls = {
+  name: "falls",
+  setup: (b) =>
+    b.onLoad({ filter: /data[\\/]motion\.json$/ }, async ({ path }) => {
+      const all = JSON.parse(await readFile(path, "utf8"));
+      for (const leg of [...all.legs, all.fall0, all.fall9]) {
+        const raw = Uint8Array.from(Buffer.from(leg.fall, "base64")),
+          text = Buffer.from(pack(new Int16Array(raw.buffer))).toString(
+            "base64",
+          );
+        if (Buffer.compare(raw, new Uint8Array(unpack(text).buffer)))
+          throw new Error("a recorded fall does not survive packing");
+        leg.fall = text;
+      }
+      return { contents: JSON.stringify(all), loader: "json" };
+    }),
+};
 const { outputFiles } = await build({
+  plugins: [falls],
   entryPoints: [at("src/main.mjs")],
   bundle: true,
   minify: true,

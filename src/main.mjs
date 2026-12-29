@@ -38,16 +38,25 @@ import {
   partsOf,
   M,
 } from "./blocks.mjs";
-import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
-import { Sign, LEAD, fit, headHeight, park, places } from "./words.mjs";
+import {
+  r,
+  scene,
+  cam,
+  sun,
+  data,
+  tex,
+  U,
+  soft,
+  relight,
+  pegs,
+} from "./stage.mjs";
+import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
+import { unpack } from "./falls.mjs";
 import { Flank } from "./flank.mjs";
 
-for (const L of [...M.legs, M.fall0, M.fall9])
-  L.fall = new Int16Array(
-    Uint8Array.from(atob(L.fall), (c) => c.charCodeAt(0)).buffer,
-  );
+for (const L of [...M.legs, M.fall0, M.fall9]) L.fall = unpack(L.fall);
 const calm = matchMedia("(prefers-reduced-motion:reduce)"),
   still = calm.matches,
   $ = (i) => document.getElementById(i),
@@ -2633,7 +2642,8 @@ function fill({ s, k, from, to }) {
   if (on !== onto) $("marks").style.setProperty("--to", (onto = on));
 }
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
-let gk = "";
+let gk = "",
+  tk = "";
 const tint = document.querySelector("meta[name=theme-color]"),
   paper = tint.dataset.paper ?? tint.content;
 function ground() {
@@ -2645,10 +2655,8 @@ function ground() {
   const f = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
     L = 0.2126 * f(g.x) + 0.7152 * f(g.y) + 0.0722 * f(g.z);
   root.style.setProperty("--g", `rgb(${n})`);
-  root.style.setProperty(
-    "--t",
-    1.05 / (L + 0.05) > (L + 0.05) / 0.057 ? "#fff" : INK,
-  );
+  const t = 1.05 / (L + 0.05) > (L + 0.05) / 0.057 ? "#fff" : INK;
+  if (t !== tk) root.style.setProperty("--t", (tk = t));
 }
 
 // ---- Camera and signs
@@ -2975,6 +2983,9 @@ function survey() {
   );
   const project = shot();
   project.eye = cam.position.clone();
+  project.key = [cam.projectionMatrix, cam.matrixWorldInverse]
+    .flatMap((m) => m.elements)
+    .join();
   const l = s.lay;
   crew.survey(
     project,
@@ -3555,10 +3566,27 @@ function floorOf(s, { from, to }) {
   return b ? { ...s.lit[0], has: b.lit, tiers: true } : null;
 }
 let loop = 0;
+// With less motion nothing changes until the visitor does something, so nothing is drawn either. What they started is over long before this.
+let awake = 0;
+const wake = () => (awake = performance.now() + 5000);
+if (still)
+  for (const k of [
+    "scroll",
+    "resize",
+    "pointermove",
+    "pointerdown",
+    "pointerup",
+    "keydown",
+    "click",
+    "focusin",
+    "pageshow",
+    "visibilitychange",
+  ])
+    addEventListener(k, wake, { passive: true, capture: true });
 function frame(t) {
   if (!live) return;
   loop = requestAnimationFrame(frame);
-  if (window.hold) {
+  if (window.hold || (still && window.ready && t > awake)) {
     last = t;
     return;
   }
@@ -4248,10 +4276,15 @@ function draw(t) {
     caps(s);
     stick(s);
   }
+  // The floor is drawn as far as the stage reaches, and a little further for its soft edge.
+  pegs.scale.setScalar(U.uS.value + 1);
   r.render(scene, cam);
+  crew.warm = false;
   if (!window.ready) {
     window.ready = true;
+    wake();
     open();
+    warm(secs.flatMap((s) => s.parts).join(""));
   }
 }
 // What was there while the page was loading turns into the scene: it slides to where the scene has the same things, and then lets it through.
@@ -5897,6 +5930,7 @@ function mode() {
   }
 }
 function layOut() {
+  wake();
   mark = place();
   root.classList.add("live");
   let ok = false;
@@ -5934,7 +5968,7 @@ function layOut() {
     root.classList.remove("live");
     root.style.removeProperty("--g");
     root.style.removeProperty("--t");
-    gk = "";
+    gk = tk = "";
     tint.content = paper;
     for (const k in links) links[k].removeAttribute("aria-current");
     $("marks").hidden = true;
@@ -6201,7 +6235,14 @@ window.test = {
   },
   mode: () => ({ live, stack, small, lost, broken }),
   toPx: (a) => toPx(v3.set(...a)),
-  info: () => ({ ...r.info.render }),
+  // What one picture costs, with its shadows: three.js itself starts to count after those.
+  info: () => {
+    r.info.autoReset = false;
+    r.info.reset();
+    r.render(scene, cam);
+    r.info.autoReset = true;
+    return { ...r.info.render, programs: r.info.programs.length };
+  },
 };
 document.fonts.ready.then(() => {
   mode();
