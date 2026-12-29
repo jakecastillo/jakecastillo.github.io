@@ -171,7 +171,9 @@ export class Sign {
     const g = new T.Group(),
       face = new T.MeshStandardMaterial({ roughness: 0.85 });
     this.g.add(g);
-    return (this.slabs[n] = { g, face, m: this.part(g, face) });
+    const m = this.part(g, face);
+    m.renderOrder = 1;
+    return (this.slabs[n] = { g, face, m });
   }
   // lay: {w, h, fit, bits, boards, flow, ink, side, wood, trim}. h is the room kept for the words, w its width; flow says for each step what stands where.
   set(lay, wait = 0, k = 0, first = false) {
@@ -190,7 +192,8 @@ export class Sign {
     this.strip.position.set(0, lay.h + lay.fit.rise / 2, 0);
     for (const s of this.slabs) s.g.visible = false;
     lay.boards.forEach((b, n) => {
-      this.slab(n);
+      // Beside the build the cards reach to where the robots stood a moment ago. Until those are out of the way, they are seen behind the card and never in front of its words.
+      this.slab(n).face.depthFunc = lay.edge ? T.LessEqualDepth : T.AlwaysDepth;
       b.v = 0;
     });
     // When the page opens its words are there from the first picture on.
