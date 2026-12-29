@@ -155,45 +155,8 @@ html:not(.live):not(.boot) {
     color: var(--cream);
   }
 
-  /* One ground for each chapter, as in the scene. */
-  #top,
-  #contact {
-    --b: #2440e0;
-    --i: var(--cream);
-  }
-  #architecture {
-    --b: #ffbf2b;
-  }
-  #ai-work {
-    --b: #f6a9c4;
-  }
-  #delivery {
-    --b: #c9b8ff;
-  }
-  #security {
-    --b: #0e4d40;
-    --i: var(--cream);
-  }
-  #lead-work {
-    --b: #ef7a63;
-  }
-  #history,
-  #credentials {
-    --b: #8ccbeb;
-  }
-  #approach {
-    --b: #b2e695;
-  }
-  #away {
-    --b: #ff7a45;
-  }
-  #games {
-    --b: #1d1544;
-    --i: var(--cream);
-  }
-  #cars {
-    --b: #69d3c6;
-  }
+  /* One ground for each chapter, as in the scene: build.mjs puts them here. */
+  @grounds;
   #ai-work,
   #lead-work,
   #skills-cloud {

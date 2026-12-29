@@ -7,7 +7,16 @@ import { gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import { picture } from "./draw.mjs";
 import { icon, sheet } from "./icons.mjs";
-import { paintOf } from "./src/builds.mjs";
+import {
+  GROUPS,
+  INK,
+  M as motion,
+  OWN,
+  SHELVES,
+  paintOf,
+  reads,
+} from "./src/builds.mjs";
+import { LOOK, lookOf } from "./src/looks.mjs";
 import { pack, unpack } from "./src/falls.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -43,31 +52,26 @@ const script = outputFiles[0].text.replaceAll("</script", "<\\/script");
 const text = (path) => readFile(at(path), "utf8");
 const inline = async (path, type) =>
   `data:${type};base64,${(await readFile(at(path))).toString("base64")}`;
-const motion = JSON.parse(await text("src/data/motion.json"));
 const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 // The list of all tools, one line for each group.
-const tools = [2, 3, 4, 0, 5, 6, 1]
-  .map((k) => {
-    const { name, items } = motion.names[k];
-    // In four columns. Long names take two, and the name of the group stands next to all lines.
-    const long = (t) => t.length > 13;
-    let at = 0;
-    for (const t of items) {
-      if (long(t) && at % 4 === 3) at++;
-      at += long(t) ? 2 : 1;
-    }
-    return `<p class="row g${k}" style="--n:${Math.ceil(at / 4)}"><b>${escape(name)}</b> ${items.map((t) => `<span${long(t) ? ' class="long"' : ""} data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
-  })
-  .join("");
+const tools = SHELVES.map((k) => {
+  const { name, items } = motion.names[k];
+  // In four columns. Long names take two, and the name of the group stands next to all lines.
+  const long = (t) => t.length > 13;
+  let at = 0;
+  for (const t of items) {
+    if (long(t) && at % 4 === 3) at++;
+    at += long(t) ? 2 : 1;
+  }
+  return `<p class="row g${k}" style="--n:${Math.ceil(at / 4)}"><b>${escape(name)}</b> ${items.map((t) => `<span${long(t) ? ' class="long"' : ""} data-t="${escape(t)}">${icon(t)}${escape(t)}</span>`).join(" ")}</p>`;
+}).join("");
 // The same list for the scene: the groups as buttons, and the tools of the one that is open.
 const shelf =
-  [2, 3, 4, 0, 5, 6, 1]
-    .map(
-      (k) =>
-        `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)}</button>`,
-    )
-    .join(" ") +
-  `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${[2, 3, 4, 0, 5, 6, 1].map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
+  SHELVES.map(
+    (k) =>
+      `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)}</button>`,
+  ).join(" ") +
+  `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${SHELVES.map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
 const face = async (path, weight) =>
   `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:block}`;
 // The pictures of the page without the scene.
@@ -88,19 +92,31 @@ const pics = {
   cars: ["car", { yaw: 0.9, tip: 0.2 }],
   contact: ["table", { yaw: 0.42, tip: 0.26 }],
 };
-const luminance = (hex) =>
-  [1, 3, 5]
-    .map((n) => parseInt(hex.slice(n, n + 2), 16) / 255)
-    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-    .reduce((s, v, n) => s + v * [0.2126, 0.7152, 0.0722][n], 0);
 // Plates have the colour of their part of the build, in the scene and here.
 const plates = (html) =>
   [...new Set([...html.matchAll(/data-paint="([^"]+)"/g)].map((m) => m[1]))]
     .map((p) => {
       const c = paintOf(...p.split(" "));
-      return `[data-paint="${p}"]{--p:${c};--q:${luminance(c) > 0.18 ? "#14141a" : "#fffaf0"}}`;
+      return `[data-paint="${p}"]{--p:${c};--q:${reads(c)}}`;
     })
     .join("");
+// So does the ground of every chapter. The overview of the text page has a dark one of its own, and the toolkit the ground of the page.
+const grounds = (html) =>
+  [...html.matchAll(/<section\s([^>]+)>/g)]
+    .map(([, all]) => {
+      const { id, ...of } = Object.fromEntries(
+          [...all.matchAll(/(?:data-)?(id|b|n|tone)="([^"]+)"/g)].map((m) =>
+            m.slice(1),
+          ),
+        ),
+        { g } = LOOK[lookOf(of)];
+      return id === "work" || of.tone === "tools"
+        ? ""
+        : `#${id}{--b:${g};${reads(g) === INK ? "" : "--i:var(--cream);"}}`;
+    })
+    .join("");
+// And the names of the groups. The first one is lighter there: its own colour is the ground of the toolkit.
+const groups = GROUPS.map((c, k) => (k ? `.g${k}{--c:${c}}` : "")).join("");
 const flat = async (css) =>
   (
     await transform(css, {
@@ -129,7 +145,13 @@ const fills = {
   ),
   __CSS__:
     (await text("page.css")) +
-    (await flat(await text("text.css"))) +
+    groups +
+    (await flat(
+      (await text("text.css")).replace(
+        "@grounds;",
+        grounds(await text("index.html")),
+      ),
+    )) +
     plates(await text("index.html")),
   __FONT__:
     (await face("src/data/text.woff2", "440 750")) +
@@ -183,10 +205,7 @@ for (const [id, [name, view]] of Object.entries(pics)) {
 for (const [, all] of page.matchAll(/data-signs="([^"]+)"/g))
   for (const part of all.replace(/\s+/g, " ").split(";"))
     for (const n of part.split("|")[2].split(",")) if (n.trim()) icon(n.trim());
-for (const n of (await text("src/builds.mjs"))
-  .match(/OWN = \[([^\]]+)\]/)[1]
-  .match(/[\w-]+/g))
-  icon(n);
+for (const n of OWN) icon(n);
 fills.__ICONS__ = sheet();
 for (const [mark, value] of Object.entries(fills)) {
   // The portrait stands at the opening and beside the address.

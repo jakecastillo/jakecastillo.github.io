@@ -32,6 +32,10 @@ import {
   order,
   FIGS,
   GROUPS,
+  INK,
+  decode,
+  lum,
+  reads,
   stops,
   lin,
   paintOf,
@@ -51,9 +55,10 @@ import {
   pegs,
 } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
-import { Crew } from "./crew.mjs";
+import { COATS, Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
+import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
 import { Flank } from "./flank.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9]) L.fall = unpack(L.fall);
@@ -69,178 +74,7 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"),
 
 root.classList.toggle("still", still);
 
-// ---- Every setting: ground, stage colour and radius, build size [width, height, centre], camera turn and tilt, light, lamp, side of the words, board and text colour
-const WHITE = "#fffdf8",
-  CREAM = "#f8f1e3",
-  INK = "#14141a",
-  LOOK = {
-    hero: {
-      g: "#2440e0",
-      f: "#3350ef",
-      R: 8.4,
-      y: 0.62,
-      p: 0.3,
-      l: ["#fff1da", 2.6, 0.62],
-      tall: 0.62,
-    },
-    cube: {
-      g: "#2440e0",
-      f: "#3350ef",
-      R: 8.4,
-      y: 0.7,
-      p: 0.3,
-      l: ["#fff1da", 2.6, 0.62],
-    },
-    // The four floors of the cube, one for each kind of work.
-    floors: {
-      g: "#2440e0",
-      f: "#3350ef",
-      R: 8.4,
-      y: 0.6,
-      p: 0.24,
-      l: ["#fff1da", 2.6, 0.62],
-    },
-    tools: {
-      g: "#f2ece0",
-      f: "#e4dac4",
-      R: 14,
-      y: 0.5,
-      p: 0.3,
-      l: ["#fff4e4", 2.4, 0.62],
-    },
-    cloud: {
-      g: "#ffbf2b",
-      f: "#ffd057",
-      R: 9.4,
-      y: 0.32,
-      p: 0.17,
-      l: ["#fff4e4", 2.6, 0.62],
-      // The service from outside comes in below the words.
-      wide: true,
-      steep: 0.6,
-      close: 1.08,
-    },
-    laptop: {
-      g: "#f6a9c4",
-      f: "#fbc3d6",
-      R: 9,
-      y: 0.42,
-      p: 0.17,
-      l: ["#fff0dc", 2.5, 0.62],
-      right: true,
-    },
-    lock: {
-      g: "#0e4d40",
-      f: "#166152",
-      R: 9,
-      y: 0.42,
-      p: 0.2,
-      l: ["#ffe6bd", 1.9, 0.46],
-      k: ["#6df0b2", 0, 0, 2, 3],
-      // One base for several repositories. The padlocks are tall, so they stand beside the words and not below them.
-      wide: true,
-      aside: 0.2,
-      steep: 0.7,
-      // Planks and closed entries. The warm light adds the red they lack.
-      bars: "#00543f",
-    },
-    gate: {
-      g: "#c9b8ff",
-      f: "#dbd0ff",
-      R: 11,
-      y: 0.3,
-      p: 0.24,
-      l: ["#fff4e4", 2.4, 0.6],
-      k: ["#6df0b2", 26, 0, 2.4, 0],
-      // The belt runs across the whole screen, below the words. An upright screen sees it from the corner.
-      steep: 0.98,
-      wide: true,
-      aside: 0.09,
-      close: 0.96,
-    },
-    // The floor is the sea.
-    lighthouse: {
-      g: "#ef7a63",
-      f: "#62bfd8",
-      R: 9.8,
-      y: 0.36,
-      p: 0.18,
-      l: ["#fff4e4", 2.5, 0.62],
-      // The tower stands far back and the applications far in front: seen from above that takes more height than the build needs.
-      close: 1.07,
-    },
-    stairs: {
-      g: "#8ccbeb",
-      f: "#a9dcf5",
-      R: 11,
-      y: -0.16,
-      p: 0.13,
-      l: ["#fff4e4", 2.5, 0.62],
-      // It climbs across the whole screen, from below the words to the other side. An upright screen sees it more from the front, so it is larger there.
-      steep: -0.86,
-      wide: true,
-    },
-    bridge: {
-      g: "#b2e695",
-      f: "#c7eeb0",
-      R: 10.4,
-      y: 0.22,
-      p: 0.3,
-      l: ["#fff4e4", 2.5, 0.62],
-      wide: true,
-      aside: 0.07,
-    },
-    camera: {
-      g: "#ff7a45",
-      f: "#ff925f",
-      R: 8.6,
-      y: 0.25,
-      p: 0.12,
-      l: ["#ffe2b8", 2.6, 0.6],
-      k: ["#fff6e0", 0, 1, 3, 6],
-      right: true,
-      close: 1.06,
-      near: 1.02,
-    },
-    arcade: {
-      g: "#1d1544",
-      f: "#2a1f60",
-      R: 8,
-      y: -0.35,
-      p: 0.1,
-      l: ["#b9c2ff", 1.3, 0.36],
-      k: ["#7cc4ec", 60, 0, 5.4, 2.6],
-    },
-    car: {
-      g: "#69d3c6",
-      f: "#8cdfd5",
-      R: 10,
-      // On the road, seen from the side. An upright screen sees it coming.
-      y: 0.3,
-      p: 0.12,
-      steep: 1.1,
-      high: 0.3,
-      l: ["#fff4e4", 2.5, 0.62],
-      wide: true,
-      close: 1.06,
-    },
-    table: {
-      g: "#2440e0",
-      f: "#3350ef",
-      R: 8.8,
-      y: 0.2,
-      p: 0.36,
-      l: ["#ffc890", 2.7, 0.5],
-    },
-  };
-// The colours of the seven toolkit pieces, the darkest one a little lighter so that letters stand out from it.
-const TRIM = GROUPS;
-const lum = (h) => {
-  const k = new T.Color(h);
-  return k.r * 0.2126 + k.g * 0.7152 + k.b * 0.0722;
-};
 // Cream or ink, whichever reads better there.
-const reads = (h) => (lum(h) > 0.18 ? INK : "#fffaf0");
 const clear = (a, b) => {
   const [p, q] = [lum(a), lum(b)];
   return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
@@ -311,7 +145,7 @@ const bitsOf = (section) => {
 const secs = [...document.querySelectorAll("main section")].map((el, i) => {
   const { b, n, tone, groups = "", stage = 0, x, y, p, see } = el.dataset,
     head = el.querySelector("h1,h2"),
-    look = n || (tone && b === "cube" ? tone : b);
+    look = lookOf({ b, n, tone });
   return {
     el,
     i,
@@ -503,15 +337,31 @@ function stackUp(s, h) {
 }
 // A note without words is the line from a card to its part.
 const line = (n) => !n.a.textContent;
-// Whether all blocks stay clear of these cards, each [left, top, right, bottom], however far the stage is turned.
-const clearOf = (s, v, turns, cards) =>
+// Where a block is on the screen, and how far it reaches from there: "k" is its size.
+const seenAt = (p, k) => {
+  const e = (k * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+  return [...toPx(v3), e];
+};
+// How the stage is turned at the first step of this section, in its middle and at its end.
+const turnsOf = (s) => {
+  if (still) return [0];
+  const kin = secs
+    .filter((q) => q.look === s.look)
+    .reduce((n, q) => n + q.n, 0);
+  return [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE);
+};
+// Whether all blocks stay clear of these cards, each [left, top, right, bottom], however far the stage is turned. With "whole" they have to be on the screen as well.
+const clearOf = (s, v, turns, cards, k = 0.6, whole = false) =>
   turns.every((turn) => {
     pose(v, turn);
     return posesFor(s).every(([p]) => {
-      const [x, y] = toPx(v3.set(...p)),
-        e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 14;
-      return cards.every(
-        ([a, b, c, d]) => x + e < a || x - e > c || y + e < b || y - e > d,
+      const [x, y, r] = seenAt(p, k),
+        e = r + 14;
+      return (
+        (!whole || (x + e < W && y + e < H + 14)) &&
+        cards.every(
+          ([a, b, c, d]) => x + e < a || x - e > c || y + e < b || y - e > d,
+        )
       );
     });
   });
@@ -521,10 +371,7 @@ function part(s, side) {
     { bits, boards } = s,
     was = [s.c, s.view],
     base = l.base - l.h,
-    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
-    turns = still
-      ? [0]
-      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
+    turns = turnsOf(s),
     // The card at the right is narrower and has a smaller type, so that it stays clear of the gate.
     set = (b, w, type = "") => {
       for (const q of bits)
@@ -541,8 +388,7 @@ function part(s, side) {
         pose(v, turn);
         for (const [i, [p]] of posesFor(s).entries())
           if (!["belt", "desk", "monitor", "item"].includes(M.tags.gate[i])) {
-            const [x] = toPx(v3.set(...p)),
-              e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+            const [x, , e] = seenAt(p, 0.6);
             x0 = Math.max(x0, x + e);
           }
       }
@@ -632,10 +478,7 @@ function pair(s, side) {
     { bits, boards } = s,
     was = [s.view, l.base],
     top = l.base - l.h,
-    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
-    turns = still
-      ? [0]
-      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
+    turns = turnsOf(s),
     own = [bits.filter((q) => !q.board && !q.label), ...boards].map((b, n) => {
       const mine = n ? bits.filter((q) => q.board === b) : b;
       return stackUp(
@@ -754,26 +597,8 @@ function arrange(s, side) {
     ]),
     was = [s.c, s.view],
     // The stage turns with the scroll: from the first step of the jobs to their end.
-    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
-    turns = still
-      ? [0]
-      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
-    clear_ = (v) =>
-      turns.every((turn) => {
-        pose(v, turn);
-        return posesFor(s).every(([p]) => {
-          const [x, y] = toPx(v3.set(...p)),
-            e = (0.66 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 14;
-          return (
-            x + e < W &&
-            y + e < H + 14 &&
-            cards.every(
-              ([a, b, c, d]) =>
-                x + e < a || x - e > c || y + e < b || y - e > d,
-            )
-          );
-        });
-      });
+    turns = turnsOf(s),
+    clear_ = (v) => clearOf(s, v, turns, cards, 0.66, true);
   // In a narrower window the second card would not stand above its steps.
   let ok = tops[1] >= 14 && s.slim && W >= 1180;
   if (ok) {
@@ -831,7 +656,6 @@ function measure() {
   r.setSize(W, H, false);
   cam.aspect = W / H;
   crew.big = small ? 1.28 : 1.06;
-  crew.small = small;
   // From 1600 px on, the words grow with the window too.
   const roomy = cl((W - 1600) / 960),
     top = small ? 60 : H > 760 ? 106 : 92,
@@ -1010,7 +834,7 @@ function measure() {
         // The name is the second thing to be read. White letters hang over its edge, so it is not white.
         hero && !stack
           ? "#ffc233"
-          : (s.groups.length === 1 && TRIM[s.groups[0]]) ||
+          : (s.groups.length === 1 && GROUPS[s.groups[0]]) ||
             // The letters hang over its edge here and there, so it has to stand out from them.
             (dark
               ? // Without a line of text on it, a dark one looked like a seam in the ground.
@@ -1021,25 +845,15 @@ function measure() {
               : s.look === "tools"
                 ? WHITE
                 : CREAM),
-      // A heading of several lines has been read after the first step. Then it gets small, and what it said last is large.
-      less = 1,
-      // On phones the words move up into the room it leaves.
-      shift = stack ? (headHeight(f) - f.rise) * (1 - less) : 0,
-      total =
-        headHeight(f) +
-        Math.max(...depth.map((d, k) => (k ? d - shift : d)), 0);
+      total = headHeight(f) + Math.max(...depth, 0);
     s.lay = {
       slots: !!beside,
       w: long,
       h: total - headHeight(f),
-      less,
-      shift,
       // The lower edge of the menu.
       head: small ? 0 : 50,
-      // 0: the heading in full, 1: small.
-      small: 0,
       get foot() {
-        return this.base - this.shift * this.small;
+        return this.base;
       },
       fit: f,
       total,
@@ -1426,7 +1240,6 @@ const SW = 0.66,
       const [p, q] = poseAt(M, B, i);
       return [p.slice(), q];
     });
-const posesAt = (T) => poses(T);
 // Opens the cube: every block away from every other, or every floor from the next.
 // Every way only takes blocks further from each other, so while one follows another nothing can touch.
 const spread = (p, { all, floors }) => {
@@ -1496,7 +1309,7 @@ const seat = () =>
     });
 const posesFor = (s) => {
   if (s.rows) return rowPoses(1);
-  const all = posesAt(Math.round(s.T));
+  const all = poses(Math.round(s.T));
   // Pieces that are not there yet are in nobody's way.
   if (s.groups.length)
     all.forEach(([p], i) => {
@@ -1532,11 +1345,7 @@ const slide = (t, ms, ease = "linear") => {
   const a = S.T,
     way = { u: 0 };
   crew.ready = false;
-  if (!still)
-    crew.plan((u) => posesAt(a + (t - a) * u), ms / 1000, {
-      from: a,
-      to: t,
-    });
+  if (!still) crew.plan((u) => poses(a + (t - a) * u), ms / 1000);
   crew.track = () => way.u;
   run = animate(way, {
     u: 1,
@@ -1792,14 +1601,14 @@ function choose(l, rubble, fate, early = false) {
   const work = M.work[FIGS[(l.kick ? l.A : l.B) - 7]] || [],
     out = [],
     eye = [Math.sin(goalV.y), 0.3, Math.cos(goalV.y)],
-    high = 0.62 + 0.98 * crew.big,
+    { high } = crew,
     // The first moments of the lift. A block held up must not be in the way of that.
     start = early
       ? []
       : Array.from({ length: 7 }, (_, k) =>
           way(l)((k * 0.035 * 1000 * RISE * haste(l)) / LEG / (1 - FALL)),
         ),
-    solid = crew.floor(rubble, 0.64 + 0.42 * crew.big),
+    solid = crew.floor(rubble, crew.wide),
     fat = crew.floor(fate, 1.42, high + 1),
     far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
     // Roughly how far it is on foot from one spot to another, round the build in the middle.
@@ -2090,7 +1899,7 @@ function light(s, k) {
   );
 }
 // Which of the three padlocks a block belongs to, from the left.
-const LOCK = posesAt(9).map(([p]) => Math.round(p[0] / 4) + 1),
+const LOCK = poses(9).map(([p]) => Math.round(p[0] / 4) + 1),
   // How far this one still has to go: they shut one after the other.
   open_ = (n) => sm(cl((lift.v / 1.05 - 0.29 * (2 - n)) / 0.42));
 // The visitor closes the padlocks: they come down while the first entry is read, and are shut with the second.
@@ -2316,9 +2125,8 @@ function enter(s, k = 0) {
     animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
 }
 // One ground turns into the next round the colour wheel. Straight across it would go through grey.
-const wheel = ([r, g, b]) => {
-    const f = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
-      [R, G, B_] = [f(r), f(g), f(b)],
+const wheel = (rgb) => {
+    const [R, G, B_] = rgb.map(decode),
       l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B_),
       m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B_),
       s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B_),
@@ -2463,7 +2271,7 @@ function marks(s, k, chapter) {
           g = secs.find((q) => q.el.id === id).groups;
         // In the toolkit the squares have the colours of the pieces, so this row explains the cube.
         if (g.length) {
-          chip.style.background = `linear-gradient(90deg, ${g.map((n, k) => `${TRIM[n]} ${(k * 100) / g.length}% ${((k + 1) * 100) / g.length}%`).join(", ")})`;
+          chip.style.background = `linear-gradient(90deg, ${g.map((n, k) => `${GROUPS[n]} ${(k * 100) / g.length}% ${((k + 1) * 100) / g.length}%`).join(", ")})`;
           chip.style.setProperty("--of", g.length);
           a.className = "of";
         }
@@ -2652,8 +2460,7 @@ function ground() {
   if (n === gk) return;
   gk = n;
   tint.content = `rgb(${n})`;
-  const f = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
-    L = 0.2126 * f(g.x) + 0.7152 * f(g.y) + 0.0722 * f(g.z);
+  const L = 0.2126 * decode(g.x) + 0.7152 * decode(g.y) + 0.0722 * decode(g.z);
   root.style.setProperty("--g", `rgb(${n})`);
   const t = 1.05 / (L + 0.05) > (L + 0.05) / 0.057 ? "#fff" : INK;
   if (t !== tk) root.style.setProperty("--t", (tk = t));
@@ -2682,10 +2489,17 @@ const toPx = (p) => {
   p.project(cam);
   return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H];
 };
+// Points the ray at a place on the screen.
+const cast = (x, y) => {
+  ndc.set((x / W) * 2 - 1, 1 - (y / H) * 2);
+  ray.setFromCamera(ndc, cam);
+};
+// A block lights up for a moment, as if somebody had touched it.
+const flash = (i) =>
+  animate(fx[i], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
 // Finds the place in the scene whose picture is exactly where the layout wants the sign. Beside the build it stands on the floor; above the build it hangs on posts just behind it.
 function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
-  ndc.set((l.x / W) * 2 - 1, 1 - (l.foot / H) * 2);
-  ray.setFromCamera(ndc, cam);
+  cast(l.x, l.foot);
   const { origin: o, direction: d } = ray.ray,
     yaw = v.y + turn,
     lean = cl(v.p + tip, 0.04, 1.35),
@@ -2714,7 +2528,6 @@ function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
     yaw,
     lean,
     scale,
-    up: Math.max(0, up),
   });
   return {
     x: foot.x,
@@ -2764,7 +2577,7 @@ function frameFor(
     fw = Math.min(w0 * room * near, stack ? 1 - 20 / W : 1),
     fh = h0 * room * near,
     cx = stack ? cx0 : cx0 + ((s.c.right ? -1 : 1) * (fw - w0)) / 2,
-    cy = cy0 - (s.c.lift ?? 0) * (stack ? 0.5 : 1),
+    cy = cy0,
     // Of the toolkit cube the camera sees the place where it grows, not the pieces that still lie around it.
     show = [
       ...(s.groups.length ? poses(0) : posesFor(s)),
@@ -2804,8 +2617,7 @@ function frameFor(
       R = -1e9,
       b = -1e9;
     for (const p of show) {
-      const [x, q] = toPx(v3.set(...p)),
-        e = (0.78 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+      const [x, q, e] = seenAt(p, 0.78);
       l = Math.min(l, x - e);
       R = Math.max(R, x + e);
       t = Math.min(t, q - e);
@@ -2835,8 +2647,7 @@ function frameFor(
       let up = 0,
         end = 0;
       for (const p of show) {
-        const [a, q] = toPx(v3.set(...p)),
-          e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+        const [a, q, e] = seenAt(p, 0.7);
         end = Math.max(end, q + e);
         if (a - e < x + w / 2 + s.lay.out + 14)
           up = Math.max(up, base + 14 - (q - e));
@@ -2897,8 +2708,7 @@ function lean(s, k, v) {
         b = -1e9,
         under = 1e9;
       for (const p of all) {
-        const [x, y] = toPx(v3.set(...p)),
-          e = (0.72 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
+        const [x, y, e] = seenAt(p, 0.72);
         l = Math.min(l, x - e);
         r = Math.max(r, x + e);
         t = Math.min(t, y - e);
@@ -2974,8 +2784,6 @@ function survey() {
     b = goal.b ?? s.steps[0],
     turn = still ? 0 : turnAt(c, (b.from + b.to) / 2);
   pose(goalV, turn);
-  const seen_ = s.lay.small;
-  s.lay.small = +(b.k > 0);
   // The same object for as long as the words are the same: robots remember it.
   crew.sign = Object.assign(
     crew.sign ?? {},
@@ -3020,11 +2828,7 @@ function survey() {
     // On the first screen the scroll hint has the bottom edge to itself.
     [70, H - safe + (!s.i ? (stack ? 48 : 76 + bar) : bar || 6)],
   );
-  s.lay.small = seen_;
 }
-crew.cell = (x, z) =>
-  Math.max(0, Math.min(60, Math.round((x + 15) * 2))) +
-  61 * Math.max(0, Math.min(60, Math.round((z + 15) * 2)));
 
 const py_ = new Float32Array(64),
   vel = new Float32Array(64),
@@ -3420,8 +3224,7 @@ function mask(areas) {
   }
 }
 function pick(x, y) {
-  ndc.set((x / W) * 2 - 1, 1 - (y / H) * 2);
-  ray.setFromCamera(ndc, cam);
+  cast(x, y);
   let b = -1,
     bd = 1e9;
   for (let i = 0; i < 64; i++) {
@@ -3446,8 +3249,7 @@ function pick(x, y) {
   return b;
 }
 const crewAt = (x, y) => {
-  ndc.set((x / W) * 2 - 1, 1 - (y / H) * 2);
-  ray.setFromCamera(ndc, cam);
+  cast(x, y);
   let b = null,
     d = 1e9;
   for (const m of crew.all) {
@@ -3461,8 +3263,7 @@ const crewAt = (x, y) => {
 };
 const letterAt = (x, y) => {
   if (!sign.live) return null;
-  ndc.set((x / W) * 2 - 1, 1 - (y / H) * 2);
-  ray.setFromCamera(ndc, cam);
+  cast(x, y);
   const h = ray.intersectObject(sign.type, true)[0];
   return h ? sign.letters.find((l) => l.m === h.object) : null;
 };
@@ -3618,8 +3419,6 @@ function draw(t) {
   goal.b = at;
   $("cue").classList.toggle("on", s.i === 0 && scrollY < H * 0.2);
   if (step) {
-    // Nobody stands next to a heading that changes its size.
-    if (s.lay.less < 1 && !k !== !sign.k) crew.offSign(sign);
     sign.step(k);
     survey();
     light(s, k);
@@ -3967,7 +3766,7 @@ function draw(t) {
               : null,
         mine = now?.has.has(i) && !(tale_ && due_(fig, i, tale_)),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
-        off = !now || mine || busy_ ? 0 : now.rest ? 0.85 : racks ? 0.72 : 0.26,
+        off = !now || mine || busy_ ? 0 : racks ? 0.72 : 0.26,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
       tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
@@ -3991,13 +3790,12 @@ function draw(t) {
       if (dim[i] > 0.004) {
         const h = U.uFl.value,
           to_ =
-            now?.rest ??
-            (fig === "stairs"
+            fig === "stairs"
               ? [h.x, h.y, h.z]
               : // A little of the ground in it, so that they step back into the picture and do not look like stone.
                 fig && s.lay.ink === INK
                 ? CHALK.map((v, a) => v * 0.55 + [h.x, h.y, h.z][a] * 0.45)
-                : CHALK);
+                : CHALK;
         // Mixed as the eye sees it, so that dark blocks do not turn grey at once.
         hue = to_.map(
           (v, a) =>
@@ -4014,7 +3812,7 @@ function draw(t) {
     if (fig && token[i] >= 0) g *= 1 - 0.8 * drawn[i];
     // A tool stands there in the colour it has in the toolkit.
     if (tagged[i] > 0.004 && badge[i] >= 0) {
-      const c = lin(TRIM[grid[badge[i]]]);
+      const c = lin(GROUPS[grid[badge[i]]]);
       hue = c.map((v, a) => (hue?.[a] ?? v) * (1 - tagged[i]) + v * tagged[i]);
       g *= 1 - tagged[i];
     }
@@ -4111,7 +3909,7 @@ function draw(t) {
     if (prog.v > 0.62 && glass > 0.95 && wish[RESULT] !== PASS) {
       wish[RESULT] = PASS;
       if (!still) {
-        animate(fx[RESULT], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+        flash(RESULT);
         const glass = ids.filter((i) => M.tags.laptop[i] === "ring");
         animate(
           glass.map((i) => fx[i]),
@@ -4134,7 +3932,7 @@ function draw(t) {
       if (still || o > 0.12) wish[i] = WARN;
       else if (o < 0.04 && wish[i] !== PASS) {
         wish[i] = PASS;
-        animate(fx[i], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+        flash(i);
         knock(0.7, 1.1);
       }
     }
@@ -4239,7 +4037,7 @@ function draw(t) {
     if ($("tag").dataset.h !== h) {
       $("tag").dataset.h = h;
       $("tag").innerHTML = h;
-      const c = TRIM[grid[hot]];
+      const c = GROUPS[grid[hot]];
       $("tag").style.background = c;
       $("tag").style.color = reads(c);
       $("tag").tall = $("tag").offsetHeight;
@@ -5024,11 +4822,11 @@ const topic = () => {
     : [];
 };
 // In front of blocks of its own colour a robot cannot be made out: for each of the four, the blocks that look like it.
-const COATS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"].map(lin);
+const coats = COATS.map(lin);
 const twins = () => {
   if (S.T !== goal.T || S.leg) return null;
   const e = (0.4 * H) / (FOV * V.d);
-  return COATS.map((c) =>
+  return coats.map((c) =>
     ids
       .filter(
         (i) =>
@@ -5999,10 +5797,6 @@ function layOut() {
   }
   begun = true;
   lengths();
-  for (const s of secs) {
-    s.yaw = undefined;
-    s.whole = false;
-  }
   const was = live;
   live = true;
   knobs(true);

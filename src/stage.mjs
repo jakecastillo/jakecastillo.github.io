@@ -324,10 +324,6 @@ const CELL = 256,
         "#include <common>\nvarying vec3 vL;uniform sampler2D uLogo;",
       )
       .replace(
-        "#include <roughnessmap_fragment>",
-        "#include <roughnessmap_fragment>",
-      )
-      .replace(
         "diffuseColor.rgb=vC*",
         // The sign is dark, and light on a dark block.
         `vec2 cell=vec2(mod(vL.z+.01,8.),floor((vL.z+.01)/8.));cell=floor(cell);vec2 at=(cell+vec2(vL.x+.5,.5-vL.y))/vec2(8.,${ROWS.toFixed(1)});float ink=vL.z<-.5?0.:texture2D(uLogo,vec2(at.x,1.-at.y)).a*clamp((fract(vL.z)-.05)/.9,0.,1.);diffuseColor.rgb=mix(vC,dot(vC,vec3(.21,.72,.07))<.12?vec3(.95,.93,.88):vec3(.011,.011,.021),ink)*`,

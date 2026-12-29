@@ -803,24 +803,6 @@ html:not(.live) .shelf,
 .g0 {
   --c: #fffdf8;
 }
-.g1 {
-  --c: #f58fb3;
-}
-.g2 {
-  --c: #ffc233;
-}
-.g3 {
-  --c: #f4532e;
-}
-.g4 {
-  --c: #1f9a86;
-}
-.g5 {
-  --c: #7cc4ec;
-}
-.g6 {
-  --c: #8583b8;
-}
 .copy .hot {
   text-decoration: underline;
   text-decoration-thickness: 3px;

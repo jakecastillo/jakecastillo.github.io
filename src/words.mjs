@@ -209,7 +209,6 @@ export class Sign {
     });
     // When the page opens its words are there from the first picture on.
     for (const b of lay.bits) b.v = +first;
-    lay.small = +(k > 0);
     this.step(k, true);
     this.type.clear();
     this.letters = [];
@@ -361,20 +360,7 @@ export class Sign {
     }
     this.hold = Math.max(0, this.hold - dt);
     this.swap = Math.max(0, this.swap - dt);
-    const { lay } = this,
-      size_ = +(this.k > 0) - lay.small;
-    lay.small =
-      this.still || Math.abs(size_) < 0.002
-        ? +(this.k > 0)
-        : lay.small + size_ * (1 - Math.exp(-dt * 12));
-    {
-      // It shrinks towards the place where its last line begins.
-      const k = 1 - (1 - lay.less) * lay.small,
-        x = -lay.w / 2 + (lay.pad || 0),
-        y = lay.h + lay.fit.rise;
-      this.type.scale.set(k, k, 1);
-      this.type.position.set(x * (1 - k), y * (1 - k), 0);
-    }
+    const { lay } = this;
     // Nothing slides into the place of old words before they have gone.
     const near = this.still ? 1 : this.swap ? 0 : 1 - Math.exp(-dt * 24),
       go = (b, up, down) => {
@@ -491,15 +477,9 @@ export class Sign {
   }
   // Where a robot of this width in pixels can stand on the plank: "from" is where it gets on, clear of all words, and "x" is next to the letters. "side" is where the letters are, seen from there.
   perch(need) {
-    const { w, fit, h, out, edge, less } = this.lay,
+    const { w, fit, h, out, edge } = this.lay,
       y = h + fit.rise,
-      // As the heading stands in this step.
-      k = this.k > 0 ? less : 1,
-      x0 = -w / 2,
-      rows = this.rows.map((q) => ({
-        y: y + (q.y - y) * k,
-        end: x0 + (q.end - x0) * k,
-      })),
+      { rows } = this,
       { end } = rows.at(-1),
       row = rows.length - 1,
       // Longer lines above are in the way of its head.

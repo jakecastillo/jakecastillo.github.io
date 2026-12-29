@@ -2,6 +2,7 @@
 // node checks/clip.mjs [sections]
 import { launch, url, together, warp } from "./page.mjs";
 import { readFileSync } from "node:fs";
+import { SHELVES } from "../src/builds.mjs";
 import { rowAt, seats } from "../src/motion.mjs";
 const only = process.argv[2]?.split(","),
   b = await launch(),
@@ -12,7 +13,7 @@ const only = process.argv[2]?.split(","),
   const { grid, home } = JSON.parse(
       readFileSync(new URL("../src/data/motion.json", import.meta.url)),
     ),
-    seat = seats(grid, [2, 3, 4, 0, 5, 6, 1]);
+    seat = seats(grid, SHELVES);
   let least = 9;
   for (let n = 0; n <= 1000; n++) {
     const all = grid.map((_, i) => rowAt(i, n / 1000, seat[i]));

@@ -55,7 +55,9 @@ $("plain").addEventListener("click", hush);
 $("copy").hidden = false;
 $("copy").onclick = async () => {
   try {
-    await navigator.clipboard.writeText("jakecast@hawaii.edu");
+    await navigator.clipboard.writeText(
+      document.querySelector("#contact .mail a").textContent.trim(),
+    );
     $("say").textContent = "Email copied.";
     document.dispatchEvent(new Event("copied"));
   } catch {

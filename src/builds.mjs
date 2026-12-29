@@ -57,6 +57,18 @@ export const GROUPS = [
   "#7cc4ec",
   "#8583b8",
 ];
+// The stacks of the toolkit, from left to right.
+export const SHELVES = [2, 3, 4, 0, 5, 6, 1];
+// How bright a colour is, and whether words on it are dark or light.
+export const INK = "#14141a",
+  decode = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+  lum = (hex) =>
+    [0.2126, 0.7152, 0.0722].reduce(
+      (s, part, n) =>
+        s + part * decode(parseInt(hex.slice(1 + 2 * n, 3 + 2 * n), 16) / 255),
+      0,
+    ),
+  reads = (hex) => (lum(hex) > 0.18 ? INK : "#fffaf0");
 export const paint = {
   cube: (g) => [GROUPS[g], 0],
   cloud: {

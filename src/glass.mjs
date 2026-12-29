@@ -1,6 +1,5 @@
 // The magnifying glass on the laptop. It waits behind the screen, where nobody sees it, until the words are about it. Then its blocks climb over the top one row after the other and put it together in front of the result.
-const cl = (v) => Math.max(0, Math.min(1, v)),
-  sm = (t) => t * t * (3 - 2 * t);
+import { cl, sm } from "./motion.mjs";
 // From its place behind the screen to its place in front.
 export const FRONT = [2.25, 1.45, 2.2];
 // Above the upper edge of the screen.

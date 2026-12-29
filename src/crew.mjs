@@ -3,7 +3,7 @@
 import * as T from "three";
 import { animate } from "animejs";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { slerp } from "./motion.mjs";
+import { aa, slerp, sm } from "./motion.mjs";
 
 const STEP = 0.5,
   R = 15,
@@ -25,9 +25,10 @@ const STEP = 0.5,
     [-1, 1, 1.41],
     [-1, -1, 1.41],
   ],
-  wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
-  ease = (t) => t * t * (3 - 2 * t);
+  wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// The colours of the four.
+export const COATS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"];
 function robots(scene) {
   const mat = (c, o = {}) =>
       new T.MeshStandardMaterial({
@@ -79,7 +80,7 @@ function robots(scene) {
       ]),
       { depth: 0.02, bevelEnabled: false },
     );
-  return ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"].map((colour, n) => {
+  return COATS.map((colour, n) => {
     const g = new T.Group(),
       hd = new T.Group(),
       add = (p, geo, m, x, y, z, a, b, c) => {
@@ -229,16 +230,23 @@ function robots(scene) {
       joy: 0,
       spin: 0,
       busy: false,
-      far: 0,
     };
   });
 }
 
 // ctx: {scene, still, ring, puff, knock, jolt, glow, time()}
-const facing = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+const facing = (yaw) => aa(0, 1, 0, yaw);
 // A job that can be dropped at any moment, because nothing depends on it.
 const light = (job) => Object.assign(job, { light: true });
 export class Crew {
+  cell = cellOf;
+  // How high somebody reaches, and how much room they need beside a block.
+  get high() {
+    return 0.62 + 0.98 * this.big;
+  }
+  get wide() {
+    return 0.64 + 0.42 * this.big;
+  }
   constructor(ctx) {
     Object.assign(this, ctx);
     this.all = robots(ctx.scene);
@@ -344,7 +352,7 @@ export class Crew {
         }
       }
     }
-    this.solid = this.floor(blocks, 0.64 + 0.42 * this.big);
+    this.solid = this.floor(blocks, this.wide);
     // The corners of tilted blocks stick out further.
     this.floor(
       blocks.filter(([, [x, , z]]) => {
@@ -551,7 +559,7 @@ export class Crew {
     return path;
   }
   // A new stretch of block movement: at(u) for u from 0 to 1, lasting about "secs".
-  plan(at, secs, { after, wishes = [], anchor = null } = {}) {
+  plan(at, secs, { wishes = [] } = {}) {
     this.stats.planned++;
     const K = Math.max(4, Math.round(secs / 0.12)),
       slices = [],
@@ -561,7 +569,7 @@ export class Crew {
       if (laden) {
         const f = new Uint8Array(CELLS);
         for (const h of [0.5, 1])
-          this.floor(at((k + h) / K), 1.42, 1.62 + 0.98 * this.big, f);
+          this.floor(at((k + h) / K), 1.42, 1 + this.high, f);
         tall.push(f);
       }
       const s = new Uint8Array(CELLS);
@@ -579,7 +587,7 @@ export class Crew {
       }),
       taken = [];
     let below = this.all.some((m) => m.hidden);
-    this.move = { u: 0, K, after };
+    this.move = { u: 0, K };
     for (const m of this.all) this.stop(m);
     this.flee(slices[0], secs);
     for (const m of this.all) {
@@ -632,7 +640,6 @@ export class Crew {
         m.job = full ? this.dive(m, m.load) : this.hide(m, null);
       }
     }
-    this.anchor = anchor;
   }
   // A place that stays free all the time, in view and near the front.
   calm(m, slices, taken) {
@@ -655,13 +662,11 @@ export class Crew {
     return best;
   }
   arrive() {
-    const f = this.move?.after;
     this.move = null;
     for (const m of this.all) {
       if (m.path && m.down?.to) m.down.to = m.path.at(-1);
       m.path = null;
     }
-    f?.();
   }
 
   // ---- Getting about when nothing is moving
@@ -1210,7 +1215,7 @@ export class Crew {
       ease: "outBack",
     });
     for (let t = 0; t < 0.22; t += yield)
-      m.y = from - (deep + from) * ease(t / 0.22);
+      m.y = from - (deep + from) * sm(t / 0.22);
     m.y = -deep;
     yield* this.emerge(m, to, load);
   }
@@ -1255,8 +1260,7 @@ export class Crew {
     });
     yield* this.wait(0.08);
     for (let t = 0; t < 0.42; t += yield)
-      m.y =
-        -deep + deep * ease(t / 0.42) + Math.sin((Math.PI * t) / 0.42) * 0.6;
+      m.y = -deep + deep * sm(t / 0.42) + Math.sin((Math.PI * t) / 0.42) * 0.6;
     m.y = 0;
     m.hidden = false;
     animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
@@ -1299,8 +1303,8 @@ export class Crew {
   }
   // The floor as it is while the rubble lies still.
   rubble(blocks) {
-    this.solid = this.floor(blocks, 0.64 + 0.42 * this.big);
-    this.fat = this.floor(blocks, 1.42, 1.62 + 0.98 * this.big);
+    this.solid = this.floor(blocks, this.wide);
+    this.fat = this.floor(blocks, 1.42, 1 + this.high);
   }
   // Put a carried block where it belongs.
   // Several blocks may be in the air at once, as long as their ways do not cross.
@@ -1351,7 +1355,7 @@ export class Crew {
         m,
       ),
       { gate } = load,
-      top = 0.62 + 0.98 * this.big;
+      top = this.high;
     for (let k = 0; k < cells.length - 5; k += 2) {
       const c = cells[k],
         x = k ? X(c) : m.x,
@@ -1398,7 +1402,7 @@ export class Crew {
       const top = load.p.slice(),
         q0 = load.q;
       for (let t = 0; t < 0.26; t += yield) {
-        const k = ease(t / 0.26);
+        const k = sm(t / 0.26);
         load.p = top.map((v, i) => v + (gate[i] - v) * k);
         load.p[1] = top[1] + (gate[1] - top[1]) * k * k;
         load.q = slerp(q0, load.turn, k);
@@ -1422,7 +1426,7 @@ export class Crew {
       for (let t = 0; t < 1; t += (yield) / secs) {
         load.p = top.map((v, i) => v + (gate[i] - v) * t);
         load.p[1] += 4 * load.high * t * (1 - t);
-        load.q = slerp(q0, load.turn, ease(t));
+        load.q = slerp(q0, load.turn, sm(t));
         m.reach = Math.max(0, 1 - t * 2);
         m.squash = 1 + 0.18 * Math.max(0, 1 - t * 4);
       }
@@ -1551,10 +1555,10 @@ export class Crew {
     this.knock(0.5, 1.4);
     m.squash = 0.86;
     for (let t = 0; t < 1; t += (yield) / 0.34)
-      load.p = load.home.map((v, i) => v + (load.gate[i] - v) * ease(t));
+      load.p = load.home.map((v, i) => v + (load.gate[i] - v) * sm(t));
     load.by = m;
     for (let t = 0; t < 1; t += (yield) / 0.3) {
-      const k = ease(t),
+      const k = sm(t),
         top = this.over(m);
       m.reach = 0.5 + k * 0.5;
       m.squash = 0.86 + 0.14 * k;
@@ -1684,7 +1688,7 @@ export class Crew {
             id,
           );
         // And the way from there onto the raised hands.
-        const high = 0.62 + 0.98 * this.big;
+        const high = this.high;
         for (let k = 0.2; k <= 1 && free; k += 0.2)
           free = !this.blocks.some(
             ([b], i) =>
@@ -1828,7 +1832,7 @@ export class Crew {
           secs = Math.abs(to - a) * s.scale * 0.34;
         m.want = front + Math.sign(to - a) * 1.35;
         for (let t = 0; t < 1 && secs > 0.05; t += (yield) / secs) {
-          x = a + (to - a) * ease(Math.min(1, t));
+          x = a + (to - a) * sm(Math.min(1, t));
           m.stride += 0.2;
         }
         x = to;
@@ -2214,7 +2218,6 @@ export class Crew {
     m.squash = 1;
     m.dest = null;
     this.lower(m);
-    m.look = null;
     m.aerial.visible = true;
     // Whoever is under the floor stays there until somebody calls emerge().
     if (m.hidden && m.y > -0.05) {
@@ -2276,7 +2279,7 @@ export class Crew {
   stomp() {
     this.ready = false;
     for (const m of this.all) this.stop(m);
-    this.flee(this.floor(this.blocks, 0.64 + 0.42 * this.big));
+    this.flee(this.floor(this.blocks, this.wide));
     for (const m of this.all) if (!m.hidden && !m.down) m.job = this.slam(m);
   }
   // Can a robot jump here without covering any words?
@@ -2322,7 +2325,7 @@ export class Crew {
   settle(blocks, sign, name, swept = []) {
     this.blocks = blocks;
     this.ready = true;
-    this.fat = this.floor([...blocks, ...swept], 1.42, 1.62 + 0.98 * this.big);
+    this.fat = this.floor([...blocks, ...swept], 1.42, 1 + this.high);
     // Tossed blocks go higher than carried ones.
     this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
@@ -2721,4 +2724,3 @@ export class Crew {
     m.hatch.visible = m.hatch.scale.x > 0.03;
   }
 }
-export { cellOf, X as cellX, Z as cellZ };

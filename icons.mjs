@@ -108,12 +108,11 @@ function draw(source) {
 }
 const used = new Map();
 // An icon for the page. The words next to it say what it is, so it is silent for screen readers.
-export function icon(name, className = "icon") {
+export function icon(name) {
   const source = TOOLS[name] ?? WORDS[name] ?? `p:${name}`;
   used.set(idOf(name), draw(source));
-  return `<svg class="${className}" aria-hidden="true"><use href="#${idOf(name)}"/></svg>`;
+  return `<svg class="icon" aria-hidden="true"><use href="#${idOf(name)}"/></svg>`;
 }
-export const hasLogo = (name) => name in TOOLS;
 // All symbols that were asked for, once.
 export const sheet = () =>
   `<svg id="icons" width="0" height="0" aria-hidden="true">${[...used]
