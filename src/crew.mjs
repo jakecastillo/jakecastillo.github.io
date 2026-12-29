@@ -43,7 +43,15 @@ function robots(scene) {
     red = mat("#f4532e"),
     navy = mat("#24307e"),
     cube = new T.BoxGeometry(1, 1, 1),
-    disc = new T.CylinderGeometry(1, 1, 1, 20);
+    disc = new T.CylinderGeometry(1, 1, 1, 20),
+    cloth = new T.ExtrudeGeometry(
+      new T.Shape([
+        new T.Vector2(0, 0.13),
+        new T.Vector2(0, -0.13),
+        new T.Vector2(1, 0),
+      ]),
+      { depth: 0.02, bevelEnabled: false },
+    );
   return ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"].map((colour, n) => {
     const g = new T.Group(),
       hd = new T.Group(),
@@ -149,9 +157,22 @@ function robots(scene) {
       a(cube, bone, 0, 0.605, -0.02, 0.2, 0.03, 0.64);
       a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
     });
+    // The pennant of whoever is posted at the part the words are about, in the hand that waves. It has the colour of the open card.
+    const pole = new T.Group(),
+      dye = mat("#ffffff", { side: T.DoubleSide });
+    pole.position.set(0.56, 0.42, 0.02);
+    pole.visible = false;
+    hd.add(pole);
+    add(pole, cube, ink, 0, 0.45, 0, 0.04, 0.9, 0.04);
+    add(pole, cloth, dye, 0.02, 0.76, -0.01, 0.42, 1, 1);
     return {
       n,
       colour: coat.color,
+      pole,
+      dye,
+      flag: false,
+      side: 1,
+      flown: 0,
       g,
       hd,
       eyes,
@@ -725,6 +746,26 @@ export class Crew {
           if (!this.solid[c]) this.masks[c] = +this.covers(X(c), Z(c));
     }
     return this.masks;
+  }
+  // On which side can a robot here hold up a pennant without covering a word, a name or a sign? Best on the side it is on already, 0 for neither.
+  flies(x, z, first = 1) {
+    const k = this.big,
+      [a, top] = this.project(this.v.set(x, 1.65 * k, z)),
+      [, low] = this.project(this.v.set(x, 1.15 * k, z)),
+      e = this.size(x, z) * k,
+      taken = [...this.words, ...(this.names ?? []), ...(this.shown ?? [])];
+    return (
+      [first, -first].find((side) => {
+        const [l, r] = [a + e * 0.1 * side, a + e * 1.2 * side].sort(
+          (p, q) => p - q,
+        );
+        return (
+          l > 0 &&
+          r < this.screen[0] &&
+          !taken.some((n) => r > n[0] && l < n[2] && low > n[1] && top < n[3])
+        );
+      }) ?? 0
+    );
   }
   // Is it mostly hidden behind another robot?
   eclipsed(m) {
@@ -1905,16 +1946,58 @@ export class Crew {
       .map((i) => this.now(i))
       .reduce((a, b) => (cost(b) < cost(a) ? b : a));
   }
-  // Goes there, looks up at it, knocks, and points it out to the visitor.
+  // A place right next to the part from which it can be shown with a pennant. None at all where the pennant would cover a word, a name or a sign.
+  beside(m, p) {
+    const part = [...this.topic].map((i) => this.blocks[i][0]),
+      mask = this.mask;
+    let best = null,
+      cost = 1e9;
+    for (let c = 0; c < CELLS; c++) {
+      if (this.solid[c] || this.veil[c] > 0.5 || mask[c]) continue;
+      const x = X(c),
+        z = Z(c),
+        near = Math.min(...part.map((b) => Math.hypot(b[0] - x, b[2] - z)));
+      if (near > 2 || this.named(x, z)) continue;
+      let q =
+        near * 2 +
+        Math.hypot(p[0] - x, p[2] - z) * 0.6 +
+        Math.hypot(m.x - x, m.z - z) * 0.2 +
+        (this.alike(m, x, z) ? 3 : 0) +
+        Math.min(3, this.front[c]) * 0.6;
+      for (const o of this.all) {
+        if (o === m || o.on) continue;
+        const [a, b] = o.dest ?? [o.x, o.z];
+        // Whoever only stands about makes room.
+        if (Math.hypot(a - x, b - z) < 1.4) q += o.busy ? 30 : 3;
+      }
+      if (q >= cost || !this.flies(x, z)) continue;
+      cost = q;
+      best = [x, z];
+    }
+    return best;
+  }
+  // Goes there, looks up at it, knocks, and points it out to the visitor. Next to the part of an open card it stays.
   *tend(m, p) {
-    const s = this.spot(
-      m,
-      p[0] + Math.sin(this.facing) * 1.7,
-      p[2] + Math.cos(this.facing) * 1.7,
-      0.9,
-    );
+    const post = this.hue && this.beside(m, p),
+      s =
+        post ||
+        this.spot(
+          m,
+          p[0] + Math.sin(this.facing) * 1.7,
+          p[2] + Math.cos(this.facing) * 1.7,
+          0.9,
+        );
     if (!s) return;
     yield* this.walk(m, ...s, { pace: 5, easy: true });
+    if (post) {
+      // Somebody was in the way: whoever is nearest then tries again.
+      if (Math.hypot(post[0] - m.x, post[1] - m.z) > 1) {
+        yield* this.wait(0.8);
+        this.tended = null;
+        return;
+      }
+      this.hoist(m, post);
+    }
     yield* this.face(m, p[0], p[2]);
     m.nod = p[1] > 2 ? -0.6 : -0.42;
     yield* this.wait(0.35);
@@ -1926,7 +2009,65 @@ export class Crew {
     m.nod = 0;
     m.want = this.viewer;
     m.joy = 0.6;
-    yield* this.wait(0.9);
+    if (post) yield* this.keep(m, p, post);
+    else yield* this.wait(0.9);
+  }
+  // Up with the pennant, lit like the card itself.
+  hoist(m, at) {
+    m.dye.color.set(this.hue).multiplyScalar(0.42);
+    m.dye.emissive.set(this.hue).multiplyScalar(0.55);
+    m.keeps = this.zone;
+    this.fly(m, at);
+  }
+  // Called away from the part: down with it.
+  lower(m) {
+    if (m.keeps === this.tended) this.tended = null;
+    m.flag = false;
+    m.keeps = null;
+  }
+  // It is up only at its place, and changes hands only when it is down.
+  fly(m, at) {
+    const side =
+      Math.hypot(at[0] - m.x, at[1] - m.z) < 0.6 &&
+      this.flies(m.x, m.z, m.side);
+    if (side && !m.flown) m.side = side;
+    m.flag = !!side && side === m.side;
+    return !!side;
+  }
+  // Posted at the part for as long as its card is open: turned to the visitor, with a look at the part now and then.
+  *keep(m, p, at) {
+    const { zone } = this,
+      here = () =>
+        this.zone === zone && !this.move && !this.guest && !this.hands;
+    for (let t = 0, calm = 0; here();) {
+      const to = Math.atan2(p[0] - m.x, p[2] - m.z),
+        up = t % 4 > 3.4,
+        flies = this.fly(m, at);
+      m.want = this.viewer + Math.sign(wrap(to - this.viewer) || 1) * 0.6;
+      m.nod = up ? (p[1] > 2 ? -0.5 : -0.35) : 0;
+      const dt = yield;
+      t += dt;
+      // Names and signs move with the scroll, and others push: it goes where it covers none of them, but not for every moment.
+      const well =
+        flies && !this.covers(m.x, m.z) && this.veil[cellOf(m.x, m.z)] <= 0.5;
+      calm = well ? 0 : calm + dt;
+      if (calm < 0.6) continue;
+      calm = -2;
+      const s = this.beside(m, p);
+      if (!s) {
+        // Somebody looks once more whether there is a place now.
+        this.tended = null;
+        break;
+      }
+      if (Math.hypot(s[0] - m.x, s[1] - m.z) < 0.4) continue;
+      at = s;
+      m.flag = false;
+      m.nod = 0;
+      yield* this.walk(m, ...s, { easy: true });
+    }
+    m.flag = false;
+    m.nod = 0;
+    m.keeps = null;
   }
   *wander(m) {
     const a = Math.random() * 6.28,
@@ -1959,6 +2100,8 @@ export class Crew {
       this.knock(0.8, 2.1);
       return;
     }
+    // Somebody goes back to the part it was posted at.
+    this.lower(m);
     m.job = this.hello(m);
   }
 
@@ -1979,6 +2122,7 @@ export class Crew {
     m.reach = m.nod = 0;
     m.squash = 1;
     m.dest = null;
+    this.lower(m);
     m.look = null;
     m.aerial.visible = true;
     // Whoever is under the floor stays there until somebody calls emerge().
@@ -2095,6 +2239,7 @@ export class Crew {
     // Tossed blocks go higher than carried ones.
     this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
+    this.tended = null;
     // First the build is seen whole.
     this.whole = this.time() + 1.1;
     for (const load of this.loads.values()) load.go = !load.gone;
@@ -2198,6 +2343,12 @@ export class Crew {
     )
       this.next = Math.min(this.next, t);
     if (t < this.next) return;
+    // The first one to see the visitor waves, once.
+    if (!this.zone && !this.waved && t > this.whole - 0.3) {
+      this.waved = true;
+      this.all[0].wave = 1.2;
+      this.all[0].joy = 0.8;
+    }
     this.next =
       t +
       (this.all.some((m) => m.had !== this.zone)
@@ -2218,14 +2369,19 @@ export class Crew {
       this.tended !== this.zone &&
       !this.guest &&
       !this.hands &&
-      t > this.whole - 0.6
+      t > this.whole - 0.8
     ) {
       const p = this.part(),
-        far = (m) => Math.hypot(m.x - p[0], m.z - p[2]),
-        m = fit
-          .filter((m) => !m.job || m.job.light)
-          .sort((a, b) => far(a) - far(b))[0];
+        able = fit.filter((m) => !m.job || m.job.light),
+        nearest = (x, z) =>
+          able.sort(
+            (a, b) =>
+              Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
+          )[0];
+      let m = nearest(p[0], p[2]);
       if (m) {
+        const at = this.hue && this.beside(m, p);
+        if (at) m = nearest(...at);
         this.tended = m.had = this.zone;
         if (m.job) this.stop(m);
         m.job = this.tend(m, p);
@@ -2406,7 +2562,12 @@ export class Crew {
         !this.still
       ) {
         if (aim) m.want = Math.atan2(aim.x - m.x, aim.z - m.z);
-        else if (this.guest || Math.floor(time / 3.2 + m.n * 0.6) % 3)
+        // On the first screen everybody looks at the visitor all the time.
+        else if (
+          this.guest ||
+          !this.zone ||
+          Math.floor(time / 3.2 + m.n * 0.6) % 3
+        )
           m.want = viewer + (m.n - 1.5) * 0.28;
         else m.want = Math.atan2(-m.x, -m.z);
       }
@@ -2440,9 +2601,24 @@ export class Crew {
     m.legs[1].rotation.x = -s * 0.75 * g;
     m.arm = (m.arm || 0) + (m.reach - (m.arm || 0)) * Math.min(1, dt * 18);
     const up = -2.9 * m.arm;
-    m.arms[0].rotation.x = up - s * 0.6 * g * (1 - m.arm);
-    m.arms[1].rotation.x = m.wave > 0 ? 0 : up + s * 0.6 * g * (1 - m.arm);
-    m.arms[1].rotation.z = m.wave > 0 ? 2.5 + Math.sin(time * 15) * 0.35 : 0;
+    m.flown = Math.max(0, Math.min(1, m.flown + (m.flag ? dt : -dt) / 0.15));
+    m.arms.forEach((a, i) => {
+      const waves = i && m.wave > 0,
+        side = i ? 1 : -1,
+        holds = side === m.side ? m.flown : 0;
+      a.rotation.x = waves
+        ? 0
+        : (up + side * s * 0.6 * g * (1 - m.arm)) * (1 - holds);
+      a.rotation.z = waves
+        ? 2.5 + Math.sin(time * 15) * 0.35
+        : side * 2.5 * holds;
+    });
+    m.pole.position.x = 0.56 * m.side;
+    m.pole.children[1].scale.x = 0.42 * m.side;
+    m.pole.visible = m.flown > 0;
+    m.pole.scale.setScalar(Math.max(0.01, m.flown));
+    // The pennant itself is always seen from its broad side, and stirs a little.
+    m.pole.rotation.y = this.viewer - m.yaw + Math.sin(time * 2.6 + m.n) * 0.16;
     if (m.prop && !this.still) m.prop.rotation.y = time * 14 + m.n;
     const blink = !this.still && (time + m.n * 1.3) % 3.7 < 0.11;
     for (const e of m.eyes)

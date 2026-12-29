@@ -5066,6 +5066,9 @@ function signpost(now) {
           .map((i) => around(i, (0.2 * H) / (FOV * V.d)))
       : topic();
   crew.zone = goal.s.i * 10 + goal.b.k;
+  // On a phone a pennant would be too small to see.
+  crew.hue =
+    !stack && goal.s.boards.find((b) => b.entry?.at === goal.b.k)?.warm;
   // The signs of the open entry and the blocks with a name are there to be seen: nobody stands in front of them.
   const said = goal.s.lit[goal.b.k]?.has;
   crew.shown =
