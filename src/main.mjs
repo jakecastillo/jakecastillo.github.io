@@ -2424,6 +2424,7 @@ function marks(s, k, chapter) {
   box.hidden = !list;
   if (!list) {
     marked = "";
+    box.replaceChildren();
     return;
   }
   const fresh = marked !== chapter;
@@ -2474,7 +2475,13 @@ function marks(s, k, chapter) {
   }
   const end = box.querySelector(".then"),
     ways = onward(chapter),
-    at_ = small ? 0 : list.findIndex(([, id]) => id === s.el.id);
+    // The window can change its size while the words of the next chapter are not there yet. Then the first way will do.
+    at_ = small
+      ? 0
+      : Math.max(
+          0,
+          list.findIndex(([, id]) => id === s.el.id),
+        );
   if (fresh || rowed !== W) {
     rowed = W;
     // On one line, whatever comes next: with the short names, where it has to be, and on a phone always.

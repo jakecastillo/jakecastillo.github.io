@@ -118,6 +118,14 @@ await together(
             [id, (r + (k + 0.5) / row.length) / rows.length],
           );
           await p.waitForTimeout(900);
+          // On a busy computer the row may take longer to step out.
+          await p
+            .waitForFunction(() => test.row().out === 1, null, {
+              timeout: 6000,
+            })
+            .catch(() =>
+              bad.add(`${screen} ${id}: row ${r + 1} never steps out`),
+            );
           const [flag, says, over, hits] = await p.evaluate(() => {
             const { flag, ways, out } = test.row(),
               e = document.getElementById("tag"),
