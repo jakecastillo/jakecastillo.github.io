@@ -191,7 +191,69 @@ const aside = (width, height) => async () => {
     say(`the gap between two stacks shrinks to ${least.toFixed(3)}`);
   await p.close();
 };
+// In the topics of the toolkit the blocks of one row after the other step out of their pieces. Through all of it, there and back, no two blocks come closer than in the cube.
+const ledges = (kind) => async () => {
+  const p = await b.newPage(kinds[kind]);
+  p.on("pageerror", (e) => bad.push(`${kind}: ${e.message}`));
+  await p.addInitScript(warp, 23);
+  await p.goto(url);
+  await p.waitForFunction(() => window.ready);
+  for (const id of ["skills", "skills-cloud", "skills-ai"]) {
+    const { least, pair, rows, of } = await p.evaluate((id) => {
+      test.go(id);
+      dispatchEvent(new Event("scroll"));
+      skip(420, () => {});
+      const { from, to } = test.beats().find((o) => o.s.el.id === id),
+        rows = new Set();
+      let least = 9,
+        pair = "";
+      const look = () => {
+        if (!test.settled()) return;
+        const { data } = test,
+          { n, out } = test.row(),
+          held = new Set([...test.crew.loads.values()].map((c) => c.id)),
+          all = Array.from({ length: 64 }, (_, i) => i).filter(
+            (i) => data[i * 4 + 3] > 0.5 && !held.has(i),
+          );
+        if (out === 1) rows.add(n);
+        for (const i of all)
+          for (const j of all) {
+            if (j <= i) continue;
+            const gap =
+              Math.max(
+                ...[0, 1, 2].map((a) =>
+                  Math.abs(data[i * 4 + a] - data[j * 4 + a]),
+                ),
+              ) -
+              0.49 * (data[i * 4 + 3] + data[j * 4 + 3]);
+            if (gap < least) [least, pair] = [gap, `${i} and ${j}`];
+          }
+      };
+      for (let f = 0; f <= 400; f++) {
+        const u = f > 200 ? 400 - f : f;
+        scrollTo(0, Math.ceil(from) + 1 + ((to - from - 3) * u) / 200);
+        dispatchEvent(new Event("scroll"));
+        skip(3, look);
+      }
+      return {
+        least,
+        pair,
+        rows: rows.size,
+        of: test.kits().find(([q]) => q === id)[1].length,
+      };
+    }, id);
+    if (least < 0.02 - 1e-3)
+      bad.push(
+        `${kind}, ${id}: blocks ${pair} are ${least.toFixed(3)} from each other`,
+      );
+    if (rows !== of)
+      bad.push(`${kind}, ${id}: ${rows} of ${of} rows step out of the cube`);
+  }
+  await p.close();
+};
 await together([
+  ledges("desktop"),
+  ledges("phone"),
   aside(1180, 690),
   aside(1440, 860),
   aside(1920, 1080),

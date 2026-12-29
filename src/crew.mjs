@@ -1469,7 +1469,10 @@ export class Crew {
                 b[0] - home[0] - dir[0] * (1.3 + 0.85 * k),
                 b[1] - home[1] - (high - home[1]) * k,
                 b[2] - home[2] - dir[2] * (1.3 + 0.85 * k),
-              ) < (k < 0.3 ? 1 : 1.3),
+              ) <
+                (k < 0.3 ? 1 : 1.3) +
+                  // Places where a tool steps out of the cube come after the blocks. It tilts a little on its way up, so it keeps clear of them.
+                  (i > 63 ? 0.4 : 0),
           );
         if (free)
           out.push({

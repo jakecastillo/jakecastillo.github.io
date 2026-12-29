@@ -150,10 +150,70 @@ const groups = async () => {
   }
   await p.close();
 };
+// In the topics of the toolkit every notch brings the next row or the next tool, and nothing moves on while nobody scrolls.
+const rows = async (screen, options) => {
+  const p = await b.newPage(options);
+  p.on("pageerror", (e) => bad.push(`${screen}: ${e.message}`));
+  await p.goto(url);
+  await p.waitForFunction(() => window.ready);
+  for (const id of ["skills", "skills-cloud", "skills-ai"]) {
+    await p.evaluate((id) => {
+      const q = test.beats().find((o) => o.s.el.id === id);
+      scrollTo(0, Math.ceil(q.from) + 2);
+    }, id);
+    await p.waitForTimeout(150);
+    await p.waitForFunction(
+      () => test.settled() && test.row().out === 1,
+      null,
+      {
+        timeout: 15000,
+      },
+    );
+    const now = () =>
+        p.evaluate(() => {
+          const { n, out, flag, marked } = test.row();
+          return [n, out, flag, marked].join();
+        }),
+      first = await now();
+    await p.waitForTimeout(2500);
+    if ((await now()) !== first)
+      bad.push(`${screen} ${id}: the flag moves by itself`);
+    for (const way of [1, -1]) {
+      let was = await now();
+      for (;;) {
+        const y = await p.evaluate(
+          ([id, d]) => {
+            const { from, to } = test.beats().find((o) => o.s.el.id === id),
+              y = scrollY + d;
+            if (y < from + 1 || y > to - 1) return null;
+            scrollTo(0, y);
+            return y;
+          },
+          [id, way * NOTCH],
+        );
+        if (y === null) break;
+        await p.waitForTimeout(700);
+        const is = await now();
+        if (is === was) bad.push(`${screen} ${id}: a notch changes nothing`);
+        was = is;
+      }
+    }
+  }
+  await p.close();
+};
 await Promise.all([
-  groups(),
   visit("desktop", { viewport: { width: 1440, height: 860 } }),
   visit("phone", {
+    viewport: { width: 393, height: 760 },
+    isMobile: true,
+    hasTouch: true,
+  }),
+]);
+// Afterwards, because more pages at once make the turns above uneven on a busy computer.
+await Promise.all([
+  groups(),
+  rows("desktop", { viewport: { width: 1440, height: 860 } }),
+  rows("phone", {
     viewport: { width: 393, height: 760 },
     isMobile: true,
     hasTouch: true,

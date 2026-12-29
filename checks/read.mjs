@@ -117,6 +117,13 @@ await together(
         await look(p, `${screen} ${i} moving`);
         await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
         await p.waitForTimeout(700);
+        // The first group of the toolkit opens about now. Its button changes colour, and that must not happen between the reading and the picture.
+        if (i === "toolkit" && screen === "desktop")
+          await p
+            .waitForFunction(() => test.leaf().there === 1, null, {
+              timeout: 3000,
+            })
+            .catch(() => bad.push("no group of the toolkit opens"));
         await look(p, `${screen} ${i} built`);
         // The names of every group beside its blocks.
         for (let g = 0; g < 7 && i === "toolkit" && screen === "desktop"; g++) {

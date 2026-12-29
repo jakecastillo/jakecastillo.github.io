@@ -1253,6 +1253,7 @@ function stand() {
     [lift, 200],
     [drop, 120],
     [pop, 230],
+    [ledge, 120],
   ])
     if (v.v > 0.001) {
       ms = Math.max(ms, t + 10);
@@ -1299,6 +1300,40 @@ const openAs = (s) => {
 };
 // Whether the piece of a block still lies next to the cube in this step of the toolkit.
 const waits = (i, T) => order.slice(0, T).includes(grid[i]);
+// The topics of the toolkit name their tools in rows, and the row the scroll is at has its blocks a step out of the cube.
+const LEDGE = 0.35,
+  // How far the blocks of this row are out.
+  ledge = { v: 0, row: null, full: false },
+  // Every row: its tools in the list, and which way the block of each can step. Two that step into the same place would meet there, so each place is taken once. Whoever has nowhere to go stays and glows.
+  kits = new Map(
+    secs
+      .filter((s) => s.groups.length)
+      .map((s) => {
+        const at = (i, way) => M.home[i].map((v, a) => v + way[a]).join(),
+          here = [0, 0, 0],
+          full = ids.filter((i) => !waits(i, s.T)).map((i) => at(i, here));
+        return [
+          s,
+          [...s.copy.querySelectorAll(".job p")].map((p) => {
+            const taken = new Set(full),
+              tools = [...p.querySelectorAll("[data-t]")],
+              out = new Map();
+            for (const { dataset } of tools) {
+              const i = name.indexOf(dataset.t),
+                // Towards the visitor, up, or to the side the camera sees.
+                way = [
+                  [0, 0, 1],
+                  [0, 1, 0],
+                  [1, 0, 0],
+                ].find((w) => !taken.has(at(i, w)));
+              if (way) taken.add(at(i, way));
+              out.set(i, way ?? null);
+            }
+            return { p, tools, out };
+          }),
+        ];
+      }),
+  );
 // What the robots have to walk around in a section: an opened cube takes more room.
 const seat = () =>
     (seat.at ??= seats(
@@ -1323,6 +1358,11 @@ const posesFor = (s) => {
       if (waits(i, s.T)) for (const a of [0, 2]) p[a] *= 5;
     });
   if (s.apart) for (const [p] of all) spread(p, openAs(s));
+  // The tools of a row step out of their pieces: those places are taken as well.
+  for (const { out } of kits.get(s) ?? [])
+    for (const [i, way] of out)
+      if (way)
+        all.push([all[i][0].map((v, a) => v + way[a] * LEDGE), all[i][1]]);
   return all;
 };
 function route(A, B) {
@@ -1372,8 +1412,9 @@ let shelving = false;
 const stacked = () => +!!goal.s?.rows;
 function shelve(to) {
   const from = rows.v,
-    hold = apart.v > 0.001 ? 240 : 0;
+    hold = apart.v > 0.001 ? 240 : ledge.v ? 130 : 0;
   if (hold) animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
+  if (ledge.v) animate(ledge, { v: 0, duration: 120, ease: "inQuad" });
   sliding = shelving = true;
   crew.ready = false;
   const ms = (to ? 1050 : 700) * Math.abs(to - from);
@@ -1985,6 +2026,9 @@ function finish() {
         due.set(i, [...(due.get(i) ?? []), ...when]);
     });
   crew.signed = (i) =>
+    // Nor one that steps out when its row is meant, or the place where it does.
+    i > 63 ||
+    kits.get(goal.s)?.some(({ out }) => out.has(i)) ||
     wish[i] >= 0 ||
     badge[i] >= 0 ||
     !!due.get(i)?.some((k) => k === goal.b.k || k === goal.b.k + 1);
@@ -3356,11 +3400,13 @@ function draw(t) {
     let [p0, q] = l ? legAt(l.L, tr, f) : poseAt(M, S.T, i);
     const o = i * 4,
       x = fx[i];
+    let held = false;
     if (crew.loads.size)
       for (const c of crew.loads.values())
         if (l && f >= FALL ? c.traj === tr : c.id === i) {
           p0 = c.p;
           q = c.q;
+          held = true;
         }
     const pp =
       pop.v && grid[i] === LK && S.T < 0.01
@@ -3369,6 +3415,8 @@ function draw(t) {
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
+    const way = ledge.v && !(l && S.f) && !held && ledge.row.out.get(i);
+    if (way) for (const a of [0, 1, 2]) pp[a] += way[a] * LEDGE * sm(ledge.v);
     let big = 1;
     if (rows.v && S.T < 0.01 && !(l && S.f)) {
       [pp[0], pp[1], pp[2], big] = rowAt(i, rows.v, seat()[i]);
@@ -3604,6 +3652,8 @@ function draw(t) {
       g *= 1 - tagged[i];
     }
     if (i === hot || i === fromList) g += 0.55;
+    // A tool of this row that has no room to step out.
+    else if (ledge.v && ledge.row.out.get(i) === null) g += 0.3 * ledge.v;
     for (let a = 0; a < 3; a++)
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
@@ -3808,7 +3858,7 @@ function draw(t) {
     tools = s.look === "tools";
   // A tap shows the name for a moment, because fingers cannot hover.
   hot = tools && rest ? (clock < tapped.until ? tapped.i : over) : -1;
-  const shown = guide(s, rest);
+  const shown = guide(s, rest, dt);
   if (hot < 0 && shown >= 0) {
     hot = shown;
     [mx_, my_] = toPx(v3.set(...data.slice(shown * 4, shown * 4 + 3)));
@@ -3863,7 +3913,11 @@ function draw(t) {
           my_ - tall - (0.95 * H) / (FOV * V.d),
         ),
         x = cl(mx_ - wide / 2, 8, W - wide - 8);
-      $("tag").style.setProperty("--line", `${Math.max(0, my_ - y - tall)}px`);
+      // A block that is hidden altogether gets no line: it would end on another one.
+      $("tag").style.setProperty(
+        "--line",
+        `${tour.side === undefined ? 0 : Math.max(0, my_ - y - tall)}px`,
+      );
       $("tag").style.setProperty("--at", `${mx_ - x}px`);
       $("tag").style.transform = `translate(${x}px,${y}px)`;
     } else
@@ -4022,42 +4076,66 @@ function open() {
   ).then(go, go);
 }
 
-// Once a piece of the toolkit has arrived, its tools light up one after the other, in the list and on their blocks. Once only, then it is quiet.
+// Once the pieces of a topic have arrived, the scroll goes through its rows: the present one is marked in the list, its blocks step out of the cube, and a flag goes from tool to tool. Nothing moves by itself.
 const tour = { s: null, t: 0, li: null };
-function guide(s, on) {
-  if (!on || still || !s.groups.length) {
+function guide(s, on, dt) {
+  const rows = kits.get(s);
+  if (!on || still || !rows) {
     if (tour.s) {
       tour.li?.classList.remove("hot");
-      Object.assign(tour, { s: null, li: null });
+      tour.row?.p.classList.remove("hot");
+      Object.assign(tour, { s: null, li: null, row: null });
     }
+    if (on) ledge.v = cl(ledge.v - dt / 0.14);
     return -1;
   }
+  const { from, to } = goal.b,
+    u = cl((scrollY - from) / (to - from));
   if (tour.s !== s)
     Object.assign(tour, {
       s,
       t: clock + 0.5,
-      y: scrollY,
       own: false,
-      all: [...s.copy.querySelectorAll(".job [data-t]")],
+      // An address leads a little way into its section: that is still the first tool.
+      first: u < 1 / 3 ? 0 : u,
     });
-  // By itself it goes through all tools once. Whoever scrolls on moves it by hand: every notch leads to the next tool.
   if (clock < tour.t) tour.y = scrollY;
   else if (Math.abs(scrollY - tour.y) > 24) tour.own = true;
-  const { from, to } = goal.b,
-    n = tour.own
-      ? Math.min(
-          tour.all.length - 1,
-          Math.floor(
-            cl((scrollY - from) / (to - from), 0, 1) * tour.all.length,
-          ),
-        )
-      : Math.floor((clock - tour.t) / 0.7),
-    li = (fromList < 0 && tour.all[n]) || null;
+  const at = tour.own ? u : tour.first,
+    // At the very end all blocks are back in.
+    far = rows.length * cl(at / 0.97),
+    n = Math.min(rows.length - 1, Math.floor(far)),
+    row = rows[n],
+    own = row.tools,
+    li =
+      (clock >= tour.t &&
+        fromList < 0 &&
+        own[Math.min(own.length - 1, Math.floor((far - n) * own.length))]) ||
+      null;
   if (li !== tour.li) {
     tour.li?.classList.remove("hot");
     li?.classList.add("hot");
     tour.li = li;
   }
+  if (clock >= tour.t && row !== tour.row) {
+    tour.row?.p.classList.remove("hot");
+    row.p.classList.add("hot");
+    tour.row = row;
+  }
+  // One row goes in before the next one comes out, and none is left out, however fast it goes. Blocks that are still on their way to the cube come first.
+  const out =
+    tour.row &&
+    at < 0.97 &&
+    pop.v < 0.001 &&
+    ![...crew.loads.values()].some((o) => !o.crew);
+  if (out && !ledge.v && ledge.row !== row) {
+    const was = rows.indexOf(ledge.row);
+    ledge.row = rows[was < 0 ? n : was + Math.sign(n - was)];
+    ledge.full = false;
+  }
+  if (ledge.v === 1) ledge.full = true;
+  const way = out && (ledge.row === row || !ledge.full) ? dt : -dt;
+  ledge.v = cl(ledge.v + way / 0.14);
   return li ? name.indexOf(li.dataset.t) : -1;
 }
 // Some builds have their parts named on them: "0,1|rack|existing applications" says when, where and what.
@@ -4583,7 +4661,11 @@ function signpost(now) {
                 now.some((n) => n.end?.[0] === i),
             )
             .map((i) => around(i, (0.3 * H) / (FOV * V.d)))
-        : null;
+        : // Nor in front of the row of tools the scroll is at.
+          tour.row &&
+          [...tour.row.out.keys()].map((i) =>
+            around(i, (0.3 * H) / (FOV * V.d)),
+          );
   // Where the open entry is about nearly all of it, that would leave them nothing to do.
   const part_ = goal.s.lit[goal.b.k]?.has;
   crew.topic = part_?.size < 26 ? part_ : null;
@@ -5530,6 +5612,19 @@ window.test = {
   },
   // Everything the words of the section on screen cover, as [left, top, right, bottom].
   words: () => sign.print(),
+  // The row of tools the scroll is at, how far its blocks are out, and which way each of them goes.
+  row: () => ({
+    n: (kits.get(goal.s) ?? []).indexOf(ledge.row),
+    out: ledge.v,
+    flag: tour.li?.dataset.t ?? null,
+    marked: tour.row?.p.textContent.trim().split(/\s/)[0] ?? null,
+    ways: [...(ledge.row?.out ?? [])],
+  }),
+  kits: () =>
+    [...kits].map(([s, rows]) => [
+      s.el.id,
+      rows.map(({ out }) => [...out.values()]),
+    ]),
   // The stacks of the toolkit: whether names fit beside them, which one is open, how much of its names is there and where, how far each has stepped aside, and how far it would for each group.
   leaf: () => ({
     on: flank.on,

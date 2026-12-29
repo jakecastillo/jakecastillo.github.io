@@ -85,6 +85,91 @@ await together(
     await p.close();
   }),
 );
+// The topics of the toolkit: with the scroll a flag goes to every tool in the list. It says that tool, and never covers the block it points at, which can still be pointed at itself.
+await together(
+  Object.entries({
+    desktop: screens.desktop,
+    low: { viewport: { width: 1440, height: 760 } },
+    phone: screens.phone,
+  }).map(([screen, options]) => async () => {
+    const p = await b.newPage(options);
+    p.on("pageerror", (e) => bad.add(`${screen}: ${e.message}`));
+    await p.goto(url);
+    await p.waitForFunction(() => window.ready);
+    for (const [id, rows] of await p.evaluate(() => test.kits())) {
+      await p.evaluate((id) => test.go(id), id);
+      await p.waitForTimeout(120);
+      await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
+      await p.waitForTimeout(1200);
+      const all = rows.flat(),
+        step = all.filter(Boolean).length;
+      console.log(
+        `${screen} ${id}: ${step} tools step out, ${all.length - step} glow`,
+      );
+      if (step < (all.length * 2) / 3)
+        bad.add(`${id}: only ${step} of ${all.length} tools step out`);
+      for (const [r, row] of rows.entries())
+        for (const k of row.keys()) {
+          await p.evaluate(
+            ([id, u]) => {
+              const { from, to } = test.beats().find((o) => o.s.el.id === id);
+              scrollTo(0, from + (to - from) * u * 0.97);
+            },
+            [id, (r + (k + 0.5) / row.length) / rows.length],
+          );
+          await p.waitForTimeout(900);
+          const [flag, says, over, hits] = await p.evaluate(() => {
+            const { flag, ways, out } = test.row(),
+              e = document.getElementById("tag"),
+              a = e.getBoundingClientRect(),
+              i = test.name(flag),
+              at = [0, 1, 2].map((n) => test.data[i * 4 + n]),
+              px = [...Array(8).keys()].map((k) =>
+                test.toPx(at.map((v, n) => v + (k & (1 << n) ? 0.49 : -0.49))),
+              ),
+              [x, y] = [0, 1].map((n) => px.map((q) => q[n])),
+              [l, t, r, d] = [
+                Math.min(...x),
+                Math.min(...y),
+                Math.max(...x),
+                Math.max(...y),
+              ],
+              held = new Set([...test.crew.loads.values()].map((c) => c.id));
+            return [
+              flag,
+              e.querySelector("b").textContent,
+              (Math.max(0, Math.min(r, a.right) - Math.max(l, a.left)) *
+                Math.max(0, Math.min(d, a.bottom) - Math.max(t, a.top))) /
+                ((r - l) * (d - t)),
+              // The middle of the side each block has turned to the visitor or up.
+              out === 1 &&
+                ways
+                  .filter(([, way]) => way && !way[0])
+                  .every(([i, way]) => {
+                    const [x, y] = test.toPx(
+                        way.map((v, n) => test.data[i * 4 + n] + v * 0.49),
+                      ),
+                      found = test.pick(x, y);
+                    // A block in the hands of a robot may pass in front.
+                    return found === i || held.has(found);
+                  }),
+            ];
+          });
+          if (says !== flag)
+            bad.add(`${screen} ${id}: the flag says "${says}" at "${flag}"`);
+          if (over > 0.2)
+            bad.add(
+              `${screen} ${id}: the flag covers ${Math.round(over * 100)} % of the block of "${flag}"`,
+            );
+          if (!hits)
+            bad.add(
+              `${screen} ${id}: a block of the row of "${flag}" cannot be pointed at`,
+            );
+        }
+    }
+    await p.close();
+  }),
+);
 // The whole toolkit on wide screens: every name of the open group stands right beside its own block, and covers nothing.
 await together(
   [
