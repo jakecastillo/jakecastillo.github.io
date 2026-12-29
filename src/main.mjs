@@ -33,6 +33,7 @@ import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park, places } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
+import { Flank } from "./flank.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9])
   L.fall = new Int16Array(
@@ -1001,6 +1002,8 @@ function measure() {
     if (s.el.id === "history" && !stack) arrange(s, side);
     if (s.el.id === "delivery" && !stack) part(s, side);
   }
+  // The names of the blocks are laid out again as soon as the camera knows where to stand.
+  flank.fresh = false;
   for (const b of shelves) {
     b.style.transform = b.at = "";
     if (rows_) [b.wide, b.tall] = [b.offsetWidth, b.offsetHeight];
@@ -1302,8 +1305,15 @@ const seat = () =>
       grid,
       shelves.map((b) => +b.dataset.shelf),
     )),
-  rowPoses = (u) =>
-    ids.map((i) => [rowAt(i, u, seat()[i]).slice(0, 3), [0, 0, 0, 1]]);
+  // "by" says how far the stack of a block has stepped aside.
+  rowPoses = (u, by = () => 0) =>
+    ids.map((i) => {
+      const [x, y, z] = rowAt(i, u, seat()[i]);
+      return [
+        [x + by(i, u), y, z],
+        [0, 0, 0, 1],
+      ];
+    });
 const posesFor = (s) => {
   if (s.rows) return rowPoses(1);
   const all = posesAt(Math.round(s.T));
@@ -1367,7 +1377,7 @@ function shelve(to) {
   sliding = shelving = true;
   crew.ready = false;
   const ms = (to ? 1050 : 700) * Math.abs(to - from);
-  crew.plan((u) => rowPoses(from + (to - from) * u), ms / 1000);
+  crew.plan((u) => rowPoses(from + (to - from) * u, aside), ms / 1000);
   crew.track = () => (rows.v - from) / (to - from);
   run = animate(rows, {
     v: to,
@@ -2631,6 +2641,7 @@ function lean(s, k, v) {
 // Tells the robots what the settled view will look like.
 function survey() {
   const s = goal.s;
+  if (s.rows) label(s);
   Object.assign(goalV, lean(s, goal.b?.k ?? 0, frameFor(s)));
   // As it will look in the middle of this step.
   const c = s.chapter,
@@ -2666,6 +2677,7 @@ function survey() {
         l.slots ? l.foot - l.h : l.foot,
       ],
       ...(l.slots ? places(l, b.k) : []),
+      ...(s.rows && flank.on ? flank.put : []),
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -2855,8 +2867,18 @@ const slip = (p, q, t) => {
   ];
 };
 const swept = (s) => {
-  // The stacks become a cube again where the cube was, so nobody stands there.
-  if (s.rows) return poses(0);
+  // The stacks become a cube again where the cube was, so nobody stands there. Nor anywhere between them, where they step aside.
+  if (s.rows)
+    return [
+      ...poses(0),
+      ...(flank.on ? rowPoses(1).filter(([p]) => p[1] < 1) : []).flatMap(
+        ([p, q]) =>
+          [-1, -0.5, 0, 0.5, 1].map((k) => [
+            [p[0] + k * flank.most, p[1], p[2]],
+            q,
+          ]),
+      ),
+    ];
   const { by } = moving(s) ?? {};
   const all = [...(parting(s) ?? [])].map((i) => {
     const [p, q] = poseAt(M, s.T, i),
@@ -3293,6 +3315,7 @@ function draw(t) {
       if (guest) crew.clear();
     }
   }
+  leafing(s, rest && rows.v === 1, dt);
   // In the toolkit it is the groups the words are about.
   const lit = JOB.get(s) ?? floorOf(s, at) ?? s.lit[k],
     // One group of the finished toolkit is open at a time.
@@ -3347,8 +3370,10 @@ function draw(t) {
       spread(pp, apart);
     }
     let big = 1;
-    if (rows.v && S.T < 0.01 && !(l && S.f))
+    if (rows.v && S.T < 0.01 && !(l && S.f)) {
       [pp[0], pp[1], pp[2], big] = rowAt(i, rows.v, seat()[i]);
+      pp[0] += aside(i, rows.v);
+    }
     {
       const part =
         fig && !still && (lit?.has.has(i) || PLAYS[fig]?.has(M.tags[fig]?.[i]))
@@ -3845,7 +3870,10 @@ function draw(t) {
       $("tag").style.transform =
         `translate(${Math.min(mx_ + 18, W - wide - 8)}px,${Math.max(8, my_ - 70)}px)`;
   }
-  if (s.rows && sign.lay === s.lay) caps(s);
+  if (s.rows && sign.lay === s.lay) {
+    caps(s);
+    stick(s);
+  }
   r.render(scene, cam);
   if (!window.ready) {
     window.ready = true;
@@ -4217,40 +4245,192 @@ let shelf = -1,
 const loose = (s) => !s.i || !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
 const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
 const shelves = [...document.querySelectorAll("[data-shelf]")];
+// The names of the open group stand beside its blocks, on a wide screen. The stacks around it step aside for them.
+const flank = new Flank({
+    words: name,
+    stacks: shelves.map((b) => [...RACKS[+b.dataset.shelf]]),
+    seat: seat(),
+  }),
+  slot = ids.map((i) => shelves.findIndex((b) => +b.dataset.shelf === grid[i])),
+  // How far each stack has stepped aside, in blocks.
+  steps = new Float32Array(7),
+  // It is back in its place before the blocks start to slide into the cube.
+  aside = (i, u) => steps[slot[i]] * sm((u - 0.65) / 0.35),
+  spot = (x, y, z) => toPx(v3.set(x, y, z)),
+  // The stack that is open, or -1.
+  racked = () => shelves.findIndex((b) => +b.dataset.shelf === shelf),
+  labels = name.map(() => document.createElement("span")),
+  // The group on show: how much of its names is there, since when it is open, and where the visitor was then.
+  leaf = { on: false, v: 0, since: 0, y: 0, boxes: [] },
+  board = document.createElement("div");
+board.id = "flank";
+// The list below the buttons says the same.
+board.ariaHidden = "true";
+board.append(...labels);
+shelves[0].parentElement.append(board);
+// Lays the names out for this window. Where they need more room, the stacks get a little smaller, and only then the type does. In a window where even that does not help, the names of a group stay in one list above the stacks.
+function label(s) {
+  if (flank.fresh) return;
+  flank.fresh = true;
+  const pen = new OffscreenCanvas(1, 1).getContext("2d"),
+    rem = parseFloat(getComputedStyle(root).fontSize),
+    side = Math.min(Math.round(W * 0.045), 84),
+    { from, to } = s.steps[0],
+    // On a large screen a little larger, as the words above are.
+    types = [cl(W / 1700, 1, 1.13), 0.875].map((k) => Math.round(k * rem)),
+    rooms = [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82, 0.79, 0.76];
+  s.room = 1;
+  types.some((type) =>
+    rooms.some((room) => {
+      s.room = room;
+      pose(frameFor(s), still ? 0 : turnAt(s.chapter, (from + to) / 2));
+      pen.font = `600 ${type}px "Blocks Sans"`;
+      return flank.fit(spot, {
+        type,
+        from: side,
+        to: W - side,
+        caps: shelves,
+        wide: (text) => pen.measureText(text).width,
+      });
+    }),
+  );
+  if (!flank.on) s.room = 1;
+  root.classList.toggle("named", flank.on);
+  board.style.fontSize = `${flank.type}px`;
+  if (flank.on)
+    flank.stacks.forEach((own, g) =>
+      own.forEach((i, n) => {
+        const e = labels[i],
+          { text, w } = flank.lay[g][n];
+        e.textContent = text;
+        e.style.width = `${w}px`;
+        e.classList.toggle("left", flank.left(i, g));
+      }),
+    );
+}
+// The scroll opens the groups one after the other, and none of them is skipped, however fast it goes. A click on a button holds its group until the visitor scrolls on.
+function leafing(s, up, dt) {
+  if (!s.rows || !flank.on || !up) {
+    if (leaf.on) {
+      Object.assign(leaf, { on: false, v: 0 });
+      openShelf(-1, false);
+    }
+    if (!flank.on) steps.fill(0);
+    return;
+  }
+  const { from, to } = goal.b,
+    far = 7 * cl((scrollY - from) / (to - from), 0, 0.999),
+    n = racked(),
+    show_ = (k) => {
+      openShelf(+shelves[k].dataset.shelf, false);
+      leaf.since = clock;
+    };
+  if (!leaf.on)
+    // The stacks are seen whole first. An address leads a little way into its section: that is still the first group.
+    Object.assign(leaf, {
+      on: true,
+      since: clock + 0.6,
+      own: false,
+      held: false,
+      want: null,
+      first: far < 7 / 3 ? 0 : Math.floor(far),
+    });
+  if (clock < leaf.since) leaf.y = scrollY;
+  else if (Math.abs(scrollY - leaf.y) > 24) {
+    leaf.own = true;
+    leaf.held = false;
+  }
+  const near = n >= 0 && far > n - 0.15 && far < n + 1.15,
+    // A resting hand on the border between two groups does not turn them to and fro.
+    next_ =
+      leaf.held || (leaf.own && near)
+        ? n
+        : leaf.own
+          ? Math.floor(far)
+          : leaf.first;
+  if (next_ !== n && clock >= leaf.since) {
+    if (n < 0 || still) show_(next_);
+    // The names go before their stack does.
+    else if (clock > leaf.since + 0.22 && !leaf.v)
+      show_(n + Math.sign(next_ - n));
+  }
+  const g = racked(),
+    // While the visitor turns the stage by hand, the stacks stay where they are and the names step back.
+    calm_ = Math.abs(dy) + Math.abs(dp) < 0.12;
+  if (calm_ || !leaf.want)
+    leaf.want = g < 0 ? null : flank.steps(g, flank.look(g, spot)).by;
+  let gap = 0;
+  steps.forEach((v, j) => {
+    const to = leaf.want?.[j] ?? 0;
+    steps[j] = still ? to : v + (to - v) * (1 - Math.exp(-dt / 0.09));
+    gap = Math.max(gap, Math.abs(to - steps[j]));
+  });
+  const there = g >= 0 && g === next_ && calm_ && gap < 0.1;
+  leaf.v = still ? +there : cl(leaf.v + (there ? dt / 0.12 : -dt / 0.1));
+}
+// Puts the names of the open group at its blocks.
+function stick({ lay }) {
+  const g = racked(),
+    [x0, y0] = corner(lay),
+    v = leaf.v.toFixed(2);
+  if (board.style.opacity !== v) board.style.opacity = v;
+  leaf.boxes = [];
+  if (g < 0 || !flank.on) return;
+  flank.stacks[g].forEach((i, n) => {
+    const { w, h } = flank.lay[g][n],
+      [a, b] = flank.anchor(i, g, spot, steps[g]),
+      x = Math.round(flank.left(i, g) ? a - w : a),
+      y = Math.round(b - h / 2),
+      e = labels[i],
+      at = `translate(${x - x0}px,${y - y0}px)`;
+    leaf.boxes.push([x, y, x + w, y + h]);
+    if (at !== e.at) e.style.transform = e.at = at;
+  });
+}
+// Where the list of the groups begins on the screen.
+const corner = (lay) => {
+  const p = lay.flow[0].find((q) => q.of.el?.matches(".shelf"));
+  return [
+    Math.round(lay.x - lay.w / 2 + p.x),
+    Math.round(lay.foot - lay.h + p.y),
+  ];
+};
 // The name of each group lies on top of its stack.
 function caps({ lay }) {
-  const p = lay.flow[0].find((q) => q.of.el?.matches(".shelf")),
-    x0 = Math.round(lay.x - lay.w / 2 + p.x),
-    y0 = Math.round(lay.foot - lay.h + p.y);
-  for (const b of shelves) {
-    const own = [...RACKS[+b.dataset.shelf]].map((i) => seat()[i]),
-      mid =
-        (Math.min(...own.map(([x]) => x)) + Math.max(...own.map(([x]) => x))) /
-        2,
-      [x, y] = toPx(v3.set(mid, Math.max(...own.map(([, h]) => h)) + 0.5, 0.5)),
+  const [x0, y0] = corner(lay);
+  shelves.forEach((b, j) => {
+    const [x, y] = spot(flank.middle[j] + steps[j], flank.high[j] + 0.5, 0.5),
       at = `translate(${Math.round(x - b.wide / 2) - x0}px,${Math.round(y - b.tall - 8) - y0}px)`;
     if (at !== b.at) b.style.transform = b.at = at;
-  }
+  });
   // It comes when the stack is there, and goes before the stack does.
   const there = `${+(rows.v > 0.97)}`,
     { style } = shelves[0].parentElement;
   if (style.getPropertyValue("--there") !== there)
     style.setProperty("--there", there);
 }
-const openShelf = (k) => {
+// The group that was picked by hand. A second click closes it.
+let picked = -1;
+const openShelf = (k, hand = true) => {
   shelf = k;
+  picked = hand ? k : -1;
   if (goal.s) {
     crew.hands = loose(goal.s);
     if (crew.hands) crew.recall();
   }
   for (const b of shelves)
     b.setAttribute("aria-pressed", `${+b.dataset.shelf === k}`);
-  for (const p of document.querySelectorAll("[data-of]"))
-    p.classList.toggle("on", +p.dataset.of === k);
+  for (const i of ids) labels[i].classList.toggle("on", grid[i] === k);
+  // Read aloud only when somebody asked for it.
+  if (hand)
+    for (const p of document.querySelectorAll("[data-of]"))
+      p.classList.toggle("on", +p.dataset.of === k);
 };
 for (const b of shelves)
-  b.onclick = () =>
-    openShelf(+b.dataset.shelf === shelf ? -1 : +b.dataset.shelf);
+  b.onclick = () => {
+    openShelf(+b.dataset.shelf === picked ? -1 : +b.dataset.shelf);
+    Object.assign(leaf, { held: true, y: scrollY, since: clock, v: 0 });
+  };
 openShelf(-1);
 let posted = [];
 // The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
@@ -4389,9 +4569,12 @@ function signpost(now) {
   crew.shown =
     // Nor in front of the lowest row of the stacks.
     goal.s.rows && rows.v > 0.97
-      ? ids
-          .filter((i) => seat()[i][1] < 1)
-          .map((i) => around(i, (0.4 * H) / (FOV * V.d)))
+      ? [
+          ...ids
+            .filter((i) => seat()[i][1] < 1)
+            .map((i) => around(i, (0.4 * H) / (FOV * V.d))),
+          ...leaf.boxes,
+        ]
       : S.T === goal.T && !S.leg && goal.s.look !== "tools"
         ? ids
             .filter(
@@ -5325,6 +5508,7 @@ window.test = {
   hand,
   beats: () => beats,
   busy: () => kicked || sliding || !!S.leg,
+  name: (t) => name.indexOf(t),
   sign: () => sign,
   mist: () => mist,
   here: () => here().s,
@@ -5346,6 +5530,17 @@ window.test = {
   },
   // Everything the words of the section on screen cover, as [left, top, right, bottom].
   words: () => sign.print(),
+  // The stacks of the toolkit: whether names fit beside them, which one is open, how much of its names is there and where, how far each has stepped aside, and how far it would for each group.
+  leaf: () => ({
+    on: flank.on,
+    open: racked(),
+    there: leaf.v,
+    boxes: leaf.boxes,
+    steps: [...steps],
+    all: flank.on
+      ? flank.stacks.map((_, g) => [...flank.steps(g, flank.look(g, spot)).by])
+      : [],
+  }),
   // How many blocks of the open group can be seen, and how many it has.
   rack: () => [
     [...RACKS[shelf]].filter((i) =>

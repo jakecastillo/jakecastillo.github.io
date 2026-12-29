@@ -716,6 +716,38 @@ html:not(.live) .shelf,
 .shelf p .on {
   visibility: visible;
 }
+.shelf .how {
+  display: none;
+}
+/* Where the names stand beside their blocks, the list is only read aloud. It keeps its place. */
+.live.rows.named .shelf p {
+  opacity: 0;
+}
+.live.rows.named .shelf .how {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 1;
+}
+#flank span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 5px;
+  background: var(--g);
+  color: #14141a;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: pre;
+  visibility: hidden;
+}
+#flank .left {
+  text-align: right;
+}
+.live.rows.named #flank .on {
+  visibility: inherit;
+}
 .g0 {
   --c: #fffdf8;
 }
