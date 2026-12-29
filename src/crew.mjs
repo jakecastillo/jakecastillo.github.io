@@ -1541,7 +1541,31 @@ export class Crew {
     const s = this.sign,
       // Where the sign will stand once the camera has settled, not where it happens to be now.
       spot = (px) => [s.x + s.nz * px * s.scale, s.z - s.nx * px * s.scale],
-      out = Math.sign(from);
+      out = Math.sign(from),
+      // On its way up and down it passes in front of no card. The first of the words is the plank, the last one the letters.
+      clear = (p) => {
+        const end = sign.world(from, y, 0);
+        for (let t = 0; t < 1.01; t += 0.1) {
+          const [a, b] = this.project(
+              this.v.set(
+                p[0] + (end.x - p[0]) * t,
+                end.y * t + 0.5 + 3.6 * t * (1 - t),
+                p[1] + (end.z - p[1]) * t,
+              ),
+            ),
+            e = this.size(...p) * 0.4;
+          if (
+            this.words
+              .slice(1, -1)
+              .some(
+                (w) =>
+                  a + e > w[0] && a - e < w[2] && b + e > w[1] && b - e < w[3],
+              )
+          )
+            return false;
+        }
+        return true;
+      };
     let stand = null;
     if (edge) stand = this.aside(m);
     else
@@ -1553,7 +1577,8 @@ export class Crew {
             !stand &&
             Math.max(Math.abs(p[0]), Math.abs(p[1])) < R &&
             this.open(cellOf(...p)) &&
-            this.veil[cellOf(...p)] <= 5
+            this.veil[cellOf(...p)] <= 5 &&
+            clear(p)
           )
             stand = p;
         }
