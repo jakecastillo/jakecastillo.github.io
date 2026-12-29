@@ -4,6 +4,8 @@ const touch = { isMobile: true, hasTouch: true },
   screens = {
     desktop: { viewport: { width: 1440, height: 900 } },
     laptop: { viewport: { width: 1280, height: 640 } },
+    "small window": { viewport: { width: 1180, height: 690 } },
+    "large screen": { viewport: { width: 1920, height: 1080 } },
     tablet: { viewport: { width: 820, height: 1180 }, ...touch },
     phone: { viewport: { width: 393, height: 760 }, ...touch },
     "small phone": { viewport: { width: 360, height: 640 }, ...touch },
@@ -86,11 +88,11 @@ await Promise.all(
           stack = test.mode().stack;
         return [
           ...a,
-          // A build across the whole screen may pass below the words, and entries may stand around a build. There every block counts for itself, against every card.
+          // A build across the whole screen may pass below the words, and entries may stand around a build. There every block counts for itself, against every card. On a large screen the boats of the lighthouse reach a few pixels under the cards, far below them.
           test
             .words()
             .some((w) =>
-              (c.wide || lay.slots ? each : [a]).some(
+              (c.wide || lay.slots || innerWidth > 1500 ? each : [a]).some(
                 ([l, t, r, u]) =>
                   r > w[0] + 6 && l < w[2] - 6 && u > w[1] + 6 && t < w[3] - 12,
               ),

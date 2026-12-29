@@ -480,6 +480,18 @@ function stackUp(s, h) {
   }
   return { flow, deep, depth };
 }
+// Whether all blocks stay clear of these cards, each [left, top, right, bottom], however far the stage is turned.
+const clearOf = (s, v, turns, cards) =>
+  turns.every((turn) => {
+    pose(v, turn);
+    return posesFor(s).every(([p]) => {
+      const [x, y] = toPx(v3.set(...p)),
+        e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
+      return cards.every(
+        ([a, b, c, d]) => x + e < a || x - e > c || y + e < b || y - e > d,
+      );
+    });
+  });
 // On a wide screen the second entry of Delivery stands on the other side of the gate, above the tower it is about. Where it would come too near to a block, the entries stay below each other.
 function part(s, side) {
   const l = s.lay,
@@ -512,67 +524,59 @@ function part(s, side) {
           }
       }
       return W - side - x0 - 24;
-    },
-    clear_ = (v, a, b) =>
-      turns.every((turn) => {
-        pose(v, turn);
-        return posesFor(s).every(([p]) => {
-          const [x, y] = toPx(v3.set(...p)),
-            e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
-          return x + e < a || y - e > b;
-        });
-      });
+    };
   if (!s.slim || boards.length !== 2 || W < 1180) return;
   s.c = { ...s.c, wide: false };
   const own = [
-    [0, l.w],
-    [0, 0],
-  ];
+      [0, l.w],
+      [0, 0],
+    ],
+    // The words of a card at its width, and the place it takes on the screen.
+    lay = (n) => {
+      const mine = bits.filter((q) => q.board === boards[n]),
+        [x, w] = own[n];
+      set(boards[n], w, n ? "0.91em" : "");
+      const { flow } = stackUp(
+          { ...s, bits: mine },
+          new Map(mine.map((q) => [q, q.el.offsetHeight])),
+        ),
+        deep = Math.max(...flow.flat().map((p) => p.y + p.h));
+      return { flow, deep, box: [side + x, base, side + x + w, base + deep] };
+    },
+    one = lay(0);
   let done = null;
-  for (let size = 1; size > 0.8 && !done; size -= 0.03) {
+  // As large as possible, and then as far to the left as the first card allows.
+  for (let n = 0; n < 98 && !done; n++) {
+    const size = 1 - 0.015 * Math.floor(n / 7);
     s.view = [
-      0.55,
+      0.55 + 0.008 * (n % 7),
       (safe - 8 - (safe - 200) * 0.5 * size) / H,
       0.84 * size,
       ((safe - 200) / H) * size,
     ];
-    const v = frameFor(s),
-      w = Math.floor(Math.min(room(v), 440));
+    const v = frameFor(s);
+    if (!clearOf(s, v, turns, [one.box])) continue;
+    const w = Math.floor(Math.min(room(v), 440));
     if (w < 330) continue;
     own[1] = [W - 2 * side - w, w];
-    const flows = boards.map((b, n) => {
-      set(b, own[n][1], n ? "0.91em" : "");
-      const mine = bits.filter((q) => q.board === b),
-        { flow } = stackUp(
-          { ...s, bits: mine },
-          new Map(mine.map((q) => [q, q.el.offsetHeight])),
-        );
-      return flow;
-    });
-    const deep = Math.max(...flows.flat(2).map((p) => p.y + p.h));
-    if (
-      clear_(
-        v,
-        W - side - w,
-        base + Math.max(...flows[1].flat().map((p) => p.y + p.h)),
-      )
-    )
-      done = { flows, deep };
+    const two = lay(1);
+    if (clearOf(s, v, turns, [two.box])) done = [one, two];
   }
   if (!done) {
     [s.c, s.view] = was;
     for (const b of boards) set(b, l.w);
     return;
   }
+  const deep = Math.max(...done.map((c) => c.deep));
   Object.assign(l, {
     slots: true,
     stems: (n) => boards[1].lit.has(n.own[0]),
-    h: done.deep,
-    total: l.total - l.h + done.deep,
-    base: base + done.deep,
+    h: deep,
+    total: l.total - l.h + deep,
+    base: base + deep,
     flow: l.flow.map((at, k) => [
       ...at.filter((p) => p.of.title || p.of.label),
-      ...done.flows.flatMap((flow, n) =>
+      ...done.flatMap(({ flow }, n) =>
         flow[k].map((p) => ({
           ...p,
           x: p.x + own[n][0],
@@ -744,8 +748,12 @@ function measure() {
             ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
             : col,
       ),
-      // The plank reaches a little further than the longest heading: there a robot can get on. The cards are as long as the plank.
-      long = w + (stack || s.rows ? 0 : Math.round(cl(W * 0.045, 52, 88))),
+      // The plank reaches a little further than the longest heading: there a robot can get on. The cards are as long as the plank. The stair of the jobs climbs right beside its list and needs that room itself.
+      long =
+        w +
+        (stack || s.rows || s.el.id === "history"
+          ? 0
+          : Math.round(cl(W * 0.045, 52, 88))),
       // Only the lines of the first screen stay as short as they are while the page loads.
       text = hero ? w : long,
       // The words beside the heading.
@@ -968,7 +976,7 @@ function measure() {
   }
   // The build gets what is left of the screen, the same in every section that shows it.
   for (const s of secs) {
-    s.start = null;
+    s.tight = false;
     const l = s.lay,
       kin = secs.filter(
         (q) =>
@@ -2473,6 +2481,27 @@ function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
     up: Math.max(0, up),
   };
 }
+// Where a build across the whole screen does not get below the words, it moves to the side and is smaller: no smaller than it has to be with the margin on that side used up, and then half-way back from there, so that names have room on both sides.
+function sidestep(s, w, frame) {
+  const [x0, y0, , h] = s.view,
+    least = Math.min(0.5, w * 0.8),
+    fits = (x) => {
+      s.view = [x, y0, w, h];
+      frame();
+      return !s.over;
+    };
+  s.tight = true;
+  while (!fits(Math.max(x0, 1 - w / 2)) && w > least) w -= 0.005;
+  const side = s.view[0];
+  let near = x0,
+    far = side;
+  for (let k = 0; k < 6; k++) {
+    const x = (near + far) / 2;
+    if (fits(x)) far = x;
+    else near = x;
+  }
+  s.view[0] = (far + side) / 2;
+}
 // Points the camera so that the build exactly fills the part of the screen the words leave free.
 function frameFor(
   s,
@@ -2561,17 +2590,13 @@ function frameFor(
         const [a, q] = toPx(v3.set(...p)),
           e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
         end = Math.max(end, q + e);
-        if (a - e < x + w / 2 + s.lay.out)
+        if (a - e < x + w / 2 + s.lay.out + 14)
           up = Math.max(up, base + 14 - (q - e));
       }
       const free = H - (bar || 14) - end;
-      // In a low window it starts further to the right and is smaller.
-      if (up > free && s.view[2] > 0.5) {
-        // In small steps, so that it loses no more than it has to: for every size it is moved into the margin on the other side first.
-        const x0 = (s.start ??= ((s.view[2] = (R - l) / W), s.view[0]));
-        s.view[0] += 0.005;
-        if (s.view[0] + s.view[2] / 2 > 1)
-          s.view = [x0, cy0, s.view[2] - 0.005, h0];
+      s.over = up > free;
+      if (s.over && !s.tight) {
+        sidestep(s, (R - l) / W, () => frameFor(s, turn, tip, room));
         return frameFor(s, turn, tip, room);
       }
       v.cy += Math.min(up, free) / H;
