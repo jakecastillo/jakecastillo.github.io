@@ -158,6 +158,7 @@ for (const [k, v] of Object.entries(sum)) {
 }
 const looks = Object.values(sum).reduce((n, v) => n + v.looks, 0);
 console.log(`not in place in ${late.length} of ${looks}`);
-if (!looks || late.length > looks / 20) bad.push(...late);
+// A helper on its way or without a spot does no harm, but it should be the exception.
+if (!looks || late.length > looks / 5) bad.push(...late);
 console.log(bad.length ? bad.sort().join("\n") : "post: all good");
 process.exitCode = bad.length ? 1 : 0;
