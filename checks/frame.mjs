@@ -231,6 +231,80 @@ await Promise.all(
     await p.close();
   }),
 );
+// On a wide screen the words are one column: heading, plank and cards begin on one edge, plank and cards end on one, and every plank with a topic is equally high.
+await Promise.all(
+  [
+    [1440, 860],
+    [1280, 640],
+    [1920, 1080],
+  ].map(async ([width, height]) => {
+    const p = await b.newPage({ viewport: { width, height } });
+    await p.goto(url);
+    await p.waitForFunction(() => window.ready, null, { timeout: 9000 });
+    const all = [];
+    for (const id of [
+      "work",
+      "architecture",
+      "ai-work",
+      "delivery",
+      "security",
+      "lead-work",
+      "credentials",
+      "approach",
+      "away",
+      "games",
+    ]) {
+      await p.evaluate((id) => test.go(id), id);
+      await p.waitForFunction(() => test.shown(), null, { timeout: 9000 });
+      all.push(
+        await p.evaluate((id) => {
+          // As drawn, not as planned: the plank, the boards of the cards and the first letter, seen from the front.
+          const sign = test.sign(),
+            left = sign.lay.x,
+            edge = (m) => [
+              left + m.position.x - m.scale.x / 2,
+              left + m.position.x + m.scale.x / 2,
+            ],
+            own = sign.lay.slots ? sign.lay.boards.slice(0, 1) : null;
+          return {
+            id,
+            topic: !!document.querySelector(`#${id} .label`),
+            high: sign.strip.scale.y,
+            plank: edge(sign.strip).map((x, k) => x + (k ? -4 : 4)),
+            head: left + sign.letters[0].x,
+            // Where every card has a place of its own, only the first one stands under the plank.
+            cards: (own ?? sign.lay.boards).flatMap((b) => {
+              const { g, m } = sign.slabs[sign.lay.boards.indexOf(b)],
+                [l, r] = edge(m);
+              return b.on && !b.quiet
+                ? [[l + g.position.x, r + g.position.x]]
+                : [];
+            }),
+            // Words without a card begin there, too.
+            words: [...document.querySelectorAll(`#${id} .bit.now`)]
+              .filter((e) => !e.closest(".fact") && !e.matches("h2, .label"))
+              .map((e) => e.getBoundingClientRect().left),
+          };
+        }, id),
+      );
+    }
+    const say = (t) => bad.push(`${width}x${height}: ${t}`),
+      off = (a, b) => Math.abs(a - b) > 1,
+      high = all.find((s) => s.topic).high;
+    for (const s of all) {
+      const [l, r] = s.plank;
+      if (off(s.head, l))
+        say(`the heading of ${s.id} does not begin at the plank`);
+      if (s.cards.some((c) => off(c[0], l)) || s.words.some((x) => off(x, l)))
+        say(`the words of ${s.id} do not begin where the plank does`);
+      if (s.cards.some((c) => off(c[1], r)))
+        say(`the cards of ${s.id} do not end where the plank does`);
+      if (s.topic && off(s.high, high))
+        say(`the plank of ${s.id} is ${s.high} high, the first one ${high}`);
+    }
+    await p.close();
+  }),
+);
 await b.close();
 console.log(bad.length ? bad.sort().join("\n") : "frame: all good");
 process.exitCode = bad.length ? 1 : 0;

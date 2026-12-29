@@ -490,9 +490,14 @@ function part(s, side) {
     turns = still
       ? [0]
       : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
-    set = (b, w) => {
+    // The card at the right is narrower and has a smaller type, so that it stays clear of the gate.
+    set = (b, w, type = "") => {
       for (const q of bits)
-        if (q.board === b) q.el.style.width = w - 2 * PAD + "px";
+        if (q.board === b)
+          Object.assign(q.el.style, {
+            width: w - 2 * PAD + "px",
+            fontSize: type,
+          });
     },
     // From the edge of the screen to the gate, wherever the stage stands.
     room = (v) => {
@@ -536,7 +541,7 @@ function part(s, side) {
     if (w < 330) continue;
     own[1] = [W - 2 * side - w, w];
     const flows = boards.map((b, n) => {
-      set(b, own[n][1]);
+      set(b, own[n][1], n ? "0.91em" : "");
       const mine = bits.filter((q) => q.board === b),
         { flow } = stackUp(
           { ...s, bits: mine },
@@ -768,7 +773,10 @@ function measure() {
           b.label || b.title
             ? "auto"
             : (beside || text - (b.board ? 2 * PAD : 0)) + "px";
-      for (const b of s.bits) b.el.classList.remove("big");
+      for (const b of s.bits) {
+        b.el.classList.remove("big");
+        b.el.style.fontSize = "";
+      }
       const m = new Map(s.bits.map((b) => [b, b.el.offsetHeight])),
         facts = s.bits.filter((b) => b.board && !b.board.entry);
       // The same fact in the large type of its moment.
@@ -2561,9 +2569,9 @@ function frameFor(
       if (up > free && s.view[2] > 0.5) {
         // In small steps, so that it loses no more than it has to: for every size it is moved into the margin on the other side first.
         const x0 = (s.start ??= ((s.view[2] = (R - l) / W), s.view[0]));
-        s.view[0] += 0.008;
-        if (s.view[0] + s.view[2] / 2 > 0.998)
-          s.view = [x0, cy0, s.view[2] - 0.008, h0];
+        s.view[0] += 0.005;
+        if (s.view[0] + s.view[2] / 2 > 1)
+          s.view = [x0, cy0, s.view[2] - 0.005, h0];
         return frameFor(s, turn, tip, room);
       }
       v.cy += Math.min(up, free) / H;
