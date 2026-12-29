@@ -20,28 +20,33 @@ npm start        # builds dist/index.html and opens it
 
 ## How it works
 
-| Path                                 | What it does                                                                             |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `index.html`                         | All the words, in order, as a plain page                                                 |
-| `page.css`                           | What both views share, and the layout of the scene (`.live`)                             |
-| `text.css`                           | The text page: a poster in the colours of the scene                                      |
-| `draw.mjs`                           | Draws the builds as flat pictures for the text page, from the same data                  |
-| `src/main.mjs`                       | Layout, camera, scrolling, looks, and the movement from build to build                   |
-| `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates                  |
-| `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                          |
-| `src/crew.mjs`                       | The robots: finding their way, and their jobs                                            |
-| `src/flank.mjs`                      | The names beside the open stack of the toolkit, and the room for them                    |
-| `src/builds.mjs`                     | What the builds are made of and what their parts are called; no graphics                 |
-| `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                                 |
-| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners                  |
-| `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand               |
-| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                         |
-| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                           |
-| `plan/figures.json`                  | Builds that were drawn block by block: the laptop, the lighthouse, the car and the table |
-| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart in the order of the jobs    |
-| `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)                |
+| Path                                 | What it does                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `index.html`                         | All the words, in order, as a plain page                                                    |
+| `page.css`                           | What both views share, and the layout of the scene (`.live`)                                |
+| `text.css`                           | The text page: a poster in the colours of the scene                                         |
+| `draw.mjs`                           | Draws the builds as flat pictures for the text page, from the same data                     |
+| `src/main.mjs`                       | Layout, camera, scrolling, looks, and the movement from build to build                      |
+| `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates                     |
+| `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                             |
+| `src/crew.mjs`                       | The robots: finding their way, and their jobs                                               |
+| `src/flank.mjs`                      | The names beside the open stack of the toolkit, and the room for them                       |
+| `src/looks.mjs`                      | The colours, light and camera of every topic. The text page gets its grounds from here, too |
+| `src/builds.mjs`                     | What the builds are made of and what their parts are called; no graphics                    |
+| `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                                    |
+| `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners                     |
+| `src/falls.mjs`                      | Packs the recorded collapses for the download, and unpacks them in the page                 |
+| `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand                  |
+| `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                            |
+| `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                              |
+| `plan/solid.mjs`                     | Whether blocks touch, and which block goes where. Both planners use it                      |
+| `plan/figures.json`                  | Builds that were drawn block by block: the laptop, the lighthouse, the car and the table    |
+| `plan/solve.mjs`, `plan/puzzle.json` | Finds how the cube splits into seven pieces that slide apart in the order of the jobs       |
+| `plan/face.py`                       | Cuts the fonts and letter outlines from Mona Sans (SIL Open Font License)                   |
 
 **Physics** runs only in `plan/`. The page plays back the recording, so every visitor sees the same collapse and no physics engine is shipped. `npm run plan` regenerates the motion exactly, in a minute or two, and reports any moment where two blocks overlap.
+
+**One place for each fact.** The colours of a topic, the order of the stacks, the colours of the robots and the rule for dark or light words are each written once. `build.mjs` takes them from there for the text page. Checks open their pages and report through `checks/page.mjs`, which also hears what a robot says on the console when its work fails.
 
 **Stories** are what a finished build does while the visitor scrolls through its entries. The whole way through one is a single line, so it can stop, turn round and run back anywhere, and nothing jumps at the border of two entries. `story()` in `src/motion.mjs` says where each block is at any point of it, and the planner checks all of it before it plans anything else. When the topic changes, the story runs back the same way before the build falls.
 
@@ -55,28 +60,30 @@ npm start        # builds dist/index.html and opens it
 
 ```bash
 npx playwright install chromium   # once
-npm run check                     # every check, in about eight minutes
+npm run check                     # every check, in about a quarter of an hour
 node checks/all.mjs load story    # only these
 ```
 
-| Check              | What must hold                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `checks/load.mjs`  | The first moments: a picture of the scene at once, never the unfinished page, and a smooth way into the scene       |
-| `checks/work.mjs`  | Robots begin to work on a build soon, and do not stand in one place. On a fast clock, so a busy computer is fine    |
-| `checks/story.mjs` | What the scenes say: a failed change does not ship, the first break is the loudest, the table is the same 64 tools  |
-| `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, and the words are up at once                             |
-| `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                            |
-| `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics  |
-| `checks/names.mjs` | Every name on a build points at a part that can be seen, and covers neither words nor another name                  |
-| `checks/clip.mjs`  | No block stands inside another one, in every build and through the movements that follow the scroll                 |
-| `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together |
-| `checks/clear.mjs` | Between two sections nobody is in front of words either, in no frame, and never more than one is under the floor    |
-| `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps     |
-| `checks/frame.mjs` | Every build fits its part of seven different screens                                                                |
-| `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly               |
-| `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                 |
-| `checks/other.mjs` | The page in Firefox and in WebKit, the engine of Safari: starts, shows words and builds, opens the menu, no errors  |
-| `checks/look.mjs`  | Takes pictures: `node checks/look.mjs <folder> <desktop, phone, small or WxH> [sections] [wait in ms]`              |
+| Check              | What must hold                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `checks/load.mjs`  | The first moments: a picture of the scene at once, never the unfinished page, and a smooth way into the scene                              |
+| `checks/work.mjs`  | Robots begin to work on a build soon, and do not stand in one place. On a fast clock, so a busy computer is fine                           |
+| `checks/story.mjs` | What the scenes say: a failed change does not ship, the first break is the loudest, the table is the same 64 tools                         |
+| `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, and the words are up at once                                                    |
+| `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                                                   |
+| `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics                         |
+| `checks/names.mjs` | Every name on a build points at a part that can be seen, and covers neither words nor another name                                         |
+| `checks/clip.mjs`  | No block stands inside another one, in every build and through the movements that follow the scroll                                        |
+| `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together                        |
+| `checks/clear.mjs` | Between two sections nobody is in front of words either, in no frame, and never more than one is under the floor, but for one short moment |
+| `checks/post.mjs`  | One robot shows visitors what the open entry is about, stands beside it and hides nothing                                                  |
+| `checks/even.mjs`  | The same scroll always does the same amount, and going back shows the same pictures                                                        |
+| `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps                            |
+| `checks/frame.mjs` | Every build fits its part of seven different screens                                                                                       |
+| `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly                                      |
+| `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                                        |
+| `checks/other.mjs` | The page in Firefox and in WebKit, the engine of Safari: starts, shows words and builds, opens the menu, no errors                         |
+| `checks/look.mjs`  | Takes pictures: `node checks/look.mjs <folder> <desktop, phone, small or WxH> [sections] [wait in ms]`                                     |
 
 `npm run format` lays out code, styles, text and data the same way everywhere, and `npm run lint` finds names that do not exist or are not used. The files in `src/data` are generated: the scripts in `plan/` write them so that they can be read, and GitHub folds them in reviews.
 
@@ -84,5 +91,5 @@ A failed check prints what it saw and exits with an error. They need a quiet com
 
 ## Not done yet
 
-- It has not been tried on a real phone, nor in Safari with the scene running: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.
+- On an iPhone it was only tried by hand. The checks cannot start the scene in Safari: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.
 - The 404 page and the share image belong to the real site build.
