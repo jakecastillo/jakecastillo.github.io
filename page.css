@@ -1073,6 +1073,14 @@ html.live {
 #names a.on {
   pointer-events: auto;
 }
+/* A card above its part needs no name there, only the line. */
+#names .stem {
+  padding: 0;
+  font-size: 0;
+}
+#names .stem b {
+  font-size: 0;
+}
 /* The line from a name to its part, with a dot at the end. */
 .live #names .on::before {
   content: "";

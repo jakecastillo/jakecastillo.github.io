@@ -28,7 +28,7 @@ import {
   M,
 } from "./blocks.mjs";
 import { r, scene, cam, sun, data, tex, U, soft, relight } from "./stage.mjs";
-import { Sign, LEAD, fit, headHeight, park } from "./words.mjs";
+import { Sign, LEAD, fit, headHeight, park, places } from "./words.mjs";
 import { Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
 
@@ -476,6 +476,118 @@ function stackUp(s, h) {
   }
   return { flow, deep, depth };
 }
+// On a wide screen every job stands above its own years: the newest at the top right over the end of the stair, the older ones further down to the left. Where that brings a card too near to a block or to the edge, everything stays as it is.
+function arrange(s, side) {
+  const l = s.lay,
+    { bits } = s,
+    set = (list, w) => {
+      for (const b of bits)
+        if (list.includes(b.board)) b.el.style.width = w - 2 * PAD + "px";
+    },
+    right = W - side,
+    wide = cl(W * 0.41, 520, 620),
+    middle = cl(W * 0.3, 400, 500),
+    narrow = cl(W * 0.245, 344, 420),
+    head = l.total - l.h,
+    rest = l.base - l.total,
+    // The left edge of the first card.
+    x0 = right - wide,
+    groups = [
+      [[s.boards[0]], x0, wide],
+      [[s.boards[1]], x0 - 28 - middle, middle],
+      [s.boards.slice(2), side, narrow],
+    ].map(([list, x, w]) => {
+      set(list, w);
+      const own = bits.filter((b) => list.includes(b.board)),
+        { flow } = stackUp(
+          { ...s, bits: own },
+          new Map(own.map((b) => [b, b.el.offsetHeight])),
+        );
+      // From the upper edge of the first card.
+      for (const at of flow) for (const p of at) p.y -= 14;
+      return {
+        list,
+        x,
+        w,
+        flow,
+        deep: Math.max(...flow.flat().map((p) => p.y + p.h)),
+      };
+    }),
+    // One group ends before the next one begins, where they stand above each other.
+    tops = [14, 0, 0];
+  tops[2] = H - 34 - rest - head - groups[2].deep;
+  tops[1] = Math.min(tops[2] - 14 - groups[1].deep, 14 + 0.16 * H);
+  tops[2] = Math.min(tops[2], tops[1] + groups[1].deep + 14 + 0.02 * H);
+  const base = rest + head,
+    cards = groups.map(({ x, w, deep }, n) => [
+      x,
+      base + tops[n],
+      x + w,
+      base + tops[n] + deep,
+    ]),
+    was = [s.c, s.view],
+    // The stage turns with the scroll: from the first step of the jobs to their end.
+    kin = secs.filter((q) => q.look === s.look).reduce((n, q) => n + q.n, 0),
+    turns = still
+      ? [0]
+      : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
+    clear_ = (v) =>
+      turns.every((turn) => {
+        pose(v, turn);
+        return posesFor(s).every(([p]) => {
+          const [x, y] = toPx(v3.set(...p)),
+            e = (0.66 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 14;
+          return (
+            x + e < W &&
+            y + e < H + 14 &&
+            cards.every(
+              ([a, b, c, d]) =>
+                x + e < a || x - e > c || y + e < b || y - e > d,
+            )
+          );
+        });
+      });
+  let ok = tops[1] >= 14 && s.slim;
+  if (ok) {
+    s.c = { ...s.c, right: true, wide: false };
+    ok = false;
+    const from = cards[2][2] + 30,
+      over = cards[0][3] + 30;
+    for (let room = 1; room > 0.7 && !ok; room -= 0.02) {
+      const w = (W - 40 - from) * room,
+        h = (safe - 8 - over) * room;
+      s.view = [(W - 40 - w / 2) / W, (safe - 8 - h / 2) / H, w / W, h / H];
+      ok = clear_(frameFor(s));
+    }
+  }
+  if (!ok) {
+    [s.c, s.view] = was;
+    set(s.boards, l.w);
+    return;
+  }
+  const deep = Math.max(...groups.map((g, n) => tops[n] + g.deep));
+  Object.assign(l, {
+    slots: true,
+    w: Math.round(wide),
+    h: deep,
+    total: head + deep,
+    x: x0 + wide / 2,
+    base: base + deep,
+    inner: -1,
+    flow: l.flow.map((at, k) => [
+      ...at.filter((p) => p.of.title),
+      ...groups.flatMap((g, n) =>
+        g.flow[k].map((p) => ({
+          ...p,
+          x: p.x + g.x - x0,
+          y: p.y + tops[n],
+          ...(p.of.el && g.list.includes(p.of) && { w: g.w }),
+        })),
+      ),
+    ]),
+  });
+  for (const b of bits) b.tall = [b.el.offsetHeight, b.el.offsetHeight];
+}
 // Measures every sign for this screen. Returns false when some message cannot fit, and the page then stays plain.
 function measure() {
   W = root.clientWidth;
@@ -508,6 +620,7 @@ function measure() {
             560 + roomy * 160,
           );
   for (const s of secs) {
+    s.c = LOOK[s.look];
     const hero = s.i === 0,
       dark = lum(s.c.g) < 0.2,
       w = Math.round(
@@ -750,6 +863,7 @@ function measure() {
         s.el.id === "top" ? (safe + top + l.total) / 2 + 6 : rest + l.total,
       );
     }
+    if (s.el.id === "history" && !stack) arrange(s, side);
   }
   return true;
 }
@@ -2049,7 +2163,7 @@ function fill({ s, k, from, to }) {
   // On the last step it stays full.
   else if (b && b.entry.v > 0.9 && s.n > 1) {
     const u = cl((scrollY - from) / (to - from), 0, 1);
-    is = `opacity:1;color:${b.inks[1]};width:${l.w}px;transform:translate(${(l.x - l.w / 2).toFixed(1)}px,${(l.foot - l.h + b.y + b.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
+    is = `opacity:1;color:${b.inks[1]};width:${b.wide ?? l.w}px;transform:translate(${(l.x - l.w / 2 + (b.x ?? 0)).toFixed(1)}px,${(l.foot - l.h + b.y + b.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
   } else if (
     l &&
     !s.boards.some((q) => q.entry) &&
@@ -2256,6 +2370,8 @@ function frameFor(
 }
 // While one part is meant, the camera leans towards it, as far as the whole build stays in the picture and off the words.
 function lean(s, k, v) {
+  // Where every entry stands above its part, it holds still.
+  if (s.lay.slots) return v;
   const part = s.T > 6 && s.lit?.[k]?.has;
   // The shackle needs the room above it.
   if (!part?.size || part.size > 48 || s.look === "lock") return v;
@@ -2342,8 +2458,9 @@ function survey() {
         l.x - l.w / 2 - l.out,
         l.foot - l.h - l.fit.rise,
         l.x + l.w / 2 + l.out,
-        l.foot,
+        l.slots ? l.foot - l.h : l.foot,
       ],
+      ...(l.slots ? places(l, b.k) : []),
       [
         l.x - l.w / 2,
         l.foot - l.total,
@@ -2751,7 +2868,7 @@ function lengths() {
     s.top = y;
     if (!old || old.look !== s.look || (fresh && s.look !== "tools")) {
       if (chapter) chapter.to = y;
-      chapter = { from: y, n: 0, wide: s.c.wide };
+      chapter = { from: y, n: 0, wide: LOOK[s.look].wide };
     }
     chapter.n += s.n;
     s.chapter = chapter;
@@ -3987,6 +4104,49 @@ function signpost(now) {
   }
   place_(now, false);
 }
+// Where a job stands above its years, the name is not needed, only the line: from the edge of the card to the top of its steps.
+function stem(n) {
+  const l = goal.s.lay,
+    b = goal.s.boards.find((q) => q.lit.has(n.own[0])),
+    left = l.x - l.w / 2 + b.x,
+    top = l.foot - l.h + b.y,
+    // The oldest ones stand beside their steps, the others above them.
+    over = b.x > Math.min(...goal.s.boards.map((q) => q.x)) + 1,
+    at = (i) => sideAt(i, 3),
+    // High up on the stair the tops are hardly to be seen, but their front is.
+    face = (i) => [3, 5].find((side) => seen(i, side)),
+    // Straight down, where the card is above its part.
+    fits = ([x]) => !over || (x > left + 24 && x < left + b.wide - 24);
+  if (
+    !n.end ||
+    n.zone !== crew.zone ||
+    !seen(...n.end) ||
+    !fits(at(n.end[0]))
+  ) {
+    const [x, y] = [left + b.wide / 2, top];
+    n.zone = crew.zone;
+    n.end =
+      n.own
+        .filter((i) => face(i) && fits(at(i)))
+        .map((i) => [i, Math.hypot(at(i)[0] - x, at(i)[1] - y)])
+        .sort(([, a], [, c]) => a - c)
+        .map(([i]) => [i, face(i)])[0] ?? null;
+  }
+  n.a.classList.toggle("on", !!n.end);
+  if (!n.end) return;
+  const [x, y] = at(n.end[0]),
+    from = over ? [x, top + b.h] : [left + b.wide, top + 20];
+  n.at = from;
+  n.a.style.transform = `translate(${from[0].toFixed(1)}px,${from[1].toFixed(1)}px)`;
+  n.a.style.setProperty(
+    "--long",
+    `${Math.hypot(x - from[0], y - from[1]).toFixed(1)}px`,
+  );
+  n.a.style.setProperty(
+    "--way",
+    `${Math.atan2(y - from[1], x - from[0]).toFixed(3)}rad`,
+  );
+}
 function place_(now, ahead) {
   const D = ahead ? goalV.d : V.d,
     put = [];
@@ -4039,6 +4199,12 @@ function place_(now, ahead) {
       }),
     // Room for the line between a name and its part.
     far = stack ? 16 : 24;
+  for (const { n } of put) n.a.classList.toggle("stem", !!l_.slots);
+  if (l_.slots) {
+    if (!ahead) for (const { n } of put) stem(n);
+    crew.names = topic();
+    return;
+  }
   for (const p of put) {
     const { w, h } = p.n,
       [l, t, R, b] = p.box,
@@ -4233,14 +4399,17 @@ function place_(now, ahead) {
 // The closed entry of a list at this place on the screen. A click opens it.
 const entryAt = (x, y) => {
   const l = goal.s?.lay;
-  if (!l || x < l.x - l.w / 2 - 4 || x > l.x + l.w / 2 + 4) return null;
-  const top = l.foot - l.h;
+  if (!l) return null;
+  const top = l.foot - l.h,
+    left = l.x - l.w / 2;
   return (
     goal.s.boards.find(
       (b) =>
         b.entry &&
         b.on &&
         b.entry.at !== goal.b.k &&
+        x > left + (b.x ?? 0) - 4 &&
+        x < left + (b.x ?? 0) + (b.wide ?? l.w) + 4 &&
         y > top + b.y &&
         y < top + b.y + b.h,
     ) ?? null

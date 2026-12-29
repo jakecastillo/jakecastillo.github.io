@@ -126,6 +126,14 @@ export const park = (b) => {
   });
 };
 const v3 = new T.Vector3();
+// The boards of a step where every entry has a place of its own, as [left, top, right, bottom] on the screen.
+export const places = (lay, k) => {
+  const left = lay.x - lay.w / 2,
+    top = lay.foot - lay.h;
+  return lay.flow[k]
+    .filter((p) => p.w)
+    .map(({ x, y, w, h }) => [left + x, top + y, left + x + w, top + y + h]);
+};
 export class Sign {
   constructor(scene, still) {
     this.still = still;
@@ -269,7 +277,7 @@ export class Sign {
     for (const b of bits)
       if (b.lead) b.el.style.color = k ? this.lay.pale : this.lay.ink;
     for (const b of [...bits, ...boards]) b.on = false;
-    for (const { of: b, x, y, h } of flow[k]) {
+    for (const { of: b, x, y, h, w } of flow[k]) {
       // Measuring takes the large type off again, so only the page itself knows what is set.
       const big = !!this.lay.focus && b.board?.turn === k;
       if (b.board && b.el.classList.contains("big") !== big) {
@@ -279,6 +287,7 @@ export class Sign {
       }
       b.on = true;
       b.x = x;
+      b.wide = w;
       b.to = [y, h];
       if (now || this.still || !b.v) [b.y, b.h] = b.to;
       if (this.still) b.v = 1;
@@ -391,9 +400,15 @@ export class Sign {
         // It swings down on its hinge, a little too far, and back.
         open = 1 + 2.2 * k * k * k + 1.2 * k * k;
       g.visible = b.w > 0.01;
-      g.position.set(0, this.lay.h - b.y, 0);
+      // Where every entry has a place of its own, its board is as wide as that place.
+      const wide = b.wide ?? this.lay.w;
+      g.position.set(
+        ((b.x ?? 0) * 2 + wide - this.lay.w) / 2,
+        this.lay.h - b.y,
+        0,
+      );
       g.rotation.x = (1 - open) * 1.5;
-      m.scale.set(this.lay.w, Math.max(1, b.h), THICK);
+      m.scale.set(wide, Math.max(1, b.h), THICK);
       m.position.set(0, -b.h / 2, 0);
     });
     for (const b of this.lay.bits) {
@@ -461,7 +476,8 @@ export class Sign {
         [left - lay.out, top - lay.fit.rise, left + lay.w + lay.out, top],
       ],
       under = at.filter((p) => p.y >= 0);
-    if (under.length)
+    if (lay.slots) out.push(...places(lay, this.k));
+    else if (under.length)
       out.push([
         left,
         top + Math.min(...under.map((p) => p.y)),
