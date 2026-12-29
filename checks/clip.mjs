@@ -1,10 +1,40 @@
 // No block stands inside another one: in every finished build, and all the way through the movements that follow the scroll. The ways between the builds are checked when they are planned.
 // node checks/clip.mjs [sections]
 import { launch, url, together, warp } from "./page.mjs";
+import { readFileSync } from "node:fs";
+import { rowAt, seats } from "../src/motion.mjs";
 const only = process.argv[2]?.split(","),
   b = await launch(),
   bad = [],
   sum = { moments: 0 };
+// The way from the cube of tools to its seven stacks can stop and turn round anywhere, so all of it is measured.
+{
+  const { grid, home } = JSON.parse(
+      readFileSync(new URL("../src/data/motion.json", import.meta.url)),
+    ),
+    seat = seats(grid, [2, 3, 4, 0, 5, 6, 1]);
+  let least = 9;
+  for (let n = 0; n <= 1000; n++) {
+    const all = grid.map((_, i) => rowAt(i, n / 1000, seat[i]));
+    for (let i = 0; i < 64; i++) {
+      if (all[i][1] < all[i][3] / 2 - 1e-6)
+        bad.push(`toolkit: block ${i} is in the floor at ${n / 10} %`);
+      for (let j = i + 1; j < 64; j++)
+        least = Math.min(
+          least,
+          Math.max(...[0, 1, 2].map((a) => Math.abs(all[i][a] - all[j][a]))) -
+            (all[i][3] + all[j][3]) / 2,
+        );
+    }
+    if (
+      !n &&
+      all.some((p, i) => home[i].some((v, a) => Math.abs(v - p[a]) > 0.01))
+    )
+      bad.push("toolkit: the way to the stacks does not begin at the cube");
+  }
+  if (least < -1e-6)
+    bad.push(`toolkit: blocks touch on their way to the stacks (${least})`);
+}
 const kinds = {
   desktop: { viewport: { width: 1440, height: 860 } },
   phone: {

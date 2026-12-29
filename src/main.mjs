@@ -10,6 +10,8 @@ import {
   FALL,
   aa,
   qm,
+  seats,
+  rowAt,
   cl,
   out,
   sm,
@@ -619,15 +621,23 @@ function measure() {
             330,
             560 + roomy * 160,
           );
+  // On a wide screen the whole toolkit stands in seven stacks.
+  const rows_ = !stack && W >= 1180 && H >= 690;
+  root.classList.toggle("rows", rows_);
   for (const s of secs) {
     s.c = LOOK[s.look];
+    s.rows = rows_ && s.el.id === "toolkit";
     const hero = s.i === 0,
       dark = lum(s.c.g) < 0.2,
       w = Math.round(
-        !stack && (hero || s.el.id === "toolkit")
-          ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
-          : col,
+        s.rows
+          ? (W - 2 * side) * 0.55 - 40
+          : !stack && (hero || s.el.id === "toolkit")
+            ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
+            : col,
       ),
+      // The words beside the heading.
+      beside = s.rows ? Math.round(Math.min((W - 2 * side) * 0.45, 640)) : 0,
       label = s.bits.find((b) => b.label),
       most = small
         ? hero
@@ -648,7 +658,9 @@ function measure() {
       s.copy.style.fontSize = `calc(var(--fs) * ${rem})`;
       for (const b of s.bits)
         b.el.style.width =
-          b.label || b.title ? "auto" : w - (b.board ? 2 * PAD : 0) + "px";
+          b.label || b.title
+            ? "auto"
+            : (beside || w - (b.board ? 2 * PAD : 0)) + "px";
       for (const b of s.bits) b.el.classList.remove("big");
       const m = new Map(s.bits.map((b) => [b, b.el.offsetHeight])),
         facts = s.bits.filter((b) => b.board && !b.board.entry);
@@ -706,12 +718,12 @@ function measure() {
                 ? safe - top - safe * share
                 : safe - (hero ? top : rest) - 40,
               f = fit(
-                s.parts,
+                s.rows ? [s.parts.join(" ")] : s.parts,
                 w + (stack ? 0 : 20),
                 Math.max(
                   20,
                   Math.min(
-                    room - deep - tall - 8,
+                    room - (beside ? 0 : deep) - tall - 8,
                     stack ? safe * 0.26 : safe * (hero ? 0.5 : 0.36),
                   ),
                 ),
@@ -744,6 +756,15 @@ function measure() {
     if (label)
       for (const at of flow)
         at.push({ of: label, x: 0, y: -h.get(label) - 4, h: h.get(label) });
+    // They begin as high as the heading.
+    if (beside) {
+      const up = headHeight(f) + 10;
+      for (const at of flow)
+        for (const p of at)
+          if (!p.of.title)
+            Object.assign(p, { x: w + 40, y: p.y - up, w: beside });
+      depth.forEach((d, k) => (depth[k] = Math.max(0, d - up)));
+    }
     const trim =
         (s.groups.length === 1 && TRIM[s.groups[0]]) ||
         // The letters hang over its edge here and there, so it has to stand out from them.
@@ -762,6 +783,7 @@ function measure() {
         headHeight(f) +
         Math.max(...depth.map((d, k) => (k ? d - shift : d)), 0);
     s.lay = {
+      slots: !!beside,
       w,
       h: total - headHeight(f),
       less,
@@ -787,7 +809,7 @@ function measure() {
       // How far the plank and its posts reach past the words.
       out: small ? side : 4,
       // A landing at the end of the plank next to the build. Robots get on there.
-      bay: stack ? 0 : cl(W * 0.045, 52, 88),
+      bay: stack || beside ? 0 : cl(W * 0.045, 52, 88),
       inner: s.c.right ? -1 : 1,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 20 : 64,
@@ -840,6 +862,12 @@ function measure() {
       s.view = [0.5, (y0 + y1 - 14) / 2 / H, 0.9, (y1 - y0 - 20) / H];
       l.x = W / 2;
       l.base = top + l.total;
+    } else if (s.rows) {
+      const y0 = rest + l.total + 12,
+        y1 = safe - 14;
+      s.view = [0.5, (y0 + y1) / 2 / H, (W - 2 * side) / W, (y1 - y0) / H];
+      l.x = side + l.w / 2;
+      l.base = rest + l.total;
     } else if (s.c.wide) {
       // What stands tall in the middle keeps clear of the words.
       const by = s.c.aside ?? 0;
@@ -865,6 +893,10 @@ function measure() {
     }
     if (s.el.id === "history" && !stack) arrange(s, side);
   }
+  for (const b of shelves) {
+    b.style.transform = b.at = "";
+    if (rows_) [b.wide, b.tall] = [b.offsetWidth, b.offsetHeight];
+  }
   return true;
 }
 
@@ -881,6 +913,8 @@ const S = { T: 0, f: 0, leg: null },
       return Math.max(this.all, this.floors);
     },
   },
+  // How far the cube of tools has become seven stacks.
+  rows = { v: 0 },
   // What the scroll position turns directly: the stage, and how far through its chapter the visitor is.
   hand = { y: 0, u: 0, c: null },
   // How far each block has stepped back in favour of the part the words are about.
@@ -1117,6 +1151,12 @@ function stand() {
     ms = 240;
     animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
   }
+  // The stacks become the cube again.
+  if (rows.v > 0.001) {
+    const long = Math.round(700 * rows.v);
+    ms = Math.max(ms, long + 10);
+    animate(rows, { v: 0, duration: long, ease: "linear" });
+  }
   ms = Math.max(ms, crew.recall());
   return ms;
 }
@@ -1143,13 +1183,21 @@ const spread = (p, { all, floors }) => {
 // The amounts for a section, or for the closed cube.
 const openAs = (s) => {
   const to = { all: 0, floors: 0 };
-  if (s?.apart) to[s.see || "all"] = s.apart;
+  if (s?.apart && !s.rows) to[s.see || "all"] = s.apart;
   return to;
 };
 // Whether the piece of a block still lies next to the cube in this step of the toolkit.
 const waits = (i, T) => order.slice(0, T).includes(grid[i]);
 // What the robots have to walk around in a section: an opened cube takes more room.
+const seat = () =>
+    (seat.at ??= seats(
+      grid,
+      shelves.map((b) => +b.dataset.shelf),
+    )),
+  rowPoses = (u) =>
+    ids.map((i) => [rowAt(i, u, seat()[i]).slice(0, 3), [0, 0, 0, 1]]);
 const posesFor = (s) => {
+  if (s.rows) return rowPoses(1);
   const all = posesAt(Math.round(s.T));
   // Pieces that are not there yet are in nobody's way.
   if (s.groups.length)
@@ -1201,9 +1249,37 @@ const slide = (t, ms, ease = "linear") => {
     },
   });
 };
+// The cube becomes the seven stacks, or a cube again.
+let shelving = false;
+const stacked = () => +!!goal.s?.rows;
+function shelve(to) {
+  const from = rows.v,
+    hold = apart.v > 0.001 ? 240 : 0;
+  if (hold) animate(apart, { ...openAs(null), duration: 230, ease: "inQuad" });
+  sliding = shelving = true;
+  crew.ready = false;
+  const ms = (to ? 1500 : 700) * Math.abs(to - from);
+  crew.plan((u) => rowPoses(from + (to - from) * u), ms / 1000);
+  crew.track = () => (rows.v - from) / (to - from);
+  run = animate(rows, {
+    v: to,
+    duration: ms,
+    delay: hold,
+    ease: "linear",
+    onComplete: () => {
+      rows.v = to;
+      sliding = shelving = false;
+      next();
+    },
+  });
+}
 function next() {
   const a = S.T,
     t = goal.T;
+  if (!still && !a && !t && Math.abs(rows.v - stacked()) > 0.001) {
+    shelve(stacked());
+    return;
+  }
   if (a === t) {
     finish();
     return;
@@ -1639,7 +1715,7 @@ function travel(t) {
   if (S.leg) return;
   if (sliding) {
     run?.pause();
-    sliding = false;
+    sliding = shelving = false;
   }
   next();
 }
@@ -1907,8 +1983,17 @@ function enter(s, k = 0) {
   }
   crew.hands = loose(s);
   if (loose(s)) crew.recall();
-  if (still) Object.assign(apart, openAs(s));
-  else if (s.T === 0 && S.T === 0 && !S.leg && !sliding)
+  if (still) {
+    Object.assign(apart, openAs(s));
+    rows.v = +!!s.rows;
+  } else if (
+    s.T === 0 &&
+    S.T === 0 &&
+    !S.leg &&
+    !sliding &&
+    !s.rows &&
+    rows.v < 0.001
+  )
     animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
 }
 // One ground turns into the next round the colour wheel. Straight across it would go through grey.
@@ -2269,7 +2354,7 @@ function frameFor(
   s,
   turn = null,
   // The map of all pieces fills an upright screen better from higher up.
-  tip = s.tip ?? (stack ? s.c.high : null) ?? s.c.p,
+  tip = (s.rows ? 0.21 : s.tip) ?? (stack ? s.c.high : null) ?? s.c.p,
   room = s.room ?? 1,
 ) {
   const [cx0, cy0, w0, h0] = s.view,
@@ -2290,7 +2375,16 @@ function frameFor(
       const v = show.map((p) => p[a]);
       return (Math.min(...v) + Math.max(...v)) / 2;
     });
-  let y = turn ?? s.turn ?? (stack ? s.c.steep : null) ?? s.c.y;
+  // The seven stacks are seen almost from the front, whatever turn the scroll adds here.
+  const sway =
+    s.rows && !still && s.steps
+      ? turnAt(s.chapter, (s.steps[0].from + s.steps.at(-1).to) / 2)
+      : 0;
+  let y =
+    turn ??
+    (s.rows ? 0.14 - sway : s.turn) ??
+    (stack ? s.c.steep : null) ??
+    s.c.y;
   if (turn === null) y += Math.round((V.y - y) / 6.2832) * 6.2832;
   const v = {
     y,
@@ -2303,7 +2397,7 @@ function frameFor(
     tz: mid[2],
   };
   for (let k = 0; k < 7; k++) {
-    pose(v);
+    pose(v, sway);
     let l = 1e9,
       t = 1e9,
       R = -1e9,
@@ -2320,9 +2414,11 @@ function frameFor(
     if (s.look === "lock") t -= (0.95 * H) / (FOV * v.d);
     // Room for the name of a tool above the pieces.
     if (s.groups.length) t -= small ? 44 : 72;
+    // Or for the names of the groups on their stacks.
+    if (s.rows) t -= 62;
     // The robots need some floor in front of the build.
     {
-      const near = stack ? 4.4 : 5.6,
+      const near = stack ? 4.4 : s.rows ? 3.6 : 5.6,
         [, q] = toPx(
           v3.set(mid[0] + Math.sin(y) * near, 0, mid[2] + Math.cos(y) * near),
         );
@@ -2333,7 +2429,7 @@ function frameFor(
     v.cy += cy - (t + b) / 2 / H;
     // A build across the whole screen passes below the words.
     if (s.c.wide && !stack && k === 6) {
-      pose(v);
+      pose(v, sway);
       const { x, w, base } = s.lay;
       let up = 0,
         end = 0;
@@ -2356,7 +2452,7 @@ function frameFor(
     }
     // Not under the menu, though.
     if (near > 1 && !stack && k === 6) {
-      pose(v);
+      pose(v, sway);
       const high = Math.min(
         ...show.map((p) => {
           const far = cam.position.distanceTo(v3.set(...p));
@@ -2645,6 +2741,8 @@ const slip = (p, q, t) => {
   ];
 };
 const swept = (s) => {
+  // The stacks become a cube again where the cube was, so nobody stands there.
+  if (s.rows) return poses(0);
   const { by } = moving(s) ?? {};
   const all = [...(parting(s) ?? [])].map((i) => {
     const [p, q] = poseAt(M, s.T, i),
@@ -2993,7 +3091,16 @@ function draw(t) {
     }
     survey();
     if (s.T !== goal.T) travel(s.T);
-    else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
+    else if (
+      !still &&
+      !S.leg &&
+      !S.T &&
+      Math.abs(rows.v - +!!s.rows) > 0.001 &&
+      (!sliding || shelving)
+    ) {
+      if (shelving) run?.pause();
+      shelve(+!!s.rows);
+    } else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
       crew.clear();
       crew.settle(posesFor(s), sign, FIGS[S.T - 7], swept(s));
     }
@@ -3068,7 +3175,8 @@ function draw(t) {
       s.el.id === "toolkit" && shelf >= 0 && S.T === goal.T
         ? { has: RACKS[shelf] }
         : null;
-  ajar += (+!!(racks && !l) - ajar) * (still ? 1 : 1 - Math.exp(-dt * 8));
+  ajar +=
+    (+!!(racks && !l && !s.rows) - ajar) * (still ? 1 : 1 - Math.exp(-dt * 8));
   // To tell what is given from what is only assumed, the blocks move apart.
   // As long as the blocks are a cube they show which tools they are.
   const cube_ = (t) => t <= 6,
@@ -3113,6 +3221,9 @@ function draw(t) {
     if (apart.v && S.T < 0.01) {
       spread(pp, apart);
     }
+    let big = 1;
+    if (rows.v && S.T < 0.01 && !(l && S.f))
+      [pp[0], pp[1], pp[2], big] = rowAt(i, rows.v, seat()[i]);
     {
       const part =
         fig && !still && (lit?.has.has(i) || PLAYS[fig]?.has(M.tags[fig]?.[i]))
@@ -3174,12 +3285,13 @@ function draw(t) {
       gone[i] += (none - gone[i]) * (still ? 1 : 1 - Math.exp(-dt * 5));
       // With a group open the others shrink, so that all of its blocks can be seen, also those in the middle.
       shrunk[i] +=
-        (+!!(racks && !l && !racks.has.has(i)) - shrunk[i]) *
+        (+!!(racks && !l && !s.rows && !racks.has.has(i)) - shrunk[i]) *
         (still ? 1 : 1 - Math.exp(-dt * 9));
       data[o + 3] =
         x.sq *
         dip *
         (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
+        big *
         (1 - 0.68 * shrunk[i]);
     }
     if (ajar > 0.001) {
@@ -3190,7 +3302,7 @@ function draw(t) {
       pp[2] *= far;
       data[o + 3] *= 1 - 0.34 * ajar;
     }
-    if (l && !still) {
+    if ((l || shelving) && !still) {
       // On its way past the words a block gets small, so nothing flies behind them.
       const [x_, y_] = toPx(v3.set(pp[0], pp[1], pp[2])),
         e_ = (0.62 * H) / (FOV * V.d);
@@ -3602,6 +3714,7 @@ function draw(t) {
       $("tag").style.transform =
         `translate(${Math.min(mx_ + 18, W - wide - 8)}px,${Math.max(8, my_ - 70)}px)`;
   }
+  if (s.rows && sign.lay === s.lay) caps(s);
   r.render(scene, cam);
   if (!window.ready) {
     window.ready = true;
@@ -3950,6 +4063,26 @@ let shelf = -1,
 const loose = (s) => !s.i || !!s.apart || (s.el.id === "toolkit" && shelf >= 0);
 const RACKS = GROUPS.map((_, k) => new Set(ids.filter((i) => grid[i] === k)));
 const shelves = [...document.querySelectorAll("[data-shelf]")];
+// The name of each group lies on top of its stack.
+function caps({ lay }) {
+  const p = lay.flow[0].find((q) => q.of.el?.matches(".shelf")),
+    x0 = Math.round(lay.x - lay.w / 2 + p.x),
+    y0 = Math.round(lay.foot - lay.h + p.y);
+  for (const b of shelves) {
+    const own = [...RACKS[+b.dataset.shelf]].map((i) => seat()[i]),
+      mid =
+        (Math.min(...own.map(([x]) => x)) + Math.max(...own.map(([x]) => x))) /
+        2,
+      [x, y] = toPx(v3.set(mid, Math.max(...own.map(([, h]) => h)) + 0.5, 0.5)),
+      at = `translate(${Math.round(x - b.wide / 2) - x0}px,${Math.round(y - b.tall - 8) - y0}px)`;
+    if (at !== b.at) b.style.transform = b.at = at;
+  }
+  // It comes when the stack is there, and goes before the stack does.
+  const there = `${+(rows.v > 0.97)}`,
+    { style } = shelves[0].parentElement;
+  if (style.getPropertyValue("--there") !== there)
+    style.setProperty("--there", there);
+}
 const openShelf = (k) => {
   shelf = k;
   if (goal.s) {
@@ -4056,15 +4189,20 @@ function signpost(now) {
   // The signs of the open entry and the blocks with a name are there to be seen: nobody stands in front of them.
   const said = goal.s.lit[goal.b.k]?.has;
   crew.shown =
-    S.T === goal.T && !S.leg && goal.s.look !== "tools"
+    // Nor in front of the lowest row of the stacks.
+    goal.s.rows && rows.v > 0.97
       ? ids
-          .filter(
-            (i) =>
-              (wish[i] >= 0 && said?.has(i)) ||
-              now.some((n) => n.end?.[0] === i),
-          )
-          .map((i) => around(i, (0.3 * H) / (FOV * V.d)))
-      : null;
+          .filter((i) => seat()[i][1] < 1)
+          .map((i) => around(i, (0.4 * H) / (FOV * V.d)))
+      : S.T === goal.T && !S.leg && goal.s.look !== "tools"
+        ? ids
+            .filter(
+              (i) =>
+                (wish[i] >= 0 && said?.has(i)) ||
+                now.some((n) => n.end?.[0] === i),
+            )
+            .map((i) => around(i, (0.3 * H) / (FOV * V.d)))
+        : null;
   // Where the open entry is about nearly all of it, that would leave them nothing to do.
   const part_ = goal.s.lit[goal.b.k]?.has;
   crew.topic = part_?.size < 26 ? part_ : null;
@@ -4756,7 +4894,8 @@ function settleDown() {
   run = null;
   show?.revert?.();
   show = null;
-  kicked = sliding = false;
+  kicked = sliding = shelving = false;
+  rows.v = 0;
   S.leg = null;
   S.f = 0;
   for (const f of fx) f.sq = 1;
@@ -4850,6 +4989,7 @@ function mode() {
     survey();
     crew.reland();
     S.T = goal.T = s.T;
+    rows.v = +!!s.rows;
     crew.arrive();
     crew.place();
     last = performance.now();
@@ -4859,6 +4999,10 @@ function mode() {
   } else {
     crew.offSign(sign);
     goal.s = goal.b.s;
+    if (!sliding && !S.leg && !S.T && !goal.T) {
+      rows.v = +!!goal.s.rows;
+      Object.assign(apart, openAs(goal.s));
+    }
     sign.set(goal.s.lay, 0, goal.b.k);
     survey();
     if (crew.ready) {

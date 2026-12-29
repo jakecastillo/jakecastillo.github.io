@@ -635,11 +635,6 @@ html:not(.live) .shelf,
 .live .row {
   display: none;
 }
-.shelf small {
-  font-size: 1em;
-  font-weight: 500;
-  margin-left: 0.2em;
-}
 /* The square of a closed entry has the colour of its part. Open, the whole entry has it, and the square is filled like the one in the menu. */
 .live .knob::before {
   content: "";
@@ -667,6 +662,19 @@ html:not(.live) .shelf,
 .shelf button[aria-pressed="true"] {
   background: #14141a;
   color: #fffaf0;
+}
+/* On a wide screen every group is a stack, and its button lies on top of it. */
+.live.rows .shelf button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  max-width: 10em;
+  padding: 5px 8px;
+  font-size: 0.78em;
+  line-height: 1.15;
+  opacity: var(--there, 0);
+  transition: opacity 0.2s;
 }
 /* All seven lists lie in the same place, so nothing below moves when another one opens. */
 .shelf p {

@@ -170,3 +170,46 @@ export function directLeg(F, target, r) {
     }),
   };
 }
+
+// The whole toolkit on a wide screen: seven stacks side by side, one for each group, two blocks wide.
+const APART = 3.1,
+  // On the way every block is this small and has a lane of its own, this far from the next.
+  THIN = 0.4,
+  LANE = 0.44,
+  laneOf = (i) => 4 * ((i >> 2) & 3) + (i & 3);
+// Where each block stands in the end, [across, up], with the groups in this order.
+export const seats = (grid, groups) => {
+  const at = [];
+  groups.forEach((g, j) =>
+    grid
+      .map((k, i) => (k === g ? i : -1))
+      .filter((i) => i >= 0)
+      .sort((a, b) => laneOf(a) - laneOf(b) || (a >> 4) - (b >> 4))
+      .forEach((i, k) => {
+        at[i] = [
+          (j - (groups.length - 1) / 2) * APART + (k % 2) - 0.5,
+          (k >> 1) + 0.5,
+        ];
+      }),
+  );
+  return at;
+};
+// The way there, for u from 0 (the cube) to 1 (the stacks), as [x, y, z, size]. The cube thins out into lanes, everybody slides along their lane, climbs to their row and closes up. Nothing can touch, wherever it stops or turns round.
+export const rowAt = (i, u, [X, Y]) => {
+  const x = (i & 3) - 1.5,
+    y = ((i >> 2) & 3) + 0.5,
+    z = (i >> 4) - 1.5,
+    lane = 0.25 + laneOf(i) * LANE,
+    [a, b, c, d] = [
+      [0, 0.25],
+      [0.25, 0.35],
+      [0.6, 0.25],
+      [0.85, 0.15],
+    ].map(([from, long]) => sm((u - from) / long));
+  return [
+    x + (X - x) * b,
+    y + (lane - y) * a + (Y - lane) * c,
+    z * (1 + (LANE - 1) * a) * (1 - d),
+    1 + (THIN - 1) * a + (1 - THIN) * d,
+  ];
+};
