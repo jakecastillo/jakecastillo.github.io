@@ -431,6 +431,8 @@ function timing(s, way) {
       };
   return true;
 }
+// From the plank to the first card: on a wide screen as far as from one card to the next.
+const first = () => (stack ? 14 : 9);
 // Where each piece stands in each step, from the top of the words down.
 function stackUp(s, h) {
   const flow = [],
@@ -459,7 +461,7 @@ function stackUp(s, h) {
       if (k < b.at || k > b.to_) continue;
       if (open?.of !== b.board) shut();
       if (b.board && !open) {
-        y += was ? (was.head ? 8 : was.board ? 9 : 16) : 14;
+        y += was ? (was.head ? 8 : was.board ? 9 : 16) : first();
         at.push((open = { of: b.board, x: 0, y, h: 0 }));
         y += air(b.board);
       } else if (b.board) y += 2;
@@ -604,7 +606,7 @@ function arrange(s, side) {
           new Map(own.map((b) => [b, b.el.offsetHeight])),
         );
       // From the upper edge of the first card.
-      for (const at of flow) for (const p of at) p.y -= 14;
+      for (const at of flow) for (const p of at) p.y -= first();
       return {
         list,
         x,
@@ -614,9 +616,9 @@ function arrange(s, side) {
       };
     }),
     // One group ends before the next one begins, where they stand above each other.
-    tops = [14, 0, 0];
+    tops = [first(), 0, 0];
   tops[2] = H - 34 - rest - head - groups[2].deep;
-  tops[1] = Math.min(tops[2] - 14 - groups[1].deep, 14 + 0.16 * H);
+  tops[1] = Math.min(tops[2] - 14 - groups[1].deep, first() + 0.16 * H);
   tops[2] = Math.min(tops[2], tops[1] + groups[1].deep + 14 + 0.02 * H);
   const base = rest + head,
     cards = groups.map(({ x, w, deep }, n) => [
@@ -840,14 +842,16 @@ function measure() {
                 },
               );
             if (f.size < Math.min(least, most)) continue;
-            // The topic stands on the plank, clear of the tails of the letters above it.
+            // The topic stands on the plank, clear of the tails of the letters above it. On a wide screen all planks with a topic are equally high, whether there are tails or not.
             f.rise =
               tall +
-              (/[gjpqy,]/.test(f.lines.at(-1))
-                ? f.size * 0.28
-                : tall
-                  ? 4
-                  : f.size * 0.12);
+              (tall && !stack && !hero
+                ? most * 0.28
+                : /[gjpqy,]/.test(f.lines.at(-1))
+                  ? f.size * 0.28
+                  : tall
+                    ? 4
+                    : f.size * 0.12);
             found = { rem, way, flow, depth, f, h };
           }
         if (found) break;
@@ -2550,9 +2554,9 @@ function frameFor(
           e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
         end = Math.max(end, q + e);
         if (a - e < x + w / 2 + s.lay.out)
-          up = Math.max(up, base + 18 - (q - e));
+          up = Math.max(up, base + 14 - (q - e));
       }
-      const free = H - (bar || 24) - end;
+      const free = H - (bar || 14) - end;
       // In a low window it starts further to the right and is smaller.
       if (up > free && s.view[2] > 0.5) {
         // In small steps, so that it loses no more than it has to: for every size it is moved into the margin on the other side first.
