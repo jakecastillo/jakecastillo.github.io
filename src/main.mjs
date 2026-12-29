@@ -585,8 +585,9 @@ function part(s, side) {
     [x1, w1] = own[1],
     title = bits.find((q) => q.board === boards[1] && q.head).el;
   // Closed, the second card is only as wide as its title and stands over the middle of its tower.
+  // While its section is not shown the title is scaled down to almost nothing, and only offsetWidth does not care.
   title.style.width = "max-content";
-  const shut = Math.ceil(title.getBoundingClientRect().width) + 2 * PAD;
+  const shut = title.offsetWidth + 1 + 2 * PAD;
   title.style.width = shut - 2 * PAD + "px";
   pose(frameFor(s), (turns[0] + turns.at(-1)) / 2);
   const tower = posesFor(s)

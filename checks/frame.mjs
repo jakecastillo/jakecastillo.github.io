@@ -42,6 +42,19 @@ await Promise.all(
       bad.push(`${screen}: the plain page instead of the scene`);
       return p.close();
     }
+    // No title or text is clearly wider than the room it was given. Measured twice, as after turning a phone.
+    for (const again of [false, true]) {
+      if (again) {
+        await p.evaluate(() => dispatchEvent(new Event("resize")));
+        await p.waitForTimeout(600);
+      }
+      for (const text of await p.evaluate(() =>
+        [...document.querySelectorAll("section :is(h3, p)")]
+          .filter((e) => e.offsetWidth && e.scrollWidth > e.offsetWidth * 1.1)
+          .map((e) => e.textContent.trim().slice(0, 30)),
+      ))
+        bad.push(`${screen}: "${text}" is wider than its place`);
+    }
     // The stage turns with the scroll, so both ends of a section have to fit.
     const ends = await p.evaluate(
       (one) =>
