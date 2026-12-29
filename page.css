@@ -332,7 +332,7 @@ html:not(.live) #snd {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 15px;
-  max-width: min(72vw, 1040px);
+  max-width: min(78vw, 1040px);
   font-size: 0.97em;
 }
 #marks[hidden] {
@@ -396,7 +396,7 @@ header #marks .was {
 /* On wide screens it stands apart from the topics, and its arrow comes last. */
 @media (min-width: 761px) {
   header #marks .then {
-    margin-left: 14px;
+    margin-left: calc(14px + var(--rest, 0px));
   }
   header #marks .then i {
     order: 1;
@@ -416,6 +416,49 @@ header #marks .then i {
 header #marks .then i::before {
   content: "→";
   font-style: normal;
+}
+/* The settings stand back behind the chapters. */
+@media (min-width: 1001px) {
+  #plain,
+  #snd {
+    font-weight: 400;
+  }
+}
+/* Where the row stands under the chapters, the present topic is a tab like its chapter, and the others are lighter. */
+@media (min-width: 1101px) {
+  .live header #marks a:not(.then) {
+    font-weight: 400;
+  }
+  /* The room for the heavier type is always there, so nothing moves. */
+  #marks a > span::after {
+    content: attr(data-name);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 650;
+  }
+  .live header #marks a[aria-current] {
+    margin: 0 -8px;
+    padding-inline: 8px;
+    font-weight: 650;
+    color: var(--g);
+    background: linear-gradient(var(--t) 0 0) 0 2px / 100% calc(100% - 10px)
+      no-repeat;
+  }
+  .live #marks a[aria-current] b {
+    color: var(--t);
+  }
+  /* The way on fills during the last step, before it happens. */
+  .live #marks .then::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 1px;
+    height: 3px;
+    background: currentColor;
+    transform-origin: 0 0;
+    transform: scaleX(var(--to, 0));
+  }
 }
 
 /* The title of an entry is a button, so the keyboard gets there, too. */
@@ -849,6 +892,28 @@ html.live {
   background: var(--t);
   transform-origin: 0 0;
   transform: scaleX(var(--far, 0));
+}
+/* On a wide screen it has five parts: the beginning, and the four chapters before the last. */
+@media (min-width: 1101px) {
+  .live header::after {
+    transform: none;
+    background:
+      linear-gradient(var(--t) 0 0) 0 0 / calc(var(--far, 0) * 100%) 100%
+        no-repeat,
+      color-mix(in srgb, var(--t) 22%, transparent);
+    mask: linear-gradient(
+      90deg,
+      #000 calc(var(--c0) * 100% - 3px),
+      #0000 0 calc(var(--c0) * 100% + 3px),
+      #000 0 calc(var(--c1) * 100% - 3px),
+      #0000 0 calc(var(--c1) * 100% + 3px),
+      #000 0 calc(var(--c2) * 100% - 3px),
+      #0000 0 calc(var(--c2) * 100% + 3px),
+      #000 0 calc(var(--c3) * 100% - 3px),
+      #0000 0 calc(var(--c3) * 100% + 3px),
+      #000 0
+    );
+  }
 }
 .live header {
   position: fixed;

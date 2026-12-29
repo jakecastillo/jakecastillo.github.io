@@ -147,6 +147,60 @@ const jobs = {
       "the scene cannot be switched on again after an error",
     );
   },
+  // The link at the end of the row says where it leads, and leads to what comes next. The row stays on one line, and its topics stay where they are.
+  async next() {
+    for (const width of [1440, 1180, 1102, 1024]) {
+      const p = await open({ viewport: { width, height: 800 } }),
+        ids = (await p.evaluate(() => test.ids())).slice(1, -1),
+        rows = {};
+      for (const i of ids) {
+        await go(p, i);
+        const row = await p.evaluate(() => {
+          const all = [...document.querySelectorAll("#marks a:not(.was)")].map(
+            (a) => {
+              const r = a.querySelector("span, em").getBoundingClientRect();
+              return [Math.round(r.left), Math.round(r.top)];
+            },
+          );
+          return {
+            lines: new Set(all.map(([, y]) => y)).size,
+            at: all.slice(0, -1).join(" "),
+            key: document.querySelector("#panel nav [aria-current]").hash,
+          };
+        });
+        need(row.lines === 1, `${width} px, ${i}: the row of topics breaks`);
+        // Below 1100 px it slides.
+        if (width > 1100)
+          need(
+            (rows[row.key] ??= row.at) === row.at,
+            `${width} px, ${i}: the topics in the row move`,
+          );
+        if (width !== 1440) continue;
+        const says = (await p.locator("#marks .then").innerText())
+          .replace(/^\s*Next:\s*/, "")
+          .trim();
+        await p.locator("#marks .then").click();
+        await p.waitForTimeout(400);
+        const [to, names] = await p.evaluate(() => {
+          const h = test.here().el.querySelector("h1,h2"),
+            tab = [
+              "#marks [aria-current] > span",
+              "#panel nav [aria-current]",
+            ].map((q) => document.querySelector(q)?.textContent);
+          return [test.id(), [h.textContent.trim(), ...tab]];
+        });
+        need(
+          to === ids.concat("contact")[ids.indexOf(i) + 1],
+          `"Next: ${says}" in ${i} leads to ${to}`,
+        );
+        need(
+          names.includes(says),
+          `"Next: ${says}" in ${i} leads to "${names[0]}"`,
+        );
+      }
+      await p.context().close();
+    }
+  },
   async hands() {
     const p = await open(desk);
     // Text only in the middle of a rebuild must not leave anybody with empty hands in the air.

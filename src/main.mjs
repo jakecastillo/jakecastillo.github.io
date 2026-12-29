@@ -2220,7 +2220,32 @@ const TOPICS = {
     ["Cars", "cars"],
   ],
 };
-let marked = "";
+let marked = "",
+  // The width of the window the row was measured in, whether it has the short names, and the longest link at its end.
+  rowed = 0,
+  brief = false,
+  rest = 0;
+// Where the link at the end of the row can lead: to each topic but the first, and after the last one to the next chapter. A phone has the next topic in its row already.
+const onward = (chapter) => {
+  const then =
+    Object.values(links)[Object.keys(links).indexOf(chapter) + 1] ?? null;
+  return [
+    ...(small ? [] : (TOPICS[chapter] ?? []).slice(1)),
+    then && [then.textContent, then.hash.slice(1)],
+  ].filter(Boolean);
+};
+// The names in the row, and which topic comes next. Each name keeps the room it needs as the present one.
+function names_(list, end, next) {
+  const say = ([name, , short]) => (brief && short ? short : name);
+  list.forEach((t, n) => {
+    const e = $("marks").children[n + 1].querySelector("span");
+    e.textContent = e.dataset.name = say(t);
+  });
+  if (!end) return 0;
+  end.hash = next[1];
+  end.lastChild.data = say(next);
+  return end.getBoundingClientRect().width;
+}
 // A small block for every topic of this chapter. The present one is filled, says its name and shows its steps.
 function marks(s, k, chapter) {
   const box = $("marks"),
@@ -2233,7 +2258,8 @@ function marks(s, k, chapter) {
     marked = "";
     return;
   }
-  if (marked !== chapter) {
+  const fresh = marked !== chapter;
+  if (fresh) {
     marked = chapter;
     box.replaceChildren(
       ...list.map(([name, id]) => {
@@ -2278,12 +2304,31 @@ function marks(s, k, chapter) {
       box.append(a);
     }
   }
-  list.forEach(([name, id, short], n) => {
+  const end = box.querySelector(".then"),
+    ways = onward(chapter),
+    at_ = small ? 0 : list.findIndex(([, id]) => id === s.el.id);
+  if (fresh || rowed !== W) {
+    rowed = W;
+    // On one line, whatever comes next: with the short names, where it has to be, and on a phone always.
+    for (brief of stack ? [true] : [false, true]) {
+      box.style.setProperty("--rest", "0px");
+      const all = ways.map((to) => names_(list, end, to));
+      rest = Math.max(0, ...all);
+      if (end) names_(list, end, ways[all.indexOf(rest)]);
+      if (
+        box.lastChild.offsetTop - box.children[1].offsetTop < 4 &&
+        box.scrollWidth <= box.clientWidth + 1
+      )
+        break;
+    }
+  }
+  // The link at the end has the room of the longest one, so that the topics stay where they are.
+  const own = names_(list, end, ways[at_]);
+  box.style.setProperty("--rest", `${rest - own}px`);
+  list.forEach(([, id], n) => {
     // The first one is the way back.
     const a = box.children[n + 1],
       on = id === s.el.id;
-    // On a phone the names have less room.
-    a.querySelector("span").textContent = stack && short ? short : name;
     if (on) a.setAttribute("aria-current", "true");
     else a.removeAttribute("aria-current");
     a.querySelector("b")?.remove();
@@ -2370,7 +2415,8 @@ function progress() {
 }
 // Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
 let pressed = false;
-let filled = "";
+let filled = "",
+  onto = "";
 function fill({ s, k, from, to }) {
   const b = s.boards.findLast((q) => q.entry && q.on && q.entry.at === k),
     l = s.lay;
@@ -2392,6 +2438,10 @@ function fill({ s, k, from, to }) {
     is = `opacity:1;color:${l.ink};width:${l.w + 2 * l.out}px;transform:translate(${(l.x - l.w / 2 - l.out).toFixed(1)}px,${(l.foot - l.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
   }
   if (is !== filled) $("fill").style.cssText = filled = is;
+  // On the last step of a topic the way to the next one fills as well.
+  const on =
+    k === s.n - 1 ? cl((scrollY - from) / (to - from), 0, 1).toFixed(3) : "0";
+  if (on !== onto) $("marks").style.setProperty("--to", (onto = on));
 }
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
 let gk = "";
@@ -3157,6 +3207,17 @@ function lengths() {
     s.el.style.height = ((s.end - s.top) / H) * 100 + "lvh";
   });
   chapter.to = y;
+  // The line at the bottom has a gap wherever a chapter begins. The last one is its end.
+  Object.keys(links)
+    .slice(0, -1)
+    .forEach((id, n) =>
+      document
+        .querySelector("header")
+        .style.setProperty(
+          `--c${n}`,
+          (secs.find((s) => s.el.id === id).top / secs.at(-1).top).toFixed(4),
+        ),
+    );
   // The page ends exactly where the last step does.
   secs.at(-1).el.style.height =
     ((secs.at(-1).end - secs.at(-1).top) / H) * 100 + 100 + "lvh";
@@ -5285,6 +5346,7 @@ function mode() {
       Object.assign(apart, openAs(goal.s));
     }
     sign.set(goal.s.lay, 0, goal.b.k);
+    if (marked) marks(goal.s, goal.b.k, marked);
     survey();
     if (crew.ready) {
       crew.clear();
