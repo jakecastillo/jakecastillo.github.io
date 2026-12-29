@@ -72,7 +72,7 @@ node checks/all.mjs load story    # only these
 | `checks/crew.mjs`  | Robots stay in view and off the words, carried blocks touch nothing in the finished build, and robots work together |
 | `checks/clear.mjs` | Between two sections nobody is in front of words either, in no frame, and never more than one is under the floor    |
 | `checks/stay.mjs`  | Half an hour of long stays on a sped-up clock: robots finish what they start, nobody gets stuck, no block jumps     |
-| `checks/frame.mjs` | Every build fits its part of five different screens                                                                 |
+| `checks/frame.mjs` | Every build fits its part of seven different screens                                                                |
 | `checks/read.mjs`  | Every piece of text has a contrast of at least 4.5:1 with the pixels behind it, also while blocks fly               |
 | `checks/speed.mjs` | Frame times on a computer, and on a phone slowed down four times. Run it on its own                                 |
 | `checks/other.mjs` | The page in Firefox and in WebKit, the engine of Safari: starts, shows words and builds, opens the menu, no errors  |

@@ -467,7 +467,7 @@ const jobs = {
       "not exactly one entry says it is open",
     );
   },
-  // The ring on the present chapter's tab has to stand out from every ground, in the pixels and not only in the styles.
+  // The rings on the tabs of the present chapter and the present topic have to stand out from every ground, in the pixels and not only in the styles.
   async ring() {
     const p = await open(desk),
       grounds = new Set();
@@ -476,48 +476,59 @@ const jobs = {
     )) {
       await go(p, i);
       await p.keyboard.press("Shift");
-      const at = await p.evaluate(() => {
-        const e =
-          document.querySelector("#panel nav a[aria-current]") ??
-          document.querySelector("#panel nav a");
-        e.focus({ preventScroll: true });
-        const r = e.getBoundingClientRect();
-        return { x: r.left - 9, y: r.top + r.height / 2 - 3, t: e.textContent };
-      });
-      const png = await p.screenshot({
-        clip: { x: at.x, y: at.y, width: 9, height: 6 },
-      });
-      const [best, ground] = await p.evaluate(async (png) => {
-        const im = await createImageBitmap(
-            await (await fetch("data:image/png;base64," + png)).blob(),
-          ),
-          g = new OffscreenCanvas(9, 6).getContext("2d");
-        g.drawImage(im, 0, 0, 9, 6);
-        const at = (x) => {
-          const f = (v) =>
-              (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-            d = g.getImageData(x, 3, 1, 1).data;
+      for (const tab of [
+        "#panel nav a[aria-current]",
+        "#marks [aria-current]",
+      ]) {
+        const at = await p.evaluate((tab) => {
+          const e =
+            document.querySelector(tab) ??
+            document.querySelector("#panel nav a");
+          e.focus({ preventScroll: true });
+          const r = e.getBoundingClientRect();
+          return {
+            x: r.left - 9,
+            y: r.top + r.height / 2 - 3,
+            t: e.textContent,
+          };
+        }, tab);
+        const png = await p.screenshot({
+          clip: { x: at.x, y: at.y, width: 9, height: 6 },
+        });
+        const [best, ground] = await p.evaluate(async (png) => {
+          const im = await createImageBitmap(
+              await (await fetch("data:image/png;base64," + png)).blob(),
+            ),
+            g = new OffscreenCanvas(9, 6).getContext("2d");
+          g.drawImage(im, 0, 0, 9, 6);
+          const at = (x) => {
+            const f = (v) =>
+                (v /= 255) <= 0.03928
+                  ? v / 12.92
+                  : ((v + 0.055) / 1.055) ** 2.4,
+              d = g.getImageData(x, 3, 1, 1).data;
+            return [
+              0.2126 * f(d[0]) + 0.7152 * f(d[1]) + 0.0722 * f(d[2]),
+              [...d].slice(0, 3).join(),
+            ];
+          };
+          const [G, name] = at(0);
           return [
-            0.2126 * f(d[0]) + 0.7152 * f(d[1]) + 0.0722 * f(d[2]),
-            [...d].slice(0, 3).join(),
+            Math.max(
+              ...[3, 4, 5].map((x) => {
+                const [v] = at(x);
+                return (Math.max(v, G) + 0.05) / (Math.min(v, G) + 0.05);
+              }),
+            ),
+            name,
           ];
-        };
-        const [G, name] = at(0);
-        return [
-          Math.max(
-            ...[3, 4, 5].map((x) => {
-              const [v] = at(x);
-              return (Math.max(v, G) + 0.05) / (Math.min(v, G) + 0.05);
-            }),
-          ),
-          name,
-        ];
-      }, png.toString("base64"));
-      grounds.add(ground);
-      need(
-        best >= 3,
-        `the focus ring around "${at.t}" at ${i} is hard to see (contrast ${best.toFixed(1)})`,
-      );
+        }, png.toString("base64"));
+        grounds.add(ground);
+        need(
+          best >= 3,
+          `the focus ring around "${at.t}" at ${i} is hard to see (contrast ${best.toFixed(1)})`,
+        );
+      }
     }
     console.log(`ring: looked at on ${grounds.size} grounds`);
   },

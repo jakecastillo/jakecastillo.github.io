@@ -443,6 +443,8 @@ function timing(s, way) {
       };
   return true;
 }
+// From the plank to the first card: on a wide screen as far as from one card to the next.
+const first = () => (stack ? 14 : 9);
 // Where each piece stands in each step, from the top of the words down.
 function stackUp(s, h) {
   const flow = [],
@@ -471,7 +473,7 @@ function stackUp(s, h) {
       if (k < b.at || k > b.to_) continue;
       if (open?.of !== b.board) shut();
       if (b.board && !open) {
-        y += was ? (was.head ? 8 : was.board ? 9 : 16) : 14;
+        y += was ? (was.head ? 8 : was.board ? 9 : 16) : first();
         at.push((open = { of: b.board, x: 0, y, h: 0 }));
         y += air(b.board);
       } else if (b.board) y += 2;
@@ -490,6 +492,20 @@ function stackUp(s, h) {
   }
   return { flow, deep, depth };
 }
+// A note without words is the line from a card to its part.
+const line = (n) => !n.a.textContent;
+// Whether all blocks stay clear of these cards, each [left, top, right, bottom], however far the stage is turned.
+const clearOf = (s, v, turns, cards) =>
+  turns.every((turn) => {
+    pose(v, turn);
+    return posesFor(s).every(([p]) => {
+      const [x, y] = toPx(v3.set(...p)),
+        e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
+      return cards.every(
+        ([a, b, c, d]) => x + e < a || x - e > c || y + e < b || y - e > d,
+      );
+    });
+  });
 // On a wide screen the second entry of Delivery stands on the other side of the gate, above the tower it is about. Where it would come too near to a block, the entries stay below each other.
 function part(s, side) {
   const l = s.lay,
@@ -500,9 +516,14 @@ function part(s, side) {
     turns = still
       ? [0]
       : [0, s.n / 2, s.n].map((n) => (n - kin / 2) * STEP * WIDE),
-    set = (b, w) => {
+    // The card at the right is narrower and has a smaller type, so that it stays clear of the gate.
+    set = (b, w, type = "") => {
       for (const q of bits)
-        if (q.board === b) q.el.style.width = w - 2 * PAD + "px";
+        if (q.board === b)
+          Object.assign(q.el.style, {
+            width: w - 2 * PAD + "px",
+            fontSize: type,
+          });
     },
     // From the edge of the screen to the gate, wherever the stage stands.
     room = (v) => {
@@ -517,71 +538,78 @@ function part(s, side) {
           }
       }
       return W - side - x0 - 24;
-    },
-    clear_ = (v, a, b) =>
-      turns.every((turn) => {
-        pose(v, turn);
-        return posesFor(s).every(([p]) => {
-          const [x, y] = toPx(v3.set(...p)),
-            e = (0.6 * H) / (FOV * cam.position.distanceTo(v3.set(...p))) + 12;
-          return x + e < a || y - e > b;
-        });
-      });
+    };
   if (!s.slim || boards.length !== 2 || W < 1180) return;
   s.c = { ...s.c, wide: false };
   const own = [
-    [0, l.w],
-    [0, 0],
-  ];
+      [0, l.w],
+      [0, 0],
+    ],
+    // The words of a card at its width, and the place it takes on the screen.
+    lay = (n) => {
+      const mine = bits.filter((q) => q.board === boards[n]),
+        [x, w] = own[n];
+      set(boards[n], w, n ? "0.91em" : "");
+      const { flow } = stackUp(
+          { ...s, bits: mine },
+          new Map(mine.map((q) => [q, q.el.offsetHeight])),
+        ),
+        deep = Math.max(...flow.flat().map((p) => p.y + p.h));
+      return { flow, deep, box: [side + x, base, side + x + w, base + deep] };
+    },
+    one = lay(0);
   let done = null;
-  for (let size = 1; size > 0.8 && !done; size -= 0.03) {
+  // As large as possible, and then as far to the left as the first card allows.
+  for (let n = 0; n < 98 && !done; n++) {
+    const size = 1 - 0.015 * Math.floor(n / 7);
     s.view = [
-      0.55,
+      0.55 + 0.008 * (n % 7),
       (safe - 8 - (safe - 200) * 0.5 * size) / H,
       0.84 * size,
       ((safe - 200) / H) * size,
     ];
-    const v = frameFor(s),
-      w = Math.floor(Math.min(room(v), 440));
+    const v = frameFor(s);
+    if (!clearOf(s, v, turns, [one.box])) continue;
+    const w = Math.floor(Math.min(room(v), 440));
     if (w < 330) continue;
     own[1] = [W - 2 * side - w, w];
-    const flows = boards.map((b, n) => {
-      set(b, own[n][1]);
-      const mine = bits.filter((q) => q.board === b),
-        { flow } = stackUp(
-          { ...s, bits: mine },
-          new Map(mine.map((q) => [q, q.el.offsetHeight])),
-        );
-      return flow;
-    });
-    const deep = Math.max(...flows.flat(2).map((p) => p.y + p.h));
-    if (
-      clear_(
-        v,
-        W - side - w,
-        base + Math.max(...flows[1].flat().map((p) => p.y + p.h)),
-      )
-    )
-      done = { flows, deep };
+    const two = lay(1);
+    if (clearOf(s, v, turns, [two.box])) done = [one, two];
   }
   if (!done) {
     [s.c, s.view] = was;
     for (const b of boards) set(b, l.w);
     return;
   }
+  const deep = Math.max(...done.map((c) => c.deep)),
+    [x1, w1] = own[1],
+    title = bits.find((q) => q.board === boards[1] && q.head).el;
+  // Closed, the second card is only as wide as its title and stands over the middle of its tower.
+  title.style.width = "max-content";
+  const shut = Math.ceil(title.getBoundingClientRect().width) + 2 * PAD;
+  title.style.width = shut - 2 * PAD + "px";
+  pose(frameFor(s), (turns[0] + turns.at(-1)) / 2);
+  const tower = posesFor(s)
+      .filter((_, i) => M.tags.gate[i] === "monitor")
+      .map(([p]) => toPx(v3.set(...p))[0]),
+    mid = (Math.min(...tower) + Math.max(...tower)) / 2 - side,
+    place = (n, k) =>
+      n && boards[1].turn !== k
+        ? [cl(mid - shut / 2, x1, x1 + w1 - shut), shut]
+        : own[n];
   Object.assign(l, {
     slots: true,
-    stems: (n) => boards[1].lit.has(n.own[0]),
-    h: done.deep,
-    total: l.total - l.h + done.deep,
-    base: base + done.deep,
+    stems: line,
+    h: deep,
+    total: l.total - l.h + deep,
+    base: base + deep,
     flow: l.flow.map((at, k) => [
       ...at.filter((p) => p.of.title || p.of.label),
-      ...done.flows.flatMap((flow, n) =>
+      ...done.flatMap(({ flow }, n) =>
         flow[k].map((p) => ({
           ...p,
-          x: p.x + own[n][0],
-          ...(p.of === boards[n] && { w: own[n][1] }),
+          x: p.x + place(n, k)[0],
+          ...(p.of === boards[n] && { w: place(n, k)[1] }),
         })),
       ),
     ]),
@@ -616,7 +644,7 @@ function arrange(s, side) {
           new Map(own.map((b) => [b, b.el.offsetHeight])),
         );
       // From the upper edge of the first card.
-      for (const at of flow) for (const p of at) p.y -= 14;
+      for (const at of flow) for (const p of at) p.y -= first();
       return {
         list,
         x,
@@ -626,9 +654,9 @@ function arrange(s, side) {
       };
     }),
     // One group ends before the next one begins, where they stand above each other.
-    tops = [14, 0, 0];
+    tops = [first(), 0, 0];
   tops[2] = H - 34 - rest - head - groups[2].deep;
-  tops[1] = Math.min(tops[2] - 14 - groups[1].deep, 14 + 0.16 * H);
+  tops[1] = Math.min(tops[2] - 14 - groups[1].deep, first() + 0.16 * H);
   tops[2] = Math.min(tops[2], tops[1] + groups[1].deep + 14 + 0.02 * H);
   const base = rest + head,
     cards = groups.map(({ x, w, deep }, n) => [
@@ -688,7 +716,6 @@ function arrange(s, side) {
     total: head + deep,
     x: x0 + wide / 2,
     base: base + deep,
-    inner: -1,
     flow: l.flow.map((at, k) => [
       ...at.filter((p) => p.of.title),
       ...groups.flatMap((g, n) =>
@@ -750,6 +777,14 @@ function measure() {
             ? cl(W * (hero ? 0.42 : 0.45), 330, 640 + roomy * 160)
             : col,
       ),
+      // The plank reaches a little further than the longest heading: there a robot can get on. The cards are as long as the plank. The stair of the jobs climbs right beside its list and needs that room itself.
+      long =
+        w +
+        (stack || s.rows || s.el.id === "history"
+          ? 0
+          : Math.round(cl(W * 0.045, 52, 88))),
+      // Only the lines of the first screen stay as short as they are while the page loads.
+      text = hero ? w : long,
       // The words beside the heading.
       beside = s.rows ? Math.round(Math.min((W - 2 * side) * 0.45, 640)) : 0,
       label = s.bits.find((b) => b.label),
@@ -774,8 +809,11 @@ function measure() {
         b.el.style.width =
           b.label || b.title
             ? "auto"
-            : (beside || w - (b.board ? 2 * PAD : 0)) + "px";
-      for (const b of s.bits) b.el.classList.remove("big");
+            : (beside || text - (b.board ? 2 * PAD : 0)) + "px";
+      for (const b of s.bits) {
+        b.el.classList.remove("big");
+        b.el.style.fontSize = "";
+      }
       const m = new Map(s.bits.map((b) => [b, b.el.offsetHeight])),
         facts = s.bits.filter((b) => b.board && !b.board.entry);
       // The same fact in the large type of its moment.
@@ -849,14 +887,16 @@ function measure() {
                 },
               );
             if (f.size < Math.min(least, most)) continue;
-            // The topic stands on the plank, clear of the tails of the letters above it.
+            // The topic stands on the plank, clear of the tails of the letters above it. On a wide screen all planks with a topic are equally high, whether there are tails or not.
             f.rise =
               tall +
-              (/[gjpqy,]/.test(f.lines.at(-1))
-                ? f.size * 0.28
-                : tall
-                  ? 4
-                  : f.size * 0.12);
+              (tall && !stack && !hero
+                ? most * 0.28
+                : /[gjpqy,]/.test(f.lines.at(-1))
+                  ? f.size * 0.28
+                  : tall
+                    ? 4
+                    : f.size * 0.12);
             found = { rem, way, flow, depth, f, h };
           }
         if (found) break;
@@ -903,7 +943,7 @@ function measure() {
         Math.max(...depth.map((d, k) => (k ? d - shift : d)), 0);
     s.lay = {
       slots: !!beside,
-      w,
+      w: long,
       h: total - headHeight(f),
       less,
       shift,
@@ -927,9 +967,8 @@ function measure() {
       night: s.look === "arcade",
       // How far the plank and its posts reach past the words.
       out: small ? side : 4,
-      // A landing at the end of the plank next to the build. Robots get on there.
-      bay: stack || beside ? 0 : cl(W * 0.045, 52, 88),
-      inner: s.c.right ? -1 : 1,
+      // Where robots cannot get on at its right end, they come along the plank from the edge of the screen.
+      edge: stack || !!beside,
       // On phones the header is right above, so letters drop in from just over their line.
       fall: small ? 20 : 64,
       trim,
@@ -966,6 +1005,7 @@ function measure() {
   }
   // The build gets what is left of the screen, the same in every section that shows it.
   for (const s of secs) {
+    s.tight = false;
     const l = s.lay,
       kin = secs.filter(
         (q) =>
@@ -994,7 +1034,7 @@ function measure() {
       l.x = side + l.w / 2;
       l.base = rest + l.total;
     } else {
-      const wide = Math.max(l.w + l.out + l.bay, ...l.fit.w),
+      const wide = Math.max(l.w + l.out, ...l.fit.w),
         left = !s.c.right,
         x0 = left ? side + wide + 14 : 16,
         x1 = left ? W - 16 : W - side - wide - 14;
@@ -2269,7 +2309,32 @@ const TOPICS = {
     ["Cars", "cars"],
   ],
 };
-let marked = "";
+let marked = "",
+  // The width of the window the row was measured in, whether it has the short names, and the longest link at its end.
+  rowed = 0,
+  brief = false,
+  rest = 0;
+// Where the link at the end of the row can lead: to each topic but the first, and after the last one to the next chapter. A phone has the next topic in its row already.
+const onward = (chapter) => {
+  const then =
+    Object.values(links)[Object.keys(links).indexOf(chapter) + 1] ?? null;
+  return [
+    ...(small ? [] : (TOPICS[chapter] ?? []).slice(1)),
+    then && [then.textContent, then.hash.slice(1)],
+  ].filter(Boolean);
+};
+// The names in the row, and which topic comes next. Each name keeps the room it needs as the present one.
+function names_(list, end, next) {
+  const say = ([name, , short]) => (brief && short ? short : name);
+  list.forEach((t, n) => {
+    const e = $("marks").children[n + 1].querySelector("span");
+    e.textContent = e.dataset.name = say(t);
+  });
+  if (!end) return 0;
+  end.hash = next[1];
+  end.lastChild.data = say(next);
+  return end.getBoundingClientRect().width;
+}
 // A small block for every topic of this chapter. The present one is filled, says its name and shows its steps.
 function marks(s, k, chapter) {
   const box = $("marks"),
@@ -2282,7 +2347,8 @@ function marks(s, k, chapter) {
     marked = "";
     return;
   }
-  if (marked !== chapter) {
+  const fresh = marked !== chapter;
+  if (fresh) {
     marked = chapter;
     box.replaceChildren(
       ...list.map(([name, id]) => {
@@ -2327,12 +2393,31 @@ function marks(s, k, chapter) {
       box.append(a);
     }
   }
-  list.forEach(([name, id, short], n) => {
+  const end = box.querySelector(".then"),
+    ways = onward(chapter),
+    at_ = small ? 0 : list.findIndex(([, id]) => id === s.el.id);
+  if (fresh || rowed !== W) {
+    rowed = W;
+    // On one line, whatever comes next: with the short names, where it has to be, and on a phone always.
+    for (brief of stack ? [true] : [false, true]) {
+      box.style.setProperty("--rest", "0px");
+      const all = ways.map((to) => names_(list, end, to));
+      rest = Math.max(0, ...all);
+      if (end) names_(list, end, ways[all.indexOf(rest)]);
+      if (
+        box.lastChild.offsetTop - box.children[1].offsetTop < 4 &&
+        box.scrollWidth <= box.clientWidth + 1
+      )
+        break;
+    }
+  }
+  // The link at the end has the room of the longest one, so that the topics stay where they are.
+  const own = names_(list, end, ways[at_]);
+  box.style.setProperty("--rest", `${rest - own}px`);
+  list.forEach(([, id], n) => {
     // The first one is the way back.
     const a = box.children[n + 1],
       on = id === s.el.id;
-    // On a phone the names have less room.
-    a.querySelector("span").textContent = stack && short ? short : name;
     if (on) a.setAttribute("aria-current", "true");
     else a.removeAttribute("aria-current");
     a.querySelector("b")?.remove();
@@ -2419,7 +2504,8 @@ function progress() {
 }
 // Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
 let pressed = false;
-let filled = "";
+let filled = "",
+  onto = "";
 function fill({ s, k, from, to }) {
   const b = s.boards.findLast((q) => q.entry && q.on && q.entry.at === k),
     l = s.lay;
@@ -2441,6 +2527,10 @@ function fill({ s, k, from, to }) {
     is = `opacity:1;color:${l.ink};width:${l.w + 2 * l.out}px;transform:translate(${(l.x - l.w / 2 - l.out).toFixed(1)}px,${(l.foot - l.h - 4).toFixed(1)}px) scaleX(${u.toFixed(3)})`;
   }
   if (is !== filled) $("fill").style.cssText = filled = is;
+  // On the last step of a topic the way to the next one fills as well.
+  const on =
+    k === s.n - 1 ? cl((scrollY - from) / (to - from), 0, 1).toFixed(3) : "0";
+  if (on !== onto) $("marks").style.setProperty("--to", (onto = on));
 }
 // The ground and the words over it change together: they flip between white and ink at the moment both read equally well.
 let gk = "";
@@ -2529,6 +2619,27 @@ function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
     scale,
     up: Math.max(0, up),
   };
+}
+// Where a build across the whole screen does not get below the words, it moves to the side and is smaller: no smaller than it has to be with the margin on that side used up, and then half-way back from there, so that names have room on both sides.
+function sidestep(s, w, frame) {
+  const [x0, y0, , h] = s.view,
+    least = Math.min(0.5, w * 0.8),
+    fits = (x) => {
+      s.view = [x, y0, w, h];
+      frame();
+      return !s.over;
+    };
+  s.tight = true;
+  while (!fits(Math.max(x0, 1 - w / 2)) && w > least) w -= 0.005;
+  const side = s.view[0];
+  let near = x0,
+    far = side;
+  for (let k = 0; k < 6; k++) {
+    const x = (near + far) / 2;
+    if (fits(x)) far = x;
+    else near = x;
+  }
+  s.view[0] = (far + side) / 2;
 }
 // Points the camera so that the build exactly fills the part of the screen the words leave free.
 function frameFor(
@@ -2619,15 +2730,13 @@ function frameFor(
         const [a, q] = toPx(v3.set(...p)),
           e = (0.7 * H) / (FOV * cam.position.distanceTo(v3.set(...p)));
         end = Math.max(end, q + e);
-        if (a - e < x + w / 2 + s.lay.out)
-          up = Math.max(up, base + 18 - (q - e));
+        if (a - e < x + w / 2 + s.lay.out + 14)
+          up = Math.max(up, base + 14 - (q - e));
       }
-      const free = H - (bar || 24) - end;
-      // In a low window it starts further to the right and is smaller.
-      if (up > free && s.view[2] > 0.5) {
-        // In small steps, so that it loses no more than it has to.
-        s.view[0] += 0.0065;
-        s.view[2] -= 0.01;
+      const free = H - (bar || 14) - end;
+      s.over = up > free;
+      if (s.over && !s.tight) {
+        sidestep(s, (R - l) / W, () => frameFor(s, turn, tip, room));
         return frameFor(s, turn, tip, room);
       }
       v.cy += Math.min(up, free) / H;
@@ -2776,9 +2885,18 @@ function survey() {
         l.x - l.w / 2 - l.out,
         l.foot - l.h - l.fit.rise,
         l.x + l.w / 2 + l.out,
-        l.slots ? l.foot - l.h : l.foot,
+        l.foot - l.h,
       ],
-      ...(l.slots ? places(l, b.k) : []),
+      ...(l.slots
+        ? places(l, b.k)
+        : [
+            [
+              l.x - l.w / 2 - l.out,
+              l.foot - l.h,
+              l.x + l.w / 2 + l.out,
+              l.foot,
+            ],
+          ]),
       ...(s.rows && flank.on ? flank.put : []),
       [
         l.x - l.w / 2,
@@ -3269,6 +3387,17 @@ function lengths() {
     s.el.style.height = ((s.end - s.top) / H) * 100 + "lvh";
   });
   chapter.to = y;
+  // The line at the bottom has a gap wherever a chapter begins. The last one is its end.
+  Object.keys(links)
+    .slice(0, -1)
+    .forEach((id, n) =>
+      document
+        .querySelector("header")
+        .style.setProperty(
+          `--c${n}`,
+          (secs.find((s) => s.el.id === id).top / secs.at(-1).top).toFixed(4),
+        ),
+    );
   // The page ends exactly where the last step does.
   secs.at(-1).el.style.height =
     ((secs.at(-1).end - secs.at(-1).top) / H) * 100 + 100 + "lvh";
@@ -3970,7 +4099,10 @@ function draw(t) {
     !rest
       ? []
       : (notes.get(s) ?? []).filter(
-          (n) => n.when.includes(k) && (!n.open || kit.v > 0.5),
+          (n) =>
+            n.when.includes(k) &&
+            (!n.open || kit.v > 0.5) &&
+            (s.lay.slots ? !n.list : !line(n)),
         ),
   );
   if (hot >= 0) {
@@ -4101,12 +4233,12 @@ function open() {
   const words_ = document.createRange();
   words_.selectNodeContents(tag.lastChild);
   const t_ = words_.getBoundingClientRect(),
-    x_ = l.x - l.w / 2 - l.out - (l.inner < 0 ? l.bay : 0),
+    x_ = l.x - l.w / 2 - l.out,
     y_ = l.foot - l.h - l.fit.rise;
   Object.assign(who.style, {
     left: `${x_}px`,
     top: `${y_}px`,
-    width: `${l.w + 2 * l.out + l.bay}px`,
+    width: `${l.w + 2 * l.out}px`,
     height: `${l.fit.rise}px`,
     boxSizing: "border-box",
     padding: `${t_.top - y_}px 0 0 ${t_.left - x_}px`,
@@ -4233,7 +4365,7 @@ const notes = new Map(
     .map((s) => [
       s,
       s.el.dataset.notes.split(";").map((n) => {
-        const [when, parts, text, open] = n.split("|"),
+        const [when, parts, text, how] = n.split("|"),
           a = document.createElement("span"),
           has = partsOf(s.el.dataset.b, parts.split(" "));
         // "small line/large line": on phones there is only room for the small one.
@@ -4255,7 +4387,9 @@ const notes = new Map(
           own: [...has],
           when: when.split(",").map(Number),
           // Only once the tools can be seen.
-          open: !!open,
+          open: how === "open",
+          // Only where the entries are a list. Where the card stands at its part, it says so itself.
+          list: how === "list",
           w: 0,
           h: 0,
         };
@@ -4917,9 +5051,18 @@ function stem(n) {
     top = l.foot - l.h + b.y,
     // The oldest ones stand beside their steps, the others above them.
     over = b.x > Math.min(...goal.s.boards.map((q) => q.x)) + 1,
-    at = (i) => sideAt(i, 3),
+    // Beside its part the line of a card goes to the nearest side that can be seen, otherwise to the top.
+    near = !over && line(n),
+    at = (i, side = 3) => sideAt(i, near ? side : 3),
+    start = near ? [left + b.wide, top + 20] : [left + b.wide / 2, top],
+    far = (p) => Math.hypot(p[0] - start[0], p[1] - start[1]),
     // High up on the stair the tops are hardly to be seen, but their front is.
-    face = (i) => [3, 5].find((side) => seen(i, side)),
+    face = (i) =>
+      near
+        ? [0, 1, 3, 5]
+            .filter((side) => seen(i, side))
+            .sort((a, c) => far(at(i, a)) - far(at(i, c)))[0]
+        : [3, 5].find((side) => seen(i, side)),
     // Straight down, where the card is above its part.
     fits = ([x]) => !over || (x > left + 24 && x < left + b.wide - 24);
   if (
@@ -4928,18 +5071,17 @@ function stem(n) {
     !seen(...n.end) ||
     !fits(at(n.end[0]))
   ) {
-    const [x, y] = [left + b.wide / 2, top];
     n.zone = crew.zone;
     n.end =
       n.own
-        .filter((i) => face(i) && fits(at(i)))
-        .map((i) => [i, Math.hypot(at(i)[0] - x, at(i)[1] - y)])
-        .sort(([, a], [, c]) => a - c)
-        .map(([i]) => [i, face(i)])[0] ?? null;
+        .filter((i) => fits(at(i)))
+        .map((i) => [i, face(i)])
+        .filter(([, side]) => side !== undefined)
+        .sort((a, c) => far(at(...a)) - far(at(...c)))[0] ?? null;
   }
   n.a.classList.toggle("on", !!n.end);
   if (!n.end) return;
-  const [x, y] = at(n.end[0]),
+  const [x, y] = at(...n.end),
     from = over ? [x, top + b.h] : [left + b.wide, top + 20];
   n.at = from;
   n.a.style.transform = `translate(${from[0].toFixed(1)}px,${from[1].toFixed(1)}px)`;
@@ -5731,6 +5873,7 @@ function mode() {
       Object.assign(apart, openAs(goal.s));
     }
     sign.set(goal.s.lay, 0, goal.b.k);
+    if (marked) marks(goal.s, goal.b.k, marked);
     survey();
     if (crew.ready) {
       crew.clear();
