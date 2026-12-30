@@ -1,9 +1,13 @@
 // The renderer, the light, the shared shaders and the round floor.
 import * as T from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { parts, FQ, name, SIGNS } from "./blocks.mjs";
 import { idOf } from "./iconid.mjs";
+import { HIGH, WIDE, unpack } from "./light.mjs";
+import light from "./data/light.bin";
+import { pause } from "./pause.mjs";
 // ---- Drawing
+// The page has had a worker wake the graphics chip.
+const chip = await window.chip;
 export const r = new T.WebGLRenderer({
   canvas: document.getElementById("c"),
   antialias: true,
@@ -11,8 +15,28 @@ export const r = new T.WebGLRenderer({
   // No graphics chip means no scene: the plain page is the better page there.
   failIfMajorPerformanceCaveat: true,
 });
+// Whoever asks the graphics driver anything waits until it has done all its work. So Three.js asks nothing in the first picture: this it knows from now on, and prepare() looks for errors before there is anything to wait for.
+r.capabilities.getMaxAnisotropy();
+chip?.terminate();
+r.debug.checkShaderErrors = false;
+await pause();
+const wait = (ms) => new Promise((done) => setTimeout(done, ms)),
+  // Until the graphics chip has done all it was told so far. The page goes on meanwhile.
+  drawn = async () => {
+    const g = r.getContext(),
+      t = performance.now(),
+      end = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    g.flush();
+    while (
+      !g.isContextLost() &&
+      g.getSyncParameter(end, g.SYNC_STATUS) !== g.SIGNALED &&
+      performance.now() - t < 5000
+    )
+      await wait();
+    g.deleteSync(end);
+  };
 // Some browsers draw on the processor without saying so, and would freeze for half a minute. A small sum tells them apart.
-const slow = () => {
+const slow = async () => {
   const g = r.getContext(),
     make = (kind, code) => {
       const s = g.createShader(kind);
@@ -20,8 +44,7 @@ const slow = () => {
       g.compileShader(s);
       return s;
     },
-    p = g.createProgram(),
-    out = new Uint8Array(4);
+    p = g.createProgram();
   g.attachShader(
     p,
     make(
@@ -37,42 +60,55 @@ const slow = () => {
     ),
   );
   g.linkProgram(p);
+  const beside = g.getExtension(
+    "KHR_parallel_shader_compile",
+  )?.COMPLETION_STATUS_KHR;
+  while (beside && g.getProgramParameter(p, beside) === false) await wait(4);
   g.useProgram(p);
-  const cost = (size) => {
+  const cost = async (size) => {
     const t = performance.now();
     g.viewport(0, 0, size, size);
     g.drawArrays(g.TRIANGLES, 0, 3);
-    g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, out);
+    await drawn();
     return performance.now() - t;
   };
-  cost(8);
+  await cost(8);
   let big = 1e9;
-  for (let i = 0; i < 3 && big > 120; i++) big = Math.min(big, cost(256));
+  for (let i = 0; i < 3 && big > 120; i++) big = Math.min(big, await cost(256));
   // A busy graphics chip makes everything wait equally; a processor takes far longer for more pixels.
-  const is = big > 120 && Math.min(cost(16), cost(16), cost(16)) < big / 8;
+  const is =
+    big > 120 &&
+    Math.min(await cost(16), await cost(16), await cost(16)) < big / 8;
   g.deleteProgram(p);
   r.resetState();
   return is;
 };
 // A computer that is busy for a moment looks the same, so nobody loses the scene over one bad result. Meanwhile the plain page is there to read.
-for (let n = 0; slow(); n++) {
+for (let n = 0; await slow(); n++) {
   if (n > 1) throw new Error("This browser draws without a graphics chip.");
   document.documentElement.classList.remove("boot");
-  await new Promise((done) => setTimeout(done, 1500));
+  await wait(1500);
 }
+await pause();
 r.shadowMap.enabled = true;
 r.shadowMap.type = T.PCFShadowMap;
 export const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(22, 1, 1, 400);
-// Also needed again when the browser has thrown the graphics away and given them back.
-export const relight = () => {
-  const maker = new T.PMREMGenerator(r),
-    room = new RoomEnvironment();
-  scene.environment = maker.fromScene(room, 0.04).texture;
-  room.dispose();
-  maker.dispose();
-};
-relight();
+scene.environment = Object.assign(
+  new T.DataTexture(
+    unpack(light),
+    WIDE,
+    HIGH,
+    T.RGBAFormat,
+    T.HalfFloatType,
+    T.CubeUVReflectionMapping,
+  ),
+  {
+    magFilter: T.LinearFilter,
+    minFilter: T.LinearFilter,
+    needsUpdate: true,
+  },
+);
 scene.environmentIntensity = 0.62;
 export const sun = new T.DirectionalLight("#fff4e4", 2.5);
 sun.castShadow = true;
@@ -371,3 +407,59 @@ pegs.position.y = 0.001;
 pegs.frustumCulled = false;
 pegs.renderOrder = -1;
 scene.add(shade, pegs);
+// Everything the graphics chip needs for the first picture, one thing after the other. All at once it would hold up the whole browser, and the opening would stand still.
+export const prepare = async () => {
+  const g = r.getContext(),
+    all = [],
+    // The shadows have programs of their own.
+    cast = new T.Scene(),
+    onto = new T.WebGLRenderTarget(1, 1),
+    plain = new T.MeshDepthMaterial({ side: T.BackSide });
+  scene.traverse((o) => {
+    if (o.isMesh) all.push(o);
+    if (!o.isMesh || !o.castShadow) return;
+    const m = o.customDepthMaterial ?? plain;
+    m.side = T.BackSide;
+    cast.add(
+      o.isInstancedMesh
+        ? new T.InstancedMesh(o.geometry, m, 1)
+        : new T.Mesh(o.geometry, m),
+    );
+  });
+  // The driver builds its programs beside the page as long as nobody asks for one that is not finished.
+  r.compile(scene, cam);
+  r.setRenderTarget(onto);
+  r.compile(cast, cam, scene);
+  r.setRenderTarget(null);
+  onto.dispose();
+  while (!g.isContextLost() && !r.info.programs.every((p) => p.isReady()))
+    await wait(4);
+  if (g.isContextLost()) return;
+  for (const p of r.info.programs) {
+    if (g.getProgramParameter(p.program, g.LINK_STATUS) === false)
+      throw new Error(`${p.name}: ${g.getProgramInfoLog(p.program)}`);
+    // Three.js would ask for these in the middle of the first picture.
+    p.getUniforms();
+    p.getAttributes();
+  }
+  // Some of the work is only done when something is drawn. So one thing of each kind is, on a single point that nobody sees.
+  const kinds = new Map(
+      all.map((o) => [
+        `${o.material.type} ${o.material.onBeforeCompile} ${o.material.vertexColors} ${o.castShadow} ${o.isInstancedMesh}`,
+        o,
+      ]),
+    ),
+    masks = all.map((o) => o.layers.mask);
+  r.setScissorTest(true);
+  r.setScissor(0, 0, 1, 1);
+  for (const o of kinds.values()) {
+    const whole = o.frustumCulled;
+    for (const other of all) other.layers.mask = other === o ? 1 : 0;
+    o.frustumCulled = false;
+    r.render(scene, cam);
+    o.frustumCulled = whole;
+    all.forEach((other, n) => (other.layers.mask = masks[n]));
+    await drawn();
+  }
+  r.setScissorTest(false);
+};

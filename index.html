@@ -466,7 +466,7 @@
           </div>
           <div class="fact" data-at="1" data-paint="stairs s0">
             <h3>
-              CIMP Intern
+              Software Engineering Intern
               <span class="yr" aria-hidden="true"><i>DataHouse, </i>2020</span>
             </h3>
             <p class="when">DataHouse, January to May 2020</p>
@@ -708,8 +708,7 @@
           <p class="label">{icon:game-controller}What I play</p>
           <p class="lead">
             I play
-            <a
-              href="https://www.konami.com/arcadegames/products/am_soundvoltex/"
+            <a href="https://p.eagate.573.jp/game/sdvx/vii/index.html"
               >Sound Voltex</a
             >, an arcade rhythm game where you tap buttons and turn knobs in
             time with the music.
@@ -789,5 +788,35 @@
   <p id="say" class="sr" role="status"></p>
   <div id="tag" aria-hidden="true"></div>
   <div id="names" aria-hidden="true"></div>
-  <script defer src="__JS__"></script>
+  <script>
+    {
+      // The scene is much larger than the page. It comes after the browser has shown the opening, so that the two do not share a slow connection. A page in the background shows nothing, and does not wait for it.
+      let on = false;
+      const load = () => {
+        if (on) return;
+        on = true;
+        // The first use of the graphics chip takes the browser a while. A worker has it behind it before the scene arrives, and the page does not stand still for it.
+        window.chip = new Promise((done) => {
+          setTimeout(done, 1500);
+          try {
+            const w = new Worker(
+              URL.createObjectURL(
+                new Blob([
+                  "let g;try{g=new OffscreenCanvas(1,1).getContext('webgl2');g.getParameter(g.VERSION);g.finish()}catch{}postMessage(0)",
+                ]),
+              ),
+            );
+            w.onmessage = w.onerror = () => done(w);
+          } catch {
+            done();
+          }
+        });
+        const s = document.createElement("script");
+        s.src = "__JS__";
+        document.body.append(s);
+      };
+      requestAnimationFrame(() => setTimeout(load));
+      setTimeout(load, 300);
+    }
+  </script>
 </html>

@@ -1,8 +1,8 @@
-// Builds the whole site into out/: the page, the scene in a file of its own, and what search engines and old links need.
+// Builds the whole site into out/: the page, the scene in a file of its own, and what search engines need.
 //   node build.mjs [--open]
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
@@ -43,6 +43,7 @@ const { outputFiles } = await build({
   plugins: [falls],
   entryPoints: [at("src/main.mjs")],
   bundle: true,
+  loader: { ".bin": "binary" },
   minify: true,
   format: "esm",
   write: false,
@@ -193,7 +194,6 @@ const meta = (html) => {
     };
   return [
     `<link rel="canonical" href="${home}">`,
-    `<link rel="preload" as="script" href="${scene}">`,
     `<link rel="icon" href="favicon.ico" sizes="32x32">`,
     `<link rel="icon" href="icon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">`,
@@ -282,15 +282,6 @@ for (const [mark, value] of Object.entries(fills)) {
     throw new Error(`${mark}: found ${parts.length - 1} times in index.html`);
   page = parts.join(value);
 }
-// Addresses of earlier versions of the site, and where their content is now. GitHub Pages has no redirects of its own.
-const moved = {
-  about: "approach",
-  contact: "contact",
-  datahouse: "history",
-  experience: "history",
-  projects: "work",
-  skills: "skills",
-};
 await rm(at("out"), { recursive: true, force: true });
 await cp(at("public"), at("out"), { recursive: true });
 await writeFile(at("out/index.html"), page);
@@ -323,14 +314,6 @@ await writeFile(
     )
   ).join("\n\n"),
 );
-for (const [from, to] of Object.entries(moved)) {
-  if (!page.includes(`id="${to}"`)) throw new Error(`no section ${to}`);
-  await mkdir(at(`out/${from}`));
-  await writeFile(
-    at(`out/${from}/index.html`),
-    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Jake Castillo</title><link rel="canonical" href="${home}"><meta http-equiv="refresh" content="0;url=/#${to}"><a href="/#${to}">This page has moved.</a></html>\n`,
-  );
-}
 const kb = (text) =>
   `${Math.round(Buffer.byteLength(text) / 1024)} KB, ${Math.round(gzipSync(text).length / 1024)} KB compressed`;
 console.log(`out/index.html: ${kb(page)}\nout/${scene}: ${kb(script)}`);

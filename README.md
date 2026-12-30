@@ -23,7 +23,7 @@ npm start        # builds the site into out/ and opens it
 
 A push to `master` checks the site, builds it and puts it on GitHub Pages (`.github/workflows/deploy.yml`). Other branches are only checked. To go back, put the older files on `master` again. The version before this one is the tag `archive/system-dive-2026-10`. It needs a newer Next.js to pass the audit in CI.
 
-What search engines and link previews see is written by `build.mjs`: title, description, facts about the page, the site map, and forwarding pages for addresses of earlier versions. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
+What search engines and link previews see is written by `build.mjs`: title, description, facts about the page, and the site map. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
 
 Everything in this repository is public, and so is its history. `npm run check:privacy` looks for private documents and secrets, but it cannot judge what a text gives away.
 
@@ -99,6 +99,6 @@ node checks/all.mjs load story    # only these
 
 `npm run format` lays out code, styles, text and data the same way everywhere, and `npm run lint` finds names that do not exist or are not used. The files in `src/data` are generated: the scripts in `plan/` write them so that they can be read, and GitHub folds them in reviews.
 
-A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. CI has no graphics chip, so it runs only `checks/site.mjs`: files, metadata, forwarding, the 404 page, and the words without the scene.
+A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. CI has no graphics chip, so it runs only `checks/site.mjs`: files, metadata, the 404 page, and the words without the scene.
 
 The scene was tried on an iPhone by hand. The checks cannot start it in Safari: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.

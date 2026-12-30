@@ -51,7 +51,7 @@ import {
   tex,
   U,
   soft,
-  relight,
+  prepare,
   pegs,
 } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
@@ -60,6 +60,7 @@ import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
 import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
 import { Flank } from "./flank.mjs";
+import { pause } from "./pause.mjs";
 
 for (const L of [...M.legs, M.fall0, M.fall9]) L.fall = unpack(L.fall);
 const calm = matchMedia("(prefers-reduced-motion:reduce)"),
@@ -569,7 +570,8 @@ function arrange(s, side) {
   for (const b of bits) b.tall = [b.el.offsetHeight, b.el.offsetHeight];
 }
 // Measures every sign for this screen. Returns false when some message cannot fit, and the page then stays plain.
-function measure() {
+// It lets go after each section: see start().
+function* measure() {
   W = root.clientWidth;
   H = $("c").clientHeight;
   small = W <= 760;
@@ -578,8 +580,7 @@ function measure() {
   bar = W <= 1100 ? 44 : 0;
   safe = (at.offsetHeight || H) - (stack ? 0 : bar);
   grain = devicePixelRatio;
-  r.setPixelRatio(sharpness());
-  r.setSize(W, H, false);
+  r.setDrawingBufferSize(W, H, sharpness());
   cam.aspect = W / H;
   crew.big = small ? 1.28 : 1.06;
   // From 1600 px on, the words grow with the window too.
@@ -603,6 +604,7 @@ function measure() {
   root.classList.toggle("rows", rows_);
   root.classList.toggle("stack", stack);
   for (const s of secs) {
+    yield;
     s.c = LOOK[s.look];
     s.rows = rows_ && s.el.id === "toolkit";
     const hero = s.i === 0,
@@ -1056,7 +1058,7 @@ scene.add(lamp);
 const jolt = (p) =>
   animate(shake, { v: [p, 0], duration: 380, ease: "outQuad" });
 
-r.localClippingEnabled = true;
+await pause();
 const crew = new Crew({
     scene,
     still,
@@ -1071,6 +1073,7 @@ const crew = new Crew({
     now: (i) => [...data.slice(i * 4, i * 4 + 3)],
   }),
   signs = [new Sign(scene, still), new Sign(scene, still)];
+await pause();
 let sign = signs[0];
 const nearest = (p) => {
   let b = 0,
@@ -3310,10 +3313,13 @@ if (still)
     "visibilitychange",
   ])
     addEventListener(k, wake, { passive: true, capture: true });
+// Everything stands for the first picture, but the graphics chip is not ready yet.
+let prepared = false,
+  waiting = false;
 function frame(t) {
   if (!live) return;
   loop = requestAnimationFrame(frame);
-  if (window.hold || (still && window.ready && t > awake)) {
+  if (waiting || window.hold || (still && window.ready && t > awake)) {
     last = t;
     return;
   }
@@ -4002,6 +4008,16 @@ function draw(t) {
   }
   // The floor is drawn as far as the stage reaches, and a little further for its soft edge.
   pegs.scale.setScalar(U.uS.value + 1);
+  if (!prepared) {
+    prepared = waiting = true;
+    prepare()
+      .catch((e) => {
+        console.error(e);
+        trouble.then();
+      })
+      .then(() => (waiting = false));
+    return;
+  }
   r.render(scene, cam);
   crew.warm = false;
   if (!window.ready) {
@@ -4136,6 +4152,7 @@ function open() {
       const to = e.getBoundingClientRect(),
         was = from[i],
         // With other line breaks it starts in the size it will have.
+        // The title starts a hair smaller than it was. With the rounding it would be larger, and browsers would take it for new content that came late.
         k =
           i === 3 || (!i && rows_ !== l.fit.lines.length)
             ? 1
@@ -4147,7 +4164,7 @@ function open() {
           transform: [
             i
               ? `translate(${was.left - to.left}px,${was.top - to.top}px) scale(${k})`
-              : `translate(${was.left}px,${was.top}px) scale(${k * d})`,
+              : `translate(${was.left}px,${was.top}px) scale(${k * d * 0.995})`,
             own || "none",
           ],
         },
@@ -5648,16 +5665,32 @@ function settleDown() {
   }
   crew.loads.clear();
 }
-function mode() {
+const guard = (f) => {
   try {
-    layOut();
+    return f();
   } catch (e) {
     console.error(e);
     // The text page is the way out.
     trouble.then();
+    return { done: true };
+  }
+};
+let laying = null;
+// All at once, when the page is there already.
+function mode() {
+  const run = (laying = layOut());
+  while (!guard(() => run.next()).done);
+}
+// The first time a phone needs a while, and the opening is in front of it. So it goes on in small steps, unless something else has laid the page out meanwhile.
+async function start() {
+  if (!root.classList.contains("boot")) return mode();
+  const run = (laying = layOut());
+  while (!guard(() => run.next()).done) {
+    await pause();
+    if (laying !== run) return;
   }
 }
-function layOut() {
+function* layOut() {
   wake();
   mark = place();
   root.classList.add("live");
@@ -5670,7 +5703,7 @@ function layOut() {
       !broken &&
       !forced.matches &&
       CSS.supports("height", "1lvh") &&
-      measure();
+      (yield* measure());
   } catch (e) {
     console.error(e);
   }
@@ -5726,6 +5759,7 @@ function layOut() {
     return;
   }
   begun = true;
+  yield;
   lengths();
   const was = live;
   live = true;
@@ -5816,7 +5850,6 @@ $("c").addEventListener("webglcontextlost", (e) => {
   mode();
 });
 $("c").addEventListener("webglcontextrestored", () => {
-  relight();
   lost = false;
   mode();
 });
@@ -5968,8 +6001,9 @@ window.test = {
     return { ...r.info.render, programs: r.info.programs.length };
   },
 };
-document.fonts.ready.then(() => {
-  mode();
+await pause();
+document.fonts.ready.then(async () => {
+  await start();
   let was = [root.clientWidth, $("c").clientHeight];
   const changed = () => {
     const now = [root.clientWidth, $("c").clientHeight || was[1]];

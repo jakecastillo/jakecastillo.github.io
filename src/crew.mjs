@@ -29,15 +29,25 @@ const STEP = 0.5,
 
 // The colours of the four.
 export const COATS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"];
+// What is under the floor cannot be seen. Three.js can cut things off as well, but then their programs cannot be made ahead of time.
+const cut = (m) => {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vUp;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvUp=(modelMatrix*vec4(transformed,1.)).y;",
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vUp;")
+      .replace("#include <clipping_planes_fragment>", "if(vUp<0.)discard;");
+  };
+  return m;
+};
 function robots(scene) {
   const mat = (c, o = {}) =>
-      new T.MeshStandardMaterial({
-        color: c,
-        roughness: 0.55,
-        clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
-        clipShadows: true,
-        ...o,
-      }),
+      cut(new T.MeshStandardMaterial({ color: c, roughness: 0.55, ...o })),
+    dark = cut(new T.MeshDepthMaterial()),
     bone = mat("#f7f2e8"),
     ink = mat("#1b1b25"),
     eye = mat("#9ff3ff", { emissive: "#6fe3ff", emissiveIntensity: 0.9 }),
@@ -68,6 +78,7 @@ function robots(scene) {
       group.remove(...own);
       const one = new T.Mesh(mergeGeometries(all), painted);
       one.castShadow = one.receiveShadow = true;
+      one.customDepthMaterial = dark;
       group.add(one);
     },
     cube = new T.BoxGeometry(1, 1, 1),
@@ -88,6 +99,7 @@ function robots(scene) {
         q.position.set(x, y, z);
         q.scale.set(a, b, c);
         q.castShadow = q.receiveShadow = true;
+        q.customDepthMaterial = dark;
         p.add(q);
         return q;
       },

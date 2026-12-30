@@ -1,7 +1,7 @@
 // The site as visitors, search engines and link previews get it, from a server like GitHub Pages. Quick, and the only check of the page that needs no graphics, so CI runs it before each release.
 //   node checks/site.mjs   After a build.
 import { createServer } from "node:http";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, listen } from "./page.mjs";
@@ -36,7 +36,7 @@ const server = createServer((req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const at = `http://127.0.0.1:${server.address().port}/`,
   html = read("index.html"),
-  scene = html.match(/src="(scene\.\w+\.js)"/)?.[1],
+  scene = html.match(/src = "(scene\.\w+\.js)"/)?.[1],
   one = (re, what) => {
     const all = [...html.matchAll(re)];
     must(all.length === 1, `${what}: ${all.length} times`);
@@ -115,19 +115,6 @@ await Promise.all([
       "no words without JavaScript",
     );
   })(),
-  // The addresses of earlier versions.
-  ...readdirSync(out, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(`${out}/${d.name}/index.html`))
-    .map(async ({ name }) => {
-      const p = await open({}, `${name}/`);
-      await p.waitForURL((u) => u.pathname === "/" && u.hash.length > 1);
-      must(
-        await p.evaluate(
-          () => !!document.getElementById(location.hash.slice(1)),
-        ),
-        `${name} leads nowhere`,
-      );
-    }),
   (async () => {
     const p = await open({}, "no/such/page", false);
     must(/missing/.test(await p.locator("h1").innerText()), "no 404 page");

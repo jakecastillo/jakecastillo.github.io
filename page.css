@@ -101,7 +101,7 @@ header :focus-visible {
 }
 #first b {
   font:
-    850 min(80px, 6.2vw, 8.9vh) / 1.06 "Blocks Sans",
+    850 min(80px, 6.2vw, 10.25vh) / 1.06 "Blocks Sans",
     sans-serif;
   /* As far apart as the solid letters. */
   letter-spacing: 0.018em;
@@ -199,7 +199,7 @@ header :focus-visible {
     transform: none;
   }
   #first b {
-    font-size: min(80px, 11.58vw);
+    font-size: min(80px, 12vw);
   }
   #first svg {
     left: 50vw;
