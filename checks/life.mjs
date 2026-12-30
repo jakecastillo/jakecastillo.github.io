@@ -687,6 +687,7 @@ const jobs = {
     await p.click("#plain");
     await p.waitForTimeout(300);
     await p.reload();
+    await p.waitForFunction(() => window.test);
     await p.waitForTimeout(700);
     need(!(await live(p)), "Text only is forgotten after a reload");
     await p.click("#plain");

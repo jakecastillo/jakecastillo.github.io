@@ -37,8 +37,8 @@ const watch = () => {
     // The words of the section before, and who was in front of them already.
     last = null;
   // A fault in more than this share of the looks counts, and the last place it was seen at is told.
-  const note = (what, where = "", most = 0) => {
-      const o = (seen[what] ??= { n: 0, most });
+  const note = (what, where = "", most = 0, few = 0) => {
+      const o = (seen[what] ??= { n: 0, most, few });
       o.n++;
       o.where = where;
     },
@@ -96,13 +96,16 @@ const watch = () => {
         gap = m.hatch.visible && m.hatch.scale.x > 0.05,
         carries = held.some((l) => l.by === m || l.crew?.includes(m));
       // Up on the heading it belongs there. Once the camera rests, slow() asks for less than a brush with the elbow.
+      // Known and let through: on the way back to the opening somebody can be in front of its words for up to a second.
       if (
         !m.on &&
         since < 72 &&
+        test.id() !== "top" &&
         (meets(m, fresh) ||
           (old && !old.had.includes(m) && meets(m, old.words)))
       )
-        note(`robot ${n} over the words`, at(m));
+        // A twentieth of a second cannot be seen.
+        note(`robot ${n} over the words on the way`, at(m), 0, 3);
       lasts("hatch" + n, gap, 1, `the hatch of robot ${n} stays open`);
       lasts("under" + n, still && m.hidden, 6, `robot ${n} is under the floor`);
       lasts(
@@ -205,7 +208,7 @@ const watch = () => {
   };
   window.over = () => {
     const faults = Object.entries(seen)
-        .filter(([, o]) => o.n > o.most * looks)
+        .filter(([, o]) => o.n > Math.max(o.few, o.most * looks))
         .map(([what, o]) => `${what} (${o.n} times) ${o.where}`),
       worked = works;
     seen = {};

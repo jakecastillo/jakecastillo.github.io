@@ -45,7 +45,8 @@ const tour = async ([name, engine]) => {
         ...screens[kind],
         ...(kind === "phone" && { ...hand, isMobile: name === "webkit" }),
       },
-      (e) => errors.push(`${who}: ${e}`),
+      // A page opened as a file may not start a worker in WebKit. From a server it may, and the scene does without it.
+      (e) => /Origin null/.test(e) || errors.push(`${who}: ${e}`),
       { plain: true },
     );
     // Where the scene cannot start, as in WebKit without a window, the plain page has to be there, whole and in its own colours.

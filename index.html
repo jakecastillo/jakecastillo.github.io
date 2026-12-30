@@ -53,8 +53,16 @@
         };
         // Also when the file with the scene does not arrive.
         addEventListener("error", words, true);
-        addEventListener("load", () => setTimeout(words, 5000));
-        setTimeout(words, 15000);
+        // Nobody waits in a tab that is not looked at, and the scene does not start there.
+        window.late = () => {
+          if (!document.hidden) return words();
+          addEventListener(
+            "visibilitychange",
+            () => setTimeout(window.late, 5000),
+            { once: true },
+          );
+        };
+        setTimeout(window.late, 15000);
       }
     }
   </script>
@@ -813,6 +821,8 @@
         });
         const s = document.createElement("script");
         s.src = "__JS__";
+        // From here on it has five seconds.
+        s.onload = () => setTimeout(() => window.late?.(), 5000);
         document.body.append(s);
       };
       requestAnimationFrame(() => setTimeout(load));

@@ -587,7 +587,11 @@ function* measure() {
   const roomy = cl((W - 1600) / 960),
     top = small ? 60 : H > 760 ? 106 : 92,
     // Every heading starts at this height, so the eye finds it without looking. Only the first screen is centred.
-    rest = small ? 60 : top + (H > 760 ? 22 : H > 680 ? 20 : 0),
+    rest = small
+      ? 60
+      : top +
+        // On a low screen just clear of the row of topics, where that is above.
+        (H > 760 ? 22 : H > 680 ? 20 : stack || bar ? 0 : 16),
     side = small ? 16 : cl(W * 0.045, 28, 84),
     col = small
       ? W - side * 2
@@ -4009,14 +4013,19 @@ function draw(t) {
   // The floor is drawn as far as the stage reaches, and a little further for its soft edge.
   pegs.scale.setScalar(U.uS.value + 1);
   if (!prepared) {
-    prepared = waiting = true;
-    prepare()
-      .catch((e) => {
-        console.error(e);
-        trouble.then();
-      })
-      .then(() => (waiting = false));
-    return;
+    prepared = true;
+    if ($("first")) {
+      waiting = true;
+      prepare()
+        .catch((e) => {
+          console.error(e);
+          trouble.then();
+        })
+        .then(() => (waiting = false));
+      return;
+    }
+    // Without the opening in front, waiting would show an empty floor. So it all happens at once, and Three.js looks for errors itself.
+    r.debug.checkShaderErrors = true;
   }
   r.render(scene, cam);
   crew.warm = false;
@@ -5453,7 +5462,8 @@ document.querySelector("main").addEventListener("focusin", (e) => {
 // ---- Plain or live
 let plain = false,
   printing = false,
-  lost = false,
+  // The graphics can be gone before anybody listens.
+  lost = r.getContext().isContextLost(),
   broken = false,
   begun = false,
   // The visitor's place: which section, and how far through it.
@@ -5566,9 +5576,13 @@ document.addEventListener("click", (e) => {
 });
 // We restore places ourselves: the browser would do it before the page has its full length, and it does not know about the two kinds of page.
 addEventListener("popstate", (e) => {
-  if (!begun) return;
   const to = e.state?.place ?? named() ?? { i: 0, k: 0 };
   if (!secs[to.i]) return;
+  // The page is being laid out in steps: that is where it opens then.
+  if (!begun) {
+    if (mark) mark = to;
+    return;
+  }
   jump(to);
   requestAnimationFrame(() => jump(to));
 });
@@ -5694,6 +5708,8 @@ function* layOut() {
   wake();
   mark = place();
   root.classList.add("live");
+  // Before anything is measured: the squares on them take room, too.
+  knobs(true);
   let ok = false;
   try {
     ok =
@@ -5712,7 +5728,8 @@ function* layOut() {
   delete mark.bit;
   if (bit) mark.k = bit.at ?? 0;
   // Without the picture of the first moment there is nothing to turn into the scene. Once it is on its way there, it goes by itself, also when the page is laid out once more in the meantime.
-  if (!root.classList.contains("boot") && !(ok && opened)) $("first")?.remove();
+  if (!root.classList.contains("boot") && !(ok && (waiting || opened)))
+    $("first")?.remove();
   root.classList.remove("boot");
   try {
     history.scrollRestoration = "manual";
@@ -5763,7 +5780,6 @@ function* layOut() {
   lengths();
   const was = live;
   live = true;
-  knobs(true);
   goal.b = null;
   jump(mark);
   goal.b = here();

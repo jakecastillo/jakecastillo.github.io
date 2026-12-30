@@ -94,7 +94,14 @@ const b = await launch(),
     });
 const open = async (options, path = "", loud = true) => {
   const p = await b.newPage(options);
-  if (loud) listen(p, (e) => bad.push(`${path || "/"}: ${e}`));
+  // Without a graphics chip, as in CI, the page may say so. That is not a fault.
+  if (loud)
+    listen(
+      p,
+      (e) =>
+        /WebGL context|without a graphics chip/.test(e) ||
+        bad.push(`${path || "/"}: ${e}`),
+    );
   await p.goto(at + path);
   return p;
 };

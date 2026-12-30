@@ -84,6 +84,11 @@ const slow = async () => {
   return is;
 };
 // A computer that is busy for a moment looks the same, so nobody loses the scene over one bad result. Meanwhile the plain page is there to read.
+// In a tab that is not looked at, everything is slow. The scene starts when somebody comes.
+while (document.hidden)
+  await new Promise((done) =>
+    document.addEventListener("visibilitychange", done, { once: true }),
+  );
 for (let n = 0; await slow(); n++) {
   if (n > 1) throw new Error("This browser draws without a graphics chip.");
   document.documentElement.classList.remove("boot");
