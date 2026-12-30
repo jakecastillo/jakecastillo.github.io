@@ -1388,7 +1388,7 @@ export class Crew {
               (w) =>
                 a > w[0] - 40 && a < w[2] + 40 && b > w[1] - 40 && b < w[3],
             ) &&
-            this.blocks.every(
+            this.taken.every(
               ([q], i) =>
                 i === load.id ||
                 Math.hypot(...q.map((v, n) => v - p[n])) > 1.54,
@@ -1661,7 +1661,7 @@ export class Crew {
           level = axes.filter((v) => Math.abs(v[1]) < 0.02);
         return level.length === 2 ? level : null;
       },
-      own = this.blocks.map(([, q]) => sides(q)),
+      own = this.taken.map(([, q]) => sides(q)),
       // Do these two stand square to each other?
       even = (i, k) =>
         own[i] &&
@@ -1674,7 +1674,7 @@ export class Crew {
           ) / 50,
         ),
       clear = (p, id) =>
-        !this.blocks.some(([b], i) => {
+        !this.taken.some(([b], i) => {
           if (i === id) return false;
           const d = b.map((v, x) => v - p[x]);
           if (!even(i, id)) return Math.hypot(...d) < 1.36;
@@ -1702,7 +1702,7 @@ export class Crew {
         // And the way from there onto the raised hands.
         const high = this.high;
         for (let k = 0.2; k <= 1 && free; k += 0.2)
-          free = !this.blocks.some(
+          free = !this.taken.some(
             ([b], i) =>
               i !== id &&
               Math.hypot(
@@ -1712,7 +1712,7 @@ export class Crew {
               ) <
                 (k < 0.3 ? 1 : 1.3) +
                   // Places where a tool steps out of the cube come after the blocks. It tilts a little on its way up, so it keeps clear of them.
-                  (i > 63 ? 0.4 : 0),
+                  (i > 63 && i < this.blocks.length ? 0.4 : 0),
           );
         if (free)
           out.push({
@@ -2336,10 +2336,12 @@ export class Crew {
   // The build stands: finish carrying, then share out the rest of the work.
   settle(blocks, sign, name, swept = []) {
     this.blocks = blocks;
+    // Wherever something is now or will be in the course of the story: nothing is carried or thrown through there.
+    this.taken = [...blocks, ...swept];
     this.ready = true;
-    this.fat = this.floor([...blocks, ...swept], 1.42, 1 + this.high);
+    this.fat = this.floor(this.taken, 1.42, 1 + this.high);
     // Tossed blocks go higher than carried ones.
-    this.arch = this.floor([...blocks, ...swept], 1.42, 2.65 + 0.98 * this.big);
+    this.arch = this.floor(this.taken, 1.42, 2.65 + 0.98 * this.big);
     this.served = false;
     this.tended = null;
     // First the build is seen whole.

@@ -2932,7 +2932,7 @@ const slip = (p, q, t) => {
 // A block of the finished build at some moment of its story.
 const told = (fig, i, t, bob) =>
     story(fig, M.tags[fig][i], poseAt(M, 7 + FIGS.indexOf(fig), i), t, bob),
-  // Where the story brings blocks so low that somebody on the floor would be in the way: one spot for every half block.
+  // Where the story brings its blocks: one spot for every half block. What is too high to be in anybody's way, the crew leaves out itself.
   trails = {},
   trail = (s) =>
     (trails[s.look] ??= (() => {
@@ -2941,8 +2941,7 @@ const told = (fig, i, t, bob) =>
       for (let n = 0; n <= 60 * end; n++)
         for (const i of parting(s)) {
           const at = told(s.look, i, taleAt(s.look, n / 60));
-          if (at[0][1] < 2.3)
-            spots.set(at[0].map((v) => Math.round(v * 2)).join(), at);
+          spots.set(at[0].map((v) => Math.round(v * 2)).join(), at);
         }
       return [...spots.values()];
     })());
