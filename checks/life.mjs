@@ -64,7 +64,7 @@ const jobs = {
       "GR86",
       "Sound Voltex",
       "Python",
-      "across languages",
+      "in different languages",
       "Multi-agent",
     ]) {
       const [found, shown] = await p.evaluate(async (words) => {
