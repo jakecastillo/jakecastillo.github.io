@@ -210,6 +210,53 @@ const jobs = {
       "the scene does not turn back after a drag",
     );
   },
+  // A thumb goes up in an arc from the corner of the screen. That scrolls, and nothing turns before. A move to the side does turn it.
+  async thumb() {
+    const p = await open(phone),
+      cdp = await p.context().newCDPSession(p),
+      touch = (type, at) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: at ? [{ x: at[0], y: at[1] }] : [],
+        }),
+      // Along a way in steps of a frame. Says how far the scene has turned and the page has scrolled.
+      draw = async (way) => {
+        await go(p, "architecture");
+        await p.waitForTimeout(700);
+        const from = await p.evaluate(() => scrollY);
+        let most = 0;
+        for (let n = 0; n <= 24; n++) {
+          await touch(n ? "touchMove" : "touchStart", way(n / 24));
+          await p.waitForTimeout(16);
+          most = Math.max(most, await p.evaluate(() => test.turned()));
+        }
+        await touch("touchEnd");
+        await p.waitForTimeout(300);
+        return [most, (await p.evaluate(() => scrollY)) - from];
+      },
+      // The joint of the thumb is in the corner, and the thumb swings round it.
+      arc = (joint, r, a, b) => (t) => {
+        const w = ((a + (b - a) * t) * Math.PI) / 180;
+        return [joint[0] + r * Math.cos(w), joint[1] - r * Math.sin(w)];
+      };
+    for (const [who, way] of [
+      ["right thumb", arc([400, 740], 200, 165, 100)],
+      ["left thumb", arc([-7, 740], 200, 15, 80)],
+      ["flat right thumb", arc([420, 760], 260, 170, 125)],
+      ["straight finger", (t) => [200, 700 - 260 * t]],
+      ["slanted finger", (t) => [330 - 110 * t, 700 - 220 * t]],
+    ]) {
+      const [turned, scrolled] = await draw(way);
+      need(
+        turned < 0.01,
+        `${who}: the scene turns by ${turned.toFixed(2)} while scrolling`,
+      );
+      need(scrolled > 60, `${who}: the page scrolls by ${scrolled} px only`);
+    }
+    const [turned, scrolled] = await draw((t) => [320 - 220 * t, 640 - 8 * t]);
+    need(turned > 0.3, `a swipe to the side does not turn the scene`);
+    need(Math.abs(scrolled) < 5, "a swipe to the side scrolls the page");
+  },
   // A link on a board in the scene can be hit.
   async links() {
     const p = await open(desktop);

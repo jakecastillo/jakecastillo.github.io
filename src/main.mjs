@@ -942,6 +942,8 @@ let run = null,
   dy = 0,
   dp = 0,
   down = null,
+  // Whether this drag turns the scene. As long as that is open: where it began.
+  turns = false,
   moved = 0,
   time = 0,
   last = 0,
@@ -5356,6 +5358,8 @@ $("c").onpointerdown = (e) => {
   if (!e.isPrimary) down = null;
   if (e.button || !e.isPrimary) return;
   down = [e.clientX, e.clientY];
+  // A mouse has a wheel to scroll with. A finger does both, so it has to show first what it wants.
+  turns = e.pointerType === "mouse" || [...down];
   moved = 0;
   $("c").setPointerCapture(e.pointerId);
 };
@@ -5375,6 +5379,14 @@ addEventListener("pointermove", (e) => {
   moved += Math.abs(x) + Math.abs(y);
   down = [e.clientX, e.clientY];
   if (visualViewport?.scale > 1.01) return;
+  // A thumb goes up in an arc from the corner of the screen. Only a clear move to the side turns the scene, and whoever has begun to scroll goes on scrolling.
+  if (Array.isArray(turns)) {
+    const [side, up] = [px - turns[0], py - turns[1]].map(Math.abs);
+    if (side > 24 && side > 2 * up) turns = true;
+    else if (up > 12) turns = false;
+    return;
+  }
+  if (!turns) return;
   dy += x * 0.006;
   dp = cl(dp + y * 0.004, -0.3, 0.7);
 });
@@ -5897,7 +5909,7 @@ window.test = {
   // How far the story of the build has come.
   tale: () => taleAt(goal.s.look, tale.w),
   failing: () => M.work.gate.findIndex((w) => w && fails(w)),
-  turned: () => dy,
+  turned: () => Math.hypot(dy, dp),
   hand,
   beats: () => beats,
   busy: () => kicked || sliding || !!S.leg,
