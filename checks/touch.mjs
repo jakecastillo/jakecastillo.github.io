@@ -662,7 +662,7 @@ const jobs = {
     await p.screenshot({
       path: process.env.SHOTS
         ? `${process.env.SHOTS}/plain.png`
-        : "dist/plain.png",
+        : "out/plain.png",
     });
     await p.click("#plain");
     await p.waitForTimeout(600);

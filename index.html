@@ -3,11 +3,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#fbf6ec" />
-  <title>Jake Castillo, Software Engineer</title>
+  <title>Jake Castillo | Software Engineer in Honolulu</title>
   <meta
     name="description"
-    content="Software engineer in Honolulu. I take cloud systems from design to release: infrastructure, applications, pipelines and security."
+    content="Jake Castillo is a software engineer in Honolulu, Hawaiʻi. Cloud systems from design to release: infrastructure, applications, pipelines and security."
   />
+  __META__
   <script>
     {
       const root = document.documentElement,
@@ -50,7 +51,8 @@
           root.dataset.late = "";
           tint.content = paper;
         };
-        addEventListener("error", words);
+        // Also when the file with the scene does not arrive.
+        addEventListener("error", words, true);
         addEventListener("load", () => setTimeout(words, 5000));
         setTimeout(words, 15000);
       }
@@ -765,8 +767,12 @@
             </button>
           </div>
           <p class="go">
-            <a href="https://github.com/jakecastillo">{icon:github}GitHub</a>
-            <a href="https://www.linkedin.com/in/jake-castillo-00567819b/"
+            <a rel="me" href="https://github.com/jakecastillo"
+              >{icon:github}GitHub</a
+            >
+            <a
+              rel="me"
+              href="https://www.linkedin.com/in/jake-castillo-00567819b/"
               >{icon:linkedin}LinkedIn</a
             >
             <a href="#top">Back to the beginning</a>
@@ -783,7 +789,5 @@
   <p id="say" class="sr" role="status"></p>
   <div id="tag" aria-hidden="true"></div>
   <div id="names" aria-hidden="true"></div>
-  <script type="module">
-    __JS__;
-  </script>
+  <script defer src="__JS__"></script>
 </html>

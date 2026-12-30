@@ -1,9 +1,9 @@
 {
-  "name": "blocks-prototype",
-  "version": "0.0.0",
+  "name": "jakecastillo.github.io",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Prototype of the blocks redesign. Not part of the site build.",
+  "description": "The portfolio of Jake Castillo: his tools as blocks that build what he talks about.",
   "engines": {
     "node": ">=22 <25"
   },
@@ -11,10 +11,13 @@
     "build": "node build.mjs",
     "start": "node build.mjs --open",
     "check": "node build.mjs && node checks/all.mjs",
+    "check:site": "node checks/site.mjs",
+    "check:privacy": "node checks/privacy.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
-    "plan": "node plan/plan.mjs && node plan/direct.mjs"
+    "plan": "node plan/plan.mjs && node plan/direct.mjs",
+    "brand": "node build.mjs && node plan/brand.mjs && node build.mjs"
   },
   "dependencies": {
     "animejs": "5.1.0",

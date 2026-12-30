@@ -1,7 +1,8 @@
-// Bundles src/ and inlines it into index.html, so dist/index.html opens straight from disk.
+// Builds the whole site into out/: the page, the scene in a file of its own, and what search engines and old links need.
 //   node build.mjs [--open]
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
@@ -47,8 +48,11 @@ const { outputFiles } = await build({
   write: false,
   logLevel: "warning",
 });
-// "</script" inside the bundle would end the inline script early.
-const script = outputFiles[0].text.replaceAll("</script", "<\\/script");
+// Search engines read the first two megabytes of a page, so the scene is not part of it. A new scene has a new name: nobody gets an old one with a new page.
+// The scene waits at its start, which only modules may do, and browsers do not load those from disk. A function may wait as well.
+const script = `(async()=>{"use strict";${outputFiles[0].text}})().catch(reportError);`,
+  scene = `scene.${createHash("sha256").update(script).digest("hex").slice(0, 10)}.js`,
+  home = "https://jakecastillo.github.io/";
 const text = (path) => readFile(at(path), "utf8");
 const inline = async (path, type) =>
   `data:${type};base64,${(await readFile(at(path))).toString("base64")}`;
@@ -138,6 +142,69 @@ const opening = JSON.parse(await text("src/data/first.json")),
         .join("")}</g>`;
     })
     .join("")}</svg>`;
+// What a shared link shows, and who the page is about.
+const meta = (html) => {
+  const title = html.match(/<title>([^<]+)/)[1],
+    about = html.match(/name="description"\s+content="([^"]+)"/)[1],
+    sameAs = [...html.matchAll(/rel="me"\s+href="([^"]+)"/g)].map((m) => m[1]),
+    facts = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": `${home}#site`,
+          url: home,
+          name: "Jake Castillo",
+        },
+        {
+          "@type": "ProfilePage",
+          url: home,
+          name: title,
+          description: about,
+          isPartOf: { "@id": `${home}#site` },
+          mainEntity: {
+            "@type": "Person",
+            name: "Jake Castillo",
+            jobTitle: "Software Engineer",
+            url: home,
+            image: `${home}portrait/jake-320.webp`,
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: "Honolulu",
+              addressRegion: "HI",
+              addressCountry: "US",
+            },
+            sameAs,
+          },
+        },
+      ],
+    },
+    tags = {
+      "og:type": "website",
+      "og:url": home,
+      "og:site_name": "Jake Castillo",
+      "og:title": title,
+      "og:description": about,
+      "og:image": `${home}og.png`,
+      "og:image:width": 1200,
+      "og:image:height": 630,
+      "og:image:alt":
+        "Why is it built this way? Jake Castillo, software engineer. A cube of toy blocks with small robots.",
+    };
+  return [
+    `<link rel="canonical" href="${home}">`,
+    `<link rel="preload" as="script" href="${scene}">`,
+    `<link rel="icon" href="favicon.ico" sizes="32x32">`,
+    `<link rel="icon" href="icon.svg" type="image/svg+xml">`,
+    `<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">`,
+    `<link rel="manifest" href="site.webmanifest">`,
+    ...Object.entries(tags).map(
+      ([k, v]) => `<meta property="${k}" content="${v}">`,
+    ),
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<script type="application/ld+json">${JSON.stringify(facts)}</script>`,
+  ].join("");
+};
 const fills = {
   __FIRST__: first,
   __GROUNDS__: JSON.stringify(
@@ -158,8 +225,9 @@ const fills = {
     (await face("src/data/sign.woff2", "850")),
   __TOOLS__: tools,
   __SHELF__: shelf,
-  __FACE__: await inline("../../public/portrait/jake-320.webp", "image/webp"),
-  __JS__: script,
+  __FACE__: await inline("public/portrait/jake-320.webp", "image/webp"),
+  __JS__: scene,
+  __META__: meta(await text("index.html")),
 };
 // {icon:name} in the page becomes that icon. All of them together are one sheet of symbols.
 const told = [];
@@ -214,13 +282,59 @@ for (const [mark, value] of Object.entries(fills)) {
     throw new Error(`${mark}: found ${parts.length - 1} times in index.html`);
   page = parts.join(value);
 }
-await mkdir(at("dist"), { recursive: true });
-await writeFile(at("dist/index.html"), page);
-const kb = (bytes) => Math.round(bytes / 1024);
-console.log(
-  `dist/index.html: ${kb(Buffer.byteLength(page))} KB, ${kb(gzipSync(page).length)} KB compressed`,
+// Addresses of earlier versions of the site, and where their content is now. GitHub Pages has no redirects of its own.
+const moved = {
+  about: "approach",
+  contact: "contact",
+  datahouse: "history",
+  experience: "history",
+  projects: "work",
+  skills: "skills",
+};
+await rm(at("out"), { recursive: true, force: true });
+await cp(at("public"), at("out"), { recursive: true });
+await writeFile(at("out/index.html"), page);
+await writeFile(at(`out/${scene}`), script);
+await writeFile(
+  at("out/404.html"),
+  (await text("src/404.html")).replace("__FONT__", fills.__FONT__),
 );
+await writeFile(
+  at("out/sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${home}</loc></url></urlset>\n`,
+);
+// The licences of what is inside the page.
+const shipped = {
+  "Three.js": "node_modules/three/LICENSE",
+  "Anime.js": "node_modules/animejs/LICENSE.md",
+  "Phosphor Icons": "node_modules/@phosphor-icons/core/LICENSE",
+  Devicon: "node_modules/devicon/LICENSE",
+  "Simple Icons": "node_modules/simple-icons/LICENSE.md",
+  "Mona Sans": "src/data/FONT-LICENSE.txt",
+};
+await writeFile(
+  at("out/licenses.txt"),
+  (
+    await Promise.all(
+      Object.entries(shipped).map(
+        async ([name, path]) =>
+          `${name}\n${"=".repeat(name.length)}\n\n${(await text(path)).trim()}\n`,
+      ),
+    )
+  ).join("\n\n"),
+);
+for (const [from, to] of Object.entries(moved)) {
+  if (!page.includes(`id="${to}"`)) throw new Error(`no section ${to}`);
+  await mkdir(at(`out/${from}`));
+  await writeFile(
+    at(`out/${from}/index.html`),
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Jake Castillo</title><link rel="canonical" href="${home}"><meta http-equiv="refresh" content="0;url=/#${to}"><a href="/#${to}">This page has moved.</a></html>\n`,
+  );
+}
+const kb = (text) =>
+  `${Math.round(Buffer.byteLength(text) / 1024)} KB, ${Math.round(gzipSync(text).length / 1024)} KB compressed`;
+console.log(`out/index.html: ${kb(page)}\nout/${scene}: ${kb(script)}`);
 if (process.argv.includes("--open")) {
   const opener = { darwin: "open", win32: "explorer" }[process.platform];
-  execFile(opener ?? "xdg-open", [at("dist/index.html")]);
+  execFile(opener ?? "xdg-open", [at("out/index.html")]);
 }

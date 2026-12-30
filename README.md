@@ -1,8 +1,8 @@
-# Blocks prototype
+# Jake Castillo
 
-A working prototype of a new design for the portfolio. It is not part of the site build: nothing here is imported by `app/`, exported to `out/` or deployed.
+The source of [jakecastillo.github.io](https://jakecastillo.github.io): a page where the tools I work with are blocks, and four robots build with them what I talk about.
 
-![Blocks collapsing and rebuilding between sections](preview/clip.webp)
+![Why is it built this way? A cube of blocks with the logos of tools, and robots beside it](public/og.png)
 
 The 64 toolkit items on the site are 64 blocks. They sit in seven interlocking pieces, one per toolkit group, that form a 4×4×4 cube. Each topic knocks the current build down and rebuilds the same blocks into something else. Four robots do the work: they get out of the way of the rubble, carry blocks, look after the finished build in pairs, and climb the headings.
 
@@ -10,13 +10,22 @@ The words are part of the scene. Every heading is solid lettering standing on a 
 
 ## Run it
 
+Node.js 22 and npm.
+
 ```bash
-cd prototypes/blocks
-npm install
-npm start        # builds dist/index.html and opens it
+npm ci
+npm start        # builds the site into out/ and opens it
 ```
 
-`dist/index.html` is one file with everything inside it, fonts included. It makes no requests.
+`out/index.html` holds all the words, fonts and pictures, and `out/scene.<hash>.js` the scene. Nothing is loaded from other sites, and nothing is stored about visitors.
+
+## Release
+
+A push to `master` checks the site, builds it and puts it on GitHub Pages (`.github/workflows/deploy.yml`). Other branches are only checked. To go back, revert the merge on `master`. The version before this one is the tag `archive/system-dive-2026-10`.
+
+What search engines and link previews see is written by `build.mjs`: title, description, facts about the page, the site map, and forwarding pages for addresses of earlier versions. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
+
+Everything in this repository is public, and so is its history. `npm run check:privacy` looks for private documents and secrets, but it cannot judge what a text gives away.
 
 ## How it works
 
@@ -36,6 +45,8 @@ npm start        # builds dist/index.html and opens it
 | `src/stage.mjs`, `src/blocks.mjs`    | Renderer, light, floor; the block models                                                    |
 | `src/motion.mjs`                     | Where every block is at any moment. Shared by the page and the planners                     |
 | `src/falls.mjs`                      | Packs the recorded collapses for the download, and unpacks them in the page                 |
+| `src/404.html`                       | The page for addresses that do not exist                                                    |
+| `plan/brand.mjs`                     | Draws the icons and the share picture                                                       |
 | `src/data/`                          | Recorded motion, fonts and letter outlines. Generated: do not edit by hand                  |
 | `plan/plan.mjs`                      | Records the collapses with Rapier physics and plans the rebuilds                            |
 | `plan/direct.mjs`                    | Plans a route from each build to any other, for fast scrolling                              |
@@ -66,6 +77,7 @@ node checks/all.mjs load story    # only these
 
 | Check              | What must hold                                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `checks/site.mjs`  | The built site as visitors, search engines and link previews get it. The only one that CI runs                                             |
 | `checks/load.mjs`  | The first moments: a picture of the scene at once, never the unfinished page, and a smooth way into the scene                              |
 | `checks/work.mjs`  | Robots begin to work on a build soon, and do not stand in one place. On a fast clock, so a busy computer is fine                           |
 | `checks/story.mjs` | What the scenes say: a failed change does not ship, the first break is the loudest, the table is the same 64 tools                         |
@@ -87,9 +99,6 @@ node checks/all.mjs load story    # only these
 
 `npm run format` lays out code, styles, text and data the same way everywhere, and `npm run lint` finds names that do not exist or are not used. The files in `src/data` are generated: the scripts in `plan/` write them so that they can be read, and GitHub folds them in reviews.
 
-A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. The checks are not part of CI.
+A failed check prints what it saw and exits with an error. They need a quiet computer: with a lot going on, or with the display asleep, the ones that wait a fixed time can fail. `PAGES=2` makes `crew` and `read` open fewer pages at once, and `life` and `touch` take the names of the jobs to run. CI has no graphics chip, so it runs only `checks/site.mjs`: files, metadata, forwarding, the 404 page, and the words without the scene.
 
-## Not done yet
-
-- On an iPhone it was only tried by hand. The checks cannot start the scene in Safari: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.
-- The 404 page and the share image belong to the real site build.
+The scene was tried on an iPhone by hand. The checks cannot start it in Safari: the WebKit build that Playwright uses crashed as soon as it was asked for WebGL.

@@ -1,4 +1,3 @@
 # Built or drawn, not written.
-dist/
-preview/
+out/
 package-lock.json

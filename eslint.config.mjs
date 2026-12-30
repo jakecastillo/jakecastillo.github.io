@@ -3,7 +3,7 @@ import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 export default defineConfig([
-  globalIgnores(["dist/**", "preview/**"]),
+  globalIgnores(["out/**"]),
   js.configs.recommended,
   {
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
@@ -16,7 +16,7 @@ export default defineConfig([
   },
   {
     // These run inside the page as well, where the build puts its test hooks.
-    files: ["checks/**", "plan/first.mjs"],
+    files: ["checks/**", "plan/first.mjs", "plan/brand.mjs"],
     languageOptions: {
       globals: Object.fromEntries(
         [
