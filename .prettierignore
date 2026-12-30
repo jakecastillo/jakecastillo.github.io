@@ -1,3 +1,5 @@
 # Built or drawn, not written.
 out/
 package-lock.json
+# Google compares this file letter by letter.
+public/google*.html
