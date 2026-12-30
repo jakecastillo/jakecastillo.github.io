@@ -21,7 +21,7 @@ npm start        # builds the site into out/ and opens it
 
 ## Release
 
-A push to `master` checks the site, builds it and puts it on GitHub Pages (`.github/workflows/deploy.yml`). Other branches are only checked. To go back, put the older files on `master` again. The version before this one is the tag `archive/system-dive-2026-10`. It needs a newer Next.js to pass the audit in CI.
+A push to `master` checks the site, builds it and puts it on GitHub Pages (`.github/workflows/deploy.yml`). Other branches are only checked. To go back, put the older files on `master` again.
 
 What search engines and link previews see is written by `build.mjs`: title, description, facts about the page, and the site map. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
 
