@@ -826,8 +826,15 @@
         s.onload = () => setTimeout(() => window.late?.(), 5000);
         document.body.append(s);
       };
-      requestAnimationFrame(() => setTimeout(load));
-      setTimeout(load, 300);
+      // Only once the heading is on the glass: until then nothing else should want the line or the processor. Some browsers say when that is.
+      const paint = "largest-contentful-paint";
+      if (PerformanceObserver.supportedEntryTypes?.includes(paint))
+        new PerformanceObserver(load).observe({ type: paint, buffered: true });
+      else
+        document.fonts.ready.then(() =>
+          requestAnimationFrame(() => setTimeout(load, 50)),
+        );
+      setTimeout(load, 1000);
     }
   </script>
 </html>
