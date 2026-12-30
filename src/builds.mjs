@@ -14,7 +14,7 @@ const SEEN = [
   ],
   // The tools the lists name first get the blocks that can be seen best.
   MAIN = new Set(
-    "React,Next.js,Tailwind CSS,Node.js,TypeScript,Python,SQL,PostgreSQL,Prisma,AWS,EKS,Lambda,S3,Docker,Kubernetes,Helm,Terraform,GitHub Actions".split(
+    "React,Next.js,Tailwind CSS,Node.js,TypeScript,Python,SQL,PostgreSQL,Prisma,AWS,Docker,Kubernetes,Helm,Terraform,GitHub Actions,Cloud Networking,Event-driven Architecture,Architecture Design,Decision Records".split(
       ",",
     ),
   );

@@ -4611,9 +4611,13 @@ function leafing(s, up, dt) {
       own: false,
       held: false,
       want: null,
+    });
+  // Who scrolls on in the meantime gets the group of the place where he stops.
+  if (clock < leaf.since)
+    Object.assign(leaf, {
+      y: scrollY,
       first: far < 7 / 3 ? 0 : Math.floor(far),
     });
-  if (clock < leaf.since) leaf.y = scrollY;
   else if (Math.abs(scrollY - leaf.y) > 24) {
     leaf.own = true;
     leaf.held = false;

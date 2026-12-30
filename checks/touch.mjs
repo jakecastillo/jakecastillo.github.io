@@ -347,7 +347,7 @@ const jobs = {
     await p.waitForTimeout(100);
     need(
       (await pressed()) === "Frameworks & libraries" &&
-        (await names()).some((t) => t.includes("Express")),
+        (await names()).some((t) => t.includes("Fastify")),
       `Enter on the second group opens "${await pressed()}"`,
     );
     // Two parts of the list change: the old names go and the new ones come.

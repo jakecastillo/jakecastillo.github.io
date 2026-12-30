@@ -4117,13 +4117,13 @@
         "Kubernetes",
         "GitHub Actions",
         "Helm",
+        "Cloud Networking",
+        "Event-driven Architecture",
         "Serverless",
-        "Azure",
-        "Vercel",
-        "EKS",
-        "Lambda",
-        "S3",
-        "GitOps"
+        "Content Delivery",
+        "Infrastructure Testing",
+        "Runbooks",
+        "Vercel"
       ]
     },
     {
@@ -4135,7 +4135,7 @@
         "OpenAI",
         "Vercel AI SDK",
         "Pydantic",
-        "NVIDIA Nemotron"
+        "LLM Evaluation"
       ]
     },
     {
@@ -4156,41 +4156,41 @@
       "items": [
         "React",
         "Next.js",
-        "NestJS",
         ".NET",
-        "Express",
+        "Auth.js",
         "FastAPI",
         "Tailwind CSS",
         "shadcn/ui",
-        "Vue",
-        "Angular",
+        "MUI",
+        "Motion",
         "Three.js",
         "Node.js",
-        "Fastify"
+        "Fastify",
+        "Zod"
       ]
     },
     {
       "name": "Data & persistence",
       "items": [
         "PostgreSQL",
+        "Data Modeling",
         "Redis",
         "Prisma",
         "Supabase",
         "Drizzle",
-        "MySQL",
-        "PostGIS"
+        "SQLite"
       ]
     },
     {
       "name": "Testing & engineering practices",
       "items": [
-        "IaC",
+        "Architecture Design",
+        "Decision Records",
         "CI/CD",
         "Observability",
         "Vitest",
         "Playwright",
-        "k6",
-        "Agile / Scrum",
+        "Accessibility Testing",
         "Prometheus",
         "Grafana"
       ]
@@ -4199,7 +4199,7 @@
       "name": "Security & governance",
       "items": [
         "DevSecOps",
-        "Cloud Security",
+        "Identity & Access",
         "Policy-as-Code",
         "IaC Security",
         "SAST / Secret Scanning",
