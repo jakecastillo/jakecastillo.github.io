@@ -41,7 +41,7 @@ const run = ([name, ...rest]) =>
       );
       if (code) failed++;
       // What could not be tested is said even when all the rest is fine.
-      if (code || /not tested/i.test(said))
+      if (code || /not tested|by chance/i.test(said))
         console.log(said.trim().replace(/^/gm, "       "));
       done();
     });

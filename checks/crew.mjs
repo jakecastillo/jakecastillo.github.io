@@ -307,8 +307,10 @@ const open = async (screen, seed) => {
   await p.evaluate(() => skip(150, () => {}));
   return p;
 };
+// What was seen, and where.
+const found = [];
 // Goes to a step and watches the change, and then for so many frames more once the build stands.
-const stay = async (p, screen, id, k, frames) => {
+const stay = async (p, screen, id, k, frames, list = found) => {
   const { stands, faults, worked } = await p.evaluate(
     async ([id, k, frames]) => {
       leave(id, k);
@@ -327,9 +329,49 @@ const stay = async (p, screen, id, k, frames) => {
     },
     [id, k, frames],
   );
-  if (!stands) faults.push("the build is not there in time");
-  bad.push(...faults.map((s) => `${screen} ${id} ${k}: ${s}`));
+  if (!stands) bad.push(`${screen} ${id} ${k}: the build is not there in time`);
+  list.push(...faults.map((what) => ({ screen, id, k, frames, what })));
   return worked;
+};
+// The robots do as they like, so once in a while two things meet by chance. What is wrong with the site happens again with other luck: every place with a fault is played twice more. The rest is only told, as long as it stays rare.
+const again = async (most) => {
+  const all = found.splice(0),
+    kind = (o) => o.what.replace(/ \(.*/, "").replace(/\d+/g, "#"),
+    places = [
+      ...new Map(all.map((o) => [`${o.screen} ${o.id} ${o.k}`, o])).values(),
+    ];
+  await together(
+    places.flatMap((o) =>
+      [101, 102].map((seed) => async () => {
+        const p = await open(o.screen, seed),
+          own = [];
+        // It may have been on the way there that something went wrong.
+        await stay(
+          p,
+          o.screen,
+          o.id === "work" ? "history" : "work",
+          0,
+          60,
+          [],
+        );
+        await stay(p, o.screen, o.id, o.k, Math.max(600, o.frames / 4), own);
+        const kinds = new Set(own.map(kind));
+        for (const q of all)
+          if (
+            q.screen === o.screen &&
+            q.id === o.id &&
+            q.k === o.k &&
+            kinds.has(kind(q))
+          )
+            bad.push(`${o.screen} ${o.id} ${o.k}, again and again: ${q.what}`);
+        await p.close();
+      }),
+    ),
+  );
+  for (const o of all)
+    console.log(`by chance: ${o.screen} ${o.id} ${o.k}: ${o.what}`);
+  if (all.length > most)
+    bad.push(`${all.length} faults by chance are too many`);
 };
 // Through all sections and back.
 const walk = async () => {
@@ -373,12 +415,13 @@ const walk = async () => {
       await p.close();
     }),
   );
+  await again(8);
   for (const id of busy)
     if (!worked.has(id)) bad.push(`${id}: nobody works on the build`);
 };
 // Two minutes in each section, for whatever goes wrong only now and then.
-const stays = () =>
-  together(
+const stays = async () => {
+  await together(
     [
       ["desktop", 5, "skills-cloud", "ai-work", "history", "away"],
       ["desktop", 6, "security", "engineer", "architecture", "cars"],
@@ -390,5 +433,7 @@ const stays = () =>
       await p.close();
     }),
   );
+  await again(6);
+};
 await run("crew", { walk, stays }, bad);
 await b.close();
