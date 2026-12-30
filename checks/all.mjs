@@ -2,28 +2,24 @@
 // Those that measure speed have the computer to themselves. The others share it, two at a time, because too many at once slow each other down until they fail for no reason.
 import { spawn } from "node:child_process";
 const life = [
-    "find errors hands places reload linked",
-    "change start turn menu low graphics",
+    "find errors next places linked",
+    "change start turn mishaps menu graphics",
     "bare paper grow links upset",
-    "entries mishaps",
   ],
   alone = [["speed"], ["fast"]],
   shared = [
+    ["crew", "walk"],
     ["touch"],
     ...life.map((parts) => ["life", ...parts.split(" ")]),
-    ["work"],
-    ["names"],
+    ["crew", "stays"],
     ["frame"],
-    ["crew"],
-    ["clear"],
-    ["post"],
-    ["stay", "40"],
-    ["clip"],
-    ["even"],
-    ["load"],
+    ["names"],
     ["read"],
-    ["other"],
+    ["clip"],
+    ["load"],
     ["story"],
+    ["other"],
+    ["site"],
   ],
   only = process.argv.slice(2),
   wanted = ([name]) => !only.length || only.includes(name);
@@ -37,14 +33,16 @@ const run = ([name, ...rest]) =>
     let said = "";
     for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (said += d));
     p.on("close", (code) => {
-      const label = name === "life" ? `life (${rest[0]} …)` : name;
+      const label = rest.length
+        ? `${name} (${rest[0]}${rest[1] ? " …" : ""})`
+        : name;
       console.log(
         `${code ? "FAILED" : "ok    "} ${label}, ${Math.round((Date.now() - from) / 1000)} s`,
       );
-      if (code) {
-        failed++;
+      if (code) failed++;
+      // What could not be tested is said even when all the rest is fine.
+      if (code || /not tested/i.test(said))
         console.log(said.trim().replace(/^/gm, "       "));
-      }
       done();
     });
   });

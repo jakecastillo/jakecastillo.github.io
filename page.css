@@ -1092,6 +1092,13 @@ html.live {
 .yr i {
   font-style: normal;
 }
+/* On the narrowest phones the years would fall out of their row. */
+@media (max-width: 385px) {
+  .live .slim .fact:not(.here) .yr {
+    font-size: 0.8em;
+    line-height: 1.7;
+  }
+}
 /* The long name of the present employer has a line of its own, open or closed. */
 .live #tenure {
   display: none;

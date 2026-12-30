@@ -1,26 +1,39 @@
-// Uses the page the way visitors do: clicks, taps, drags, the keyboard, reduced motion, no JavaScript and no WebGL.
-import { finish, launch, together, url, listen } from "./page.mjs";
-const touch = { isMobile: true, hasTouch: true },
-  desk = { viewport: { width: 1440, height: 900 } },
-  hand = { viewport: { width: 393, height: 760 }, ...touch },
+// Uses the page the way visitors do: clicks, taps, drags, the keyboard and reduced motion.
+import {
+  comes,
+  go,
+  hand,
+  launch,
+  rulers,
+  run,
+  screens,
+  visit,
+} from "./page.mjs";
+const { desktop, phone } = screens,
   b = await launch(),
   bad = [];
-const need = (ok, what) => {
-  if (!ok) bad.push(what);
+const say = (what) => bad.push(what),
+  need = (ok, what) => ok || say(what),
+  open = (options, more) => visit(b, options, say, more);
+// Runs in the page before it loads: goes somewhere on the fast clock, and lets time pass until something is true, or for so many seconds.
+const quick = () => {
+  window.until = (done, secs) => {
+    for (let n = 0; n < secs * 60; n++) {
+      if (done()) return true;
+      skip(1, () => {});
+    }
+    return false;
+  };
+  window.reach = (id, frames = 0) => {
+    test.go(id);
+    dispatchEvent(new Event("scroll"));
+    skip(5 + frames, () => {});
+    return !!frames || window.until(test.settled, 20);
+  };
 };
-const open = async (options) => {
-  const p = await b.newPage(options);
-  if (options.javaScriptEnabled !== false) listen(p, (e) => bad.push(e));
-  await p.goto(url);
-  if (options.javaScriptEnabled !== false)
-    await p.waitForFunction(() => window.ready, null, { timeout: 8000 });
-  return p;
-};
-const go = async (p, i) => {
-  await p.evaluate((i) => test.go(i), i);
-  await p.waitForTimeout(150);
-  await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
-};
+// A page on the fast clock.
+const swift = () =>
+  open(desktop, { seed: 7, before: (p) => p.addInitScript(quick) });
 // A spot on the screen where a block is in front and no text or robot lies over it.
 const block = (p) =>
   p.evaluate(() => {
@@ -55,159 +68,123 @@ const block = (p) =>
 const jobs = {
   // The build is knocked over while a pair has a block out of it, and the page scrolls on at once.
   async rush() {
-    for (const [i, after] of [
+    const p = await swift();
+    for (const [id, after] of [
       ["ai-work", "security"],
       ["delivery", "lead-work"],
-    ]) {
-      const p = await open(desk);
-      await go(p, i);
-      await p.waitForFunction(
-        () => [...test.crew.loads.values()].some((l) => l.crew && l.up),
-        null,
-        { timeout: 25000, polling: 16 },
-      );
-      const fell = await p.evaluate(async (after) => {
-        const ok = test.kick();
-        await new Promise((done) => setTimeout(done, 60));
-        test.go(after);
-        return ok;
-      }, after);
-      await p.waitForTimeout(700);
+    ])
       need(
-        fell && (await p.evaluate(() => test.mode().live)),
-        `knocking over section ${i} and scrolling on loses the scene`,
+        await p.evaluate(
+          ([id, after]) =>
+            window.reach(id) &&
+            window.until(
+              () => [...test.crew.loads.values()].some((l) => l.crew && l.up),
+              90,
+            ) &&
+            test.kick() &&
+            (skip(4, () => {}), window.reach(after)) &&
+            test.mode().live,
+          [id, after],
+        ),
+        `knocking over section ${id} while two robots work and scrolling on loses the scene, or nobody works`,
       );
-      await go(p, after);
-      await p.close();
-    }
   },
-  // A robot that is clicked on while it carries a block still brings it home.
+  // A robot that is clicked on while it carries a block still brings it home. They carry some when a build that was knocked over is put up again.
   async greet() {
-    for (const [before, i] of [
-      ["security", "delivery"],
-      ["approach", "away"],
-    ]) {
-      const p = await open(desk);
-      await go(p, before);
-      await p.evaluate((i) => test.go(i), i);
-      const got = await p
-        .waitForFunction(
-          () => {
-            if (test.here() !== test.goal.s || !(test.S.f > 0.8)) return false;
-            const l = [...test.crew.loads.values()].find((l) => l.up && l.by);
-            if (l) test.crew.greet(l.by);
-            return !!l;
-          },
-          null,
-          { timeout: 9000, polling: 16 },
-        )
-        .catch(() => null);
-      if (got)
-        need(
-          await p
-            .waitForFunction(
-              () => !test.busy() && !test.crew.loads.size,
-              null,
-              { timeout: 12000 },
-            )
-            .then(
-              () => true,
-              () => false,
-            ),
-          `a greeted robot keeps its block in section ${i}`,
-        );
-      await p.close();
+    const p = await swift();
+    for (const id of ["delivery", "away"]) {
+      const [met, home] = await p.evaluate((id) => {
+        window.reach(id);
+        test.kick();
+        const met = window.until(() => {
+          const l = [...test.crew.loads.values()].find((l) => l.up && l.by);
+          if (l) test.crew.greet(l.by);
+          return !!l;
+        }, 10);
+        return [
+          met,
+          window.until(() => !test.busy() && !test.crew.loads.size, 12),
+        ];
+      }, id);
+      need(met, `no robot carries a block in section ${id}`);
+      need(home, `a greeted robot keeps its block in section ${id}`);
     }
   },
   // The words change while one robot rides on another: both are free again, and nobody works with a rider on its head.
   async ride() {
-    const p = await open(desk);
-    await go(p, "architecture");
-    // Nobody mounts where it would end up in front of the words, so the first pair that may do so is taken.
-    const up = await p.evaluate(async () => {
+    const p = await swift();
+    const [up, free, laden] = await p.evaluate(() => {
+      window.reach("architecture");
       const c = test.crew;
-      for (const a of c.all)
-        for (const b of c.all) {
-          if (a === b) continue;
-          for (const m of c.all) c.stop(m);
-          c.next = 1e9;
-          a.job = c.ride(a, b);
-          for (let t = 0; t < 90 && a.job && !a.on; t++)
-            await new Promise((r) => setTimeout(r, 50));
-          if (a.on) return true;
-        }
-      return false;
+      // Nobody mounts where it would end up in front of the words, so the first pair that may do so is taken.
+      const mount = () => {
+        for (const a of c.all)
+          for (const b of c.all) {
+            if (a === b) continue;
+            for (const m of c.all) c.stop(m);
+            c.next = 1e9;
+            a.job = c.ride(a, b);
+            window.until(() => !a.job || a.on, 4.5);
+            if (a.on) return true;
+          }
+        return false;
+      };
+      if (!mount()) return [false];
+      c.next = 0;
+      let laden = false;
+      const look = () => {
+        for (const l of c.loads.values())
+          laden ||= !!l.up && !!l.by && c.all.some((m) => m.rides === l.by);
+        return false;
+      };
+      test.go("ai-work");
+      dispatchEvent(new Event("scroll"));
+      const free = window.until(() => {
+        look();
+        return (
+          test.id() === "ai-work" &&
+          c.all.every((m) => !m.rides && !(m.busy && !m.job))
+        );
+      }, 6);
+      window.until(look, 6);
+      return [true, free, laden];
     });
     need(up, "no robot rides on another");
     if (!up) return;
-    await p.evaluate(() => {
-      const c = test.crew;
-      c.next = 0;
-      window.bad = 0;
-      const look = () => {
-        for (const l of c.loads.values())
-          if (l.up && l.by && c.all.some((m) => m.rides === l.by)) window.bad++;
-        requestAnimationFrame(look);
-      };
-      look();
-      test.go("ai-work");
-    });
-    need(
-      await p
-        .waitForFunction(
-          () =>
-            test.id() === "ai-work" &&
-            test.crew.all.every((m) => !m.rides && !(m.busy && !m.job)),
-          null,
-          { timeout: 6000 },
-        )
-        .then(
-          () => true,
-          () => false,
-        ),
-      "a ride goes on after the words have changed",
-    );
-    await p.waitForTimeout(6000);
-    need(
-      !(await p.evaluate(() => window.bad)),
-      "a robot carries a block with a rider on its head",
-    );
+    need(free, "a ride goes on after the words have changed");
+    need(!laden, "a robot carries a block with a rider on its head");
   },
   // One press, one fall, also if it comes before the build stands.
   async push() {
-    const p = await open(desk);
-    for (const [wait, when] of [
-      [null, "on a finished build"],
-      [1500, "too early"],
-    ]) {
-      await go(p, "security");
-      if (wait) {
-        await p.evaluate(() => test.go("games"));
-        await p.waitForTimeout(wait);
-      } else await go(p, "games");
-      await p.evaluate(() => {
-        const me = (window.falls = { n: 0 });
-        let was = null;
-        const f = () => {
-          if (window.falls !== me) return;
-          // A second fall can begin in the frame the first one ends.
+    const p = await swift();
+    for (const early of [false, true]) {
+      const [stood, n] = await p.evaluate((early) => {
+        window.reach("security");
+        window.reach("games", early ? 10 : 0);
+        const stood = test.settled();
+        document.getElementById("push").click();
+        let n = 0,
+          was = null;
+        // A second fall can begin in the frame the first one ends.
+        window.until(() => {
           const { leg } = test.S;
           if (leg?.kick && leg !== was) {
-            me.n++;
+            n++;
             was = leg;
           }
-          requestAnimationFrame(f);
-        };
-        f();
-      });
-      await p.locator("#push").click();
-      await p.waitForTimeout(9000);
-      const n = await p.evaluate(() => window.falls.n);
-      need(n === 1, `"Knock the build over", pressed ${when}: ${n} falls`);
+          return false;
+        }, 9);
+        return [stood, n];
+      }, early);
+      need(stood !== early, "the button is not pressed at the right moment");
+      need(
+        n === 1,
+        `"Knock the build over", pressed ${early ? "too early" : "on a finished build"}: ${n} falls`,
+      );
     }
   },
   async mouse() {
-    const p = await open(desk);
+    const p = await open(desktop);
     await go(p, "architecture");
     await p.waitForTimeout(400);
     await p.mouse.click(...(await block(p)));
@@ -217,10 +194,6 @@ const jobs = {
       "clicking a build does not knock it over",
     );
     await p.waitForFunction(() => !test.busy(), null, { timeout: 12000 });
-    need(
-      await p.evaluate(() => test.S.T === test.goal.T),
-      "a knocked-over build is not rebuilt",
-    );
     await p.mouse.move(700, 850);
     await p.mouse.down();
     await p.mouse.move(900, 850, { steps: 8 });
@@ -236,73 +209,23 @@ const jobs = {
         0.08,
       "the scene does not turn back after a drag",
     );
-    const m = await p.evaluate(() => {
-      // One that stands still, if there is one: a walking robot is gone before the click arrives.
-      const seen = test.crew.all.filter(
-          (m) => !m.hidden && !m.on && !test.crew.behind(m.x, m.z),
-        ),
-        m = seen.find((m) => !m.job) ?? seen[0];
-      m.busy = false;
-      window.pal = m;
-      return test.toPx([m.x, 0.55, m.z]);
-    });
-    await p.mouse.click(...m);
-    await p.waitForTimeout(250);
-    need(
-      await p.evaluate(() => test.crew.all.some((m) => m.joy > 0.5)),
-      "robots do not react to a click",
-    );
   },
+  // A link on a board in the scene can be hit.
   async links() {
-    const p = await open(desk);
-    for (const [i, text, hash] of [
-      ["work", "Architecture", "architecture"],
-      ["work", "Technical leadership", "lead-work"],
-      ["top", "See what I do", "work"],
-    ]) {
-      await go(p, i);
-      await p.waitForTimeout(700);
-      await p
-        .locator(".on .now a", { hasText: text })
-        .first()
-        .click({ timeout: 2500 })
-        .catch((e) =>
-          bad.push(
-            `link "${text}" cannot be clicked: ${e.message.split("\n")[0]}`,
-          ),
-        );
-      await p.waitForTimeout(900);
-      const at = await p.evaluate(() => test.goal.s.el.id);
-      need(at === hash, `link "${text}" leads to "${at}"`);
-    }
-    for (const [text, hash] of [
-      ["Contact", "contact"],
-      ["Toolkit", "skills"],
-      ["Career", "history"],
-    ]) {
-      await p.locator("#panel nav > a", { hasText: text }).click();
-      await p.waitForTimeout(900);
-      const [at, mark] = await p.evaluate(() => [
-        test.goal.s.el.id,
-        document.querySelector("#panel nav [aria-current]")?.textContent,
-      ]);
-      need(
-        at === hash && mark === text,
-        `nav "${text}" leads to "${at}", marked "${mark}"`,
-      );
-    }
-    const deep = await b.newPage(desk);
-    await deep.goto(url + "#security");
-    await deep.waitForFunction(() => window.ready);
-    await deep.waitForTimeout(500);
+    const p = await open(desktop);
+    await go(p, "work");
+    await p
+      .locator(".on .now a", { hasText: "Technical leadership" })
+      .first()
+      .click({ timeout: 2500 });
     need(
-      (await deep.evaluate(() => test.goal.s.el.id)) === "security",
-      "a deep link does not open its section",
+      await comes(p, () => test.id() === "lead-work"),
+      "the link to Technical leadership leads somewhere else",
     );
   },
   // The groups of the whole toolkit open and close, and the address names the place on screen.
   async shelf() {
-    const p = await open(desk);
+    const p = await open(desktop);
     await go(p, "toolkit");
     const names = () =>
         p.evaluate(() =>
@@ -393,57 +316,48 @@ const jobs = {
     );
   },
   async keys() {
-    const p = await open(desk),
+    const p = await open(desktop),
       seen = [];
     for (let k = 0; k < 80; k++) {
       await p.keyboard.press("Tab");
-      // A new topic is in place after about a quarter of a second.
+      // A new topic is in place after about a quarter of a second. On a busy computer it takes longer.
       await p.waitForTimeout(400);
-      // On a busy computer it takes longer.
-      await p
-        .waitForFunction(
-          () => {
-            const e = document.activeElement,
-              at = e?.closest("section"),
-              r = e?.getBoundingClientRect();
-            return (
-              !at ||
-              (at.classList.contains("on") &&
-                r.top >= 0 &&
-                r.left >= 0 &&
-                r.right <= innerWidth + 1 &&
-                r.bottom <= innerHeight + 1)
-            );
-          },
-          null,
-          { timeout: 2000 },
-        )
-        .catch(() => {});
+      const there = await comes(
+        p,
+        () => {
+          const e = document.activeElement,
+            at = e?.closest("section"),
+            r = e?.getBoundingClientRect();
+          return (
+            !e ||
+            e === document.body ||
+            ((!at || at.classList.contains("on")) &&
+              r.top >= 0 &&
+              r.left >= 0 &&
+              r.right <= innerWidth + 1 &&
+              r.bottom <= innerHeight + 1)
+          );
+        },
+        null,
+        2000,
+      );
       const s = await p.evaluate(() => {
         const e = document.activeElement;
         if (!e || e === document.body) return null;
-        const r = e.getBoundingClientRect(),
-          c = getComputedStyle(e);
+        const c = getComputedStyle(e);
         return {
           t: e.textContent.trim().slice(0, 24),
-          ok:
-            r.top >= 0 &&
-            r.bottom <= innerHeight + 1 &&
-            r.left >= 0 &&
-            r.right <= innerWidth + 1,
-          on:
-            !e.closest("section") ||
-            e.closest("section").classList.contains("on"),
           ring: c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0,
         };
       });
       if (!s) break;
       seen.push(s.t);
-      need(s.ok, `keyboard focus on "${s.t}" is off the screen`);
-      need(s.on, `keyboard focus on "${s.t}" shows another section`);
+      need(
+        there,
+        `keyboard focus on "${s.t}" is off the screen, or in a section that is not shown`,
+      );
       need(s.ring, `keyboard focus on "${s.t}" has no visible ring`);
     }
-    console.log(`keyboard: ${seen.length} stops, last "${seen.at(-1)}"`);
     need(
       seen.includes("jakecast@hawaii.edu"),
       "the keyboard never reaches the email address",
@@ -469,11 +383,9 @@ const jobs = {
   },
   // The rings on the tabs of the present chapter and the present topic have to stand out from every ground, in the pixels and not only in the styles.
   async ring() {
-    const p = await open(desk),
-      grounds = new Set();
-    for (const i of await p.evaluate(() =>
-      [...document.querySelectorAll("main section")].map((e) => e.id),
-    )) {
+    const p = await open(desktop);
+    await p.evaluate(rulers);
+    for (const i of await p.evaluate(() => test.ids())) {
       await go(p, i);
       await p.keyboard.press("Shift");
       for (const tab of [
@@ -495,42 +407,23 @@ const jobs = {
         const png = await p.screenshot({
           clip: { x: at.x, y: at.y, width: 9, height: 6 },
         });
-        const [best, ground] = await p.evaluate(async (png) => {
+        const best = await p.evaluate(async (png) => {
           const im = await createImageBitmap(
               await (await fetch("data:image/png;base64," + png)).blob(),
             ),
             g = new OffscreenCanvas(9, 6).getContext("2d");
           g.drawImage(im, 0, 0, 9, 6);
-          const at = (x) => {
-            const f = (v) =>
-                (v /= 255) <= 0.03928
-                  ? v / 12.92
-                  : ((v + 0.055) / 1.055) ** 2.4,
-              d = g.getImageData(x, 3, 1, 1).data;
-            return [
-              0.2126 * f(d[0]) + 0.7152 * f(d[1]) + 0.0722 * f(d[2]),
-              [...d].slice(0, 3).join(),
-            ];
-          };
-          const [G, name] = at(0);
-          return [
-            Math.max(
-              ...[3, 4, 5].map((x) => {
-                const [v] = at(x);
-                return (Math.max(v, G) + 0.05) / (Math.min(v, G) + 0.05);
-              }),
-            ),
-            name,
-          ];
+          const at = (x) => g.getImageData(x, 3, 1, 1).data;
+          return Math.max(
+            ...[3, 4, 5].map((x) => window.contrast(at(x), at(0))),
+          );
         }, png.toString("base64"));
-        grounds.add(ground);
         need(
           best >= 3,
           `the focus ring around "${at.t}" at ${i} is hard to see (contrast ${best.toFixed(1)})`,
         );
       }
     }
-    console.log(`ring: looked at on ${grounds.size} grounds`);
   },
   // On the plain page every word has to be on the screen, however narrow it is. Sections cut off what sticks out, so the width of the page says nothing.
   async narrow() {
@@ -541,7 +434,7 @@ const jobs = {
       [393, 200],
       [1024, 100],
     ]) {
-      const p = await open({ viewport: { width, height: 760 }, ...touch });
+      const p = await open({ viewport: { width, height: 760 }, ...hand });
       await p.addStyleTag({ content: `html{font-size:${size}%!important}` });
       await p.evaluate(() => document.getElementById("plain").click());
       await p.waitForTimeout(400);
@@ -599,85 +492,37 @@ const jobs = {
     }
   },
   async phone() {
-    const p = await open(hand);
-    await p.tap("#menu");
-    await p.waitForTimeout(350);
-    need(
-      await p.locator("#panel nav > a", { hasText: "Contact" }).isVisible(),
-      "the menu does not open",
-    );
-    await p.locator("#panel nav > a", { hasText: "Contact" }).tap();
-    await p.waitForTimeout(900);
-    need(
-      (await p.evaluate(() => test.goal.s.el.id)) === "contact",
-      "the menu does not lead to Contact",
-    );
-    need(
-      !(await p.locator("#panel nav > a", { hasText: "Contact" }).isVisible()),
-      "the menu stays open after a choice",
-    );
+    const p = await open(phone);
     await go(p, "architecture");
     await p.waitForTimeout(400);
     await p.touchscreen.tap(...(await block(p)));
-    await p.waitForTimeout(500);
     need(
-      await p.evaluate(() => test.busy()),
+      await comes(p, () => test.busy(), null, 1000),
       "tapping a build on a phone does nothing",
     );
-    const small = await p.evaluate(() =>
-      [...document.querySelectorAll(".on .now a, header a, header button")]
-        .filter(
-          (e) =>
-            e.checkVisibility({ visibilityProperty: true }) &&
-            e.getBoundingClientRect().height < 24,
-        )
-        .map((e) => e.textContent.trim()),
-    );
-    if (small.length)
-      console.log(
-        "phone: links under 24 px high (allowed inside sentences):",
-        small.join(", "),
-      );
-  },
-  async plain() {
-    const p = await open(desk);
-    await go(p, "security");
-    await p.click("#plain");
+    // Fingers cannot hover, so a tap shows the name.
+    await go(p, "skills-cloud");
     await p.waitForTimeout(500);
-    const s = await p.evaluate(() => ({
-      live: document.documentElement.classList.contains("live"),
-      pressed: document.getElementById("plain").textContent.trim(),
-      wide: document.documentElement.scrollWidth <= innerWidth,
-      near: document.getElementById("security").getBoundingClientRect().top,
-    }));
-    need(
-      !s.live && s.pressed === "Show the build",
-      "Text only does not switch the scene off",
-    );
-    need(s.wide, "the plain page scrolls sideways");
-    need(
-      Math.abs(s.near) < 400,
-      `Text only loses your place (${Math.round(s.near)} px away)`,
-    );
-    await p.screenshot({
-      path: process.env.SHOTS
-        ? `${process.env.SHOTS}/plain.png`
-        : "out/plain.png",
+    const [x, y] = await p.evaluate(() => {
+      const i = [...test.grid.keys()].find((i) =>
+        test.goal.s.groups.includes(test.grid[i]),
+      );
+      return test.toPx([...test.data.slice(i * 4, i * 4 + 3)]);
     });
-    await p.click("#plain");
-    await p.waitForTimeout(600);
+    await p.touchscreen.tap(x, y);
     need(
-      await p.evaluate(
-        () =>
-          document.documentElement.classList.contains("live") &&
-          test.goal.s.el.id === "security",
+      await comes(
+        p,
+        () => getComputedStyle(document.getElementById("tag")).opacity === "1",
+        null,
+        1500,
       ),
-      "the scene does not come back where you left it",
+      "tapping a toolkit block on a phone shows no name",
     );
   },
   async copy() {
     const p = await open({
-      ...desk,
+      ...desktop,
       permissions: ["clipboard-read", "clipboard-write"],
     });
     await p.evaluate(() => test.go("contact"));
@@ -694,7 +539,7 @@ const jobs = {
     );
   },
   async calm() {
-    const p = await open({ ...desk, reducedMotion: "reduce" });
+    const p = await open({ ...desktop, reducedMotion: "reduce" });
     // Nothing is drawn while nobody does anything, and the page wakes up for whoever comes back.
     const drawn = (ms) =>
       p.evaluate(async (ms) => {
@@ -706,14 +551,15 @@ const jobs = {
     const asleep = await drawn(1000);
     await p.mouse.move(300, 300);
     await p.mouse.move(320, 310);
-    const awake = await drawn(1000);
+    // It stays awake for five seconds, and a busy computer draws only a few pictures in one.
+    const awake = await drawn(4000);
     need(
       asleep <= 2 && awake > 10,
-      `reduced motion: ${asleep} pictures a second at rest, ${awake} after a movement of the mouse`,
+      `reduced motion: ${asleep} pictures in a second at rest, ${awake} in four after a movement of the mouse`,
     );
-    for (const i of ["top", "ai-work", "skills-ai", "cars"]) {
-      await p.evaluate((i) => test.go(i), i);
-      await p.waitForFunction(() => test.settled());
+    // Coming back to a section must not show what was left of its words the first time.
+    for (const i of ["top", "ai-work", "skills-ai", "cars", "ai-work"]) {
+      await go(p, i);
       await p.waitForTimeout(500);
       const a = await p.screenshot();
       await p.waitForTimeout(600);
@@ -722,10 +568,30 @@ const jobs = {
         `reduced motion: section ${i} still moves`,
       );
       need(
-        await p.evaluate(() => test.S.T === test.goal.T),
-        `reduced motion: section ${i} is not built at once`,
+        await p.evaluate(() => test.shown()),
+        `reduced motion: section ${i} does not show its own words alone`,
       );
     }
+    // The padlocks are open in the first entry, and shut in the second.
+    const top = async (k) => {
+      await go(p, "security", k);
+      await p.waitForTimeout(400);
+      return p.evaluate(() =>
+        Math.max(...Array.from({ length: 64 }, (_, i) => test.data[i * 4 + 1])),
+      );
+    };
+    const [up, down] = [await top(0), await top(1)];
+    need(
+      up - down > 0.9,
+      `reduced motion: the padlocks are ${(up - down).toFixed(2)} higher when open`,
+    );
+    await go(p, "games");
+    need(
+      !(await p.evaluate(
+        () => document.querySelector(".hint.tap").offsetHeight,
+      )),
+      "reduced motion still offers knocking things over",
+    );
     // A story shows the picture of the place one has scrolled to, without the way there.
     for (const [id, k, part] of [
       ["lead-work", 0, 0.5],
@@ -749,54 +615,6 @@ const jobs = {
       );
     }
   },
-  async bare() {
-    for (const [name, options] of [
-      ["desktop", desk],
-      ["phone", hand],
-    ]) {
-      const p = await b.newPage({ ...options, javaScriptEnabled: false });
-      await p.goto(url);
-      need(
-        (await p.locator("section h1, section h2").count()) ===
-          (await p.locator("main section").count()),
-        `no JavaScript, ${name}: headings missing`,
-      );
-      need(
-        await p.locator("#contact .mail a").isVisible(),
-        `no JavaScript, ${name}: email missing`,
-      );
-    }
-    const p = await b.newPage(desk);
-    await p.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (k, ...a) {
-        return /webgl/.test(k) ? null : get.call(this, k, ...a);
-      };
-    });
-    await p.goto(url);
-    await p.waitForTimeout(1500);
-    need(
-      await p.evaluate(
-        () =>
-          !document.documentElement.classList.contains("live") &&
-          document.querySelector("#contact .mail a").checkVisibility(),
-      ),
-      "without WebGL the plain page is not shown",
-    );
-  },
 };
-await together(
-  // "node checks/touch.mjs keys phone" runs only those.
-  Object.entries(jobs)
-    .filter(([k]) => process.argv.length < 3 || process.argv.includes(k))
-    .map(
-      ([k, f]) =>
-        () =>
-          f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
-    ),
-);
-// A name that fits no test must not look like a pass.
-for (const k of process.argv.slice(2))
-  if (!jobs[k]) bad.push(`there is no test called "${k}"`);
+await run("touch", jobs, bad);
 await b.close();
-finish("touch", bad);

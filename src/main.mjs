@@ -484,7 +484,7 @@ function arrange(s, side) {
     right = W - side,
     wide = cl(W * 0.41, 520, 620),
     middle = cl(W * 0.3, 400, 500),
-    narrow = cl(W * 0.245, 344, 420),
+    narrow = cl(W * 0.264, 344, 440),
     head = l.total - l.h,
     rest = l.base - l.total,
     // The left edge of the first card.

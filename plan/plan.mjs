@@ -177,22 +177,19 @@ let seed = 3;
 const R = () =>
     (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296,
   f4 = (x) => x.map((v) => +v.toFixed(4));
+// The finished builds, with blocks as large as they really are.
+size(0.49);
 for (const [k, f] of Object.entries(FIG)) {
   if (f.length !== 64) throw Error(`${k}: ${f.length} blocks`);
   const c = clash((i) => [f[i].p, f[i].q]);
-  if (c)
-    console.log(
-      "BUILD OVERLAPS",
-      k,
-      c,
-      [...Array(64).keys()]
-        .flatMap((i) =>
-          [...Array(64).keys()]
-            .filter((j) => j > i && hit([f[i].p, f[i].q], [f[j].p, f[j].q]))
-            .map((j) => f[i].t + "/" + f[j].t),
-        )
-        .slice(0, 5),
+  if (c) {
+    const which = ids64.flatMap((i) =>
+      ids64
+        .filter((j) => j > i && hit([f[i].p, f[i].q], [f[j].p, f[j].q]))
+        .map((j) => f[i].t + "/" + f[j].t),
     );
+    throw Error(`${k}: blocks overlap: ${which.slice(0, 5).join(", ")}`);
+  }
 }
 // The stories the finished builds tell, from the first moment to the last, on calm water and on the highest wave. Blocks stay 0.015 apart.
 size(0.4975);
@@ -460,7 +457,7 @@ for (const n of Object.keys(M.work)) {
         )
           c++;
   }
-  console.log(n, "while working, overlaps:", c);
+  if (c) throw Error(`${n}: ${c} overlaps while it works`);
 }
 console.log("plans done", (Date.now() - t0) / 1000);
 // Independent pass over the whole journey, finer than any search step.
@@ -493,6 +490,8 @@ console.log({
   deepestTouchPercentOfABlock: +(deep * 100).toFixed(1),
   seconds: (Date.now() - t0) / 1000,
 });
+// A plan with a fault never replaces the one in use.
+if (bad) throw Error(`blocks overlap outside the falls at ${bad} moments`);
 const only = (start) => {
   size(0.492);
   let best = null;

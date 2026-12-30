@@ -1,252 +1,391 @@
-// Watches the robots while they work: all four stay in view, nobody covers words, carried blocks touch nothing, and every section shows two of them working together.
-import { finish, launch, listen, together, url } from "./page.mjs";
-const touch = { isMobile: true, hasTouch: true },
-  screens = {
-    desktop: { viewport: { width: 1440, height: 900 } },
-    // The narrower the window, the less floor there is beside the words.
-    narrow: { viewport: { width: 1000, height: 620 } },
-    phone: { viewport: { width: 393, height: 760 }, ...touch },
-  },
-  lanes = [
-    ["top", "work", "ai-work", "security"],
-    ["delivery", "lead-work", "history", "skills"],
-    ["skills-ai", "skills-cloud", "approach"],
-    ["away", "games", "cars", "contact"],
-    ["toolkit"],
-  ];
+// Watches the robots while they work: nobody stands in front of words, names or signs, everybody stays in view, whatever they start they also finish, carried blocks touch nothing, and one of them shows the part the open entry is about.
+// On a clock of its own, so the load of the computer does not matter: node checks/crew.mjs [walk|stays]
+import {
+  comes,
+  launch,
+  rulers,
+  run,
+  screens,
+  together,
+  visit,
+} from "./page.mjs";
 const b = await launch(),
   bad = [],
-  // Who does what is left to chance, so in one view nobody may have got to work yet.
-  sum = { hatch: 0, jobs: 0, carried: 0 };
+  // Robots leave the first picture and the driving car alone on purpose.
+  busy = [
+    "architecture",
+    "ai-work",
+    "delivery",
+    "security",
+    "lead-work",
+    "history",
+    "approach",
+    "away",
+    "games",
+    "contact",
+  ];
+// Runs in the page. each() looks at every frame, and over() hands out the faults since the last time.
 const watch = () => {
-  const box = (p, q, h) => {
-      const [x, y, z, w] = q;
-      return {
-        p,
-        h,
-        a: [
-          [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
-          [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
-          [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)],
-        ],
-      };
+  const { crew } = test,
+    long = {};
+  let was = null,
+    calm = 0,
+    looks = 0,
+    seen = {},
+    works = false,
+    since = 0,
+    // The words of the section before, and who was in front of them already.
+    last = null;
+  // A fault in more than this share of the looks counts, and the last place it was seen at is told.
+  const note = (what, where = "", most = 0) => {
+      const o = (seen[what] ??= { n: 0, most });
+      o.n++;
+      o.where = where;
     },
-    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-    cross = (a, b) => [
-      a[1] * b[2] - a[2] * b[1],
-      a[2] * b[0] - a[0] * b[2],
-      a[0] * b[1] - a[1] * b[0],
-    ],
-    // How deep two boxes sit in one another (separating axes).
-    depth = (A, B) => {
-      const d = A.p.map((v, i) => v - B.p[i]);
-      if (Math.hypot(...d) > 1.75) return -1;
-      let least = 9;
-      const axes = [...A.a, ...B.a];
-      for (const a of A.a) for (const c of B.a) axes.push(cross(a, c));
-      for (const n of axes) {
-        const l = Math.hypot(...n);
-        if (l < 0.01) continue;
-        let s = -Math.abs(dot(d, n));
-        for (let i = 0; i < 3; i++)
-          s +=
-            Math.abs(dot(A.a[i], n)) * A.h[i] +
-            Math.abs(dot(B.a[i], n)) * B.h[i];
-        least = Math.min(least, s / l);
-      }
-      return least;
+    // Something that goes on for longer than it should.
+    lasts = (key, is, secs, what) => {
+      long[key] = is ? (long[key] || 0) + 1 : 0;
+      if (long[key] === Math.round(secs * 60)) note(`${what} for ${secs} s`);
+    },
+    at = (m) =>
+      `at ${[m.x, m.y, m.z].map((v) => v.toFixed(1))}${m.busy ? " busy" : ""}${m.job ? " job" : ""}${m.path ? " on its path" : ""}${m.down ? " falling" : ""}${m.hidden ? " in its hatch" : ""}`,
+    within = (x, y, areas) =>
+      areas.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]),
+    // Does the picture of a robot meet one of these areas? As wide and as high as the names take it to be, down to the floor.
+    meets = (m, areas) => {
+      const e =
+          (0.39 * crew.big * innerHeight) / (2 * Math.tan(0.192) * test.V.d),
+        [x, y] = test.toPx([m.x, m.y + 0.45, m.z]),
+        top = y - 1.3 * e,
+        low = Math.min(y + 1.2 * e, test.toPx([m.x, 0, m.z])[1]);
+      return (
+        low - top > 2 &&
+        areas.some(
+          (w) => x + e > w[0] && x - e < w[2] && low > w[1] && top < w[3],
+        )
+      );
     };
-  const o = (window.seen = {
-    n: 0,
-    out: {},
-    words: {},
-    names: {},
-    load: 0,
-    body: 0,
-    deep: 0,
-    open: [0, 0, 0, 0],
-    hole: 0,
-    jobs: new Set(),
-    close: 0,
-  });
-  const step = () => {
-    if (window.seen !== o) return;
-    requestAnimationFrame(step);
-    if (++o.n % 5) return;
-    const { data, crew } = test,
-      block = (i) =>
-        box(
-          [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]],
-          [...data.slice(256 + i * 4, 260 + i * 4)],
-          Array(3).fill(data[i * 4 + 3] * 0.49),
-        ),
-      all = Array.from({ length: 64 }, (_, i) => block(i)),
-      words = test.shown() ? test.words() : [];
-    for (const l of crew.loads.values()) {
-      if (l.crew || l.by) o.jobs.add(l.id + "");
+  // Every frame: words, and whatever may go on for a moment only.
+  const quick = (still) => {
+    const sign = test.sign(),
+      fresh = sign !== last?.sign && sign.show > 0.1 ? test.words() : [],
+      old = sign !== last?.sign && last?.sign.show > 0.1 ? last : null,
+      held = [...crew.loads.values()],
+      now = test.data.slice(0, 256);
+    calm = still ? calm + 1 : 0;
+    since++;
+    if (calm > 60)
       for (let i = 0; i < 64; i++) {
-        if (i === l.id) continue;
-        const d = depth(all[l.id], all[i]);
-        if (d > 0.04) {
-          o.load++;
-          o.note = `${l.crew ? "service" : "haul"} up ${!!l.up} by ${l.by ? l.by.n : "-"}, block ${l.id} at ${l.p.map((v) => v.toFixed(2))}, home ${l.home.map((v) => v.toFixed(2))}, other ${i} at ${all[i].p.map((v) => v.toFixed(2))}${[...crew.loads.values()].some((q) => q.id === i) ? " (also carried)" : ""}`;
-        }
-        o.deep = Math.max(o.deep, d);
+        if (crew.fixed?.[i]) continue;
+        const [x, y, z] = [0, 1, 2].map((k) => now[i * 4 + k] - was[i * 4 + k]),
+          // On its way with a robot under the floor nobody can see it move.
+          below = [now, was].every((v) => v[i * 4 + 1] < -0.6);
+        if (Math.hypot(x, y, z) > 0.8 && !below) note(`block ${i} jumps`);
       }
-    }
-    // Two robots in one place are one lump.
-    if (
-      crew.all.some((m) =>
-        crew.all.some(
-          (q) =>
-            q.n > m.n &&
-            ![m, q].some((r) => r.hidden || r.on || r.fly) &&
-            Math.abs(m.y - q.y) < 0.4 &&
-            Math.hypot(m.x - q.x, m.z - q.z) < 0.6 * crew.big,
-        ),
-      )
-    )
-      o.close++;
+    was = now;
+    // Either a block is out, or somebody is on the way to the part the open entry is about.
+    works ||=
+      still &&
+      (held.some((l) => l.crew) ||
+        !!(crew.topic?.size && crew.tended === crew.zone));
+    lasts("loads", still && held.length, 30, "a block is out");
+    if (held.some((l) => l.up && l.by?.hidden && l.by.y < -1.6 && l.p[1] > 0.3))
+      note("a block stays above while its robot goes down");
     for (const m of crew.all) {
-      // A hatch closes behind its robot, whether that is above or below, and never opens in the middle of the words.
-      const gap = m.hatch.visible && m.hatch.scale.x > 0.05;
-      o.open[m.n] = gap ? o.open[m.n] + 1 : 0;
-      if (gap && words.length) {
-        const [x, y] = test.toPx([m.hatch.position.x, 0, m.hatch.position.z]);
-        if (words.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]))
-          o.ink = (o.ink ?? 0) + 1;
-      }
-      o.hole = Math.max(o.hole, o.open[m.n]);
+      const { n } = m,
+        gap = m.hatch.visible && m.hatch.scale.x > 0.05,
+        carries = held.some((l) => l.by === m || l.crew?.includes(m));
+      // Up on the heading it belongs there. Once the camera rests, slow() asks for less than a brush with the elbow.
+      if (
+        !m.on &&
+        since < 72 &&
+        (meets(m, fresh) ||
+          (old && !old.had.includes(m) && meets(m, old.words)))
+      )
+        note(`robot ${n} over the words`, at(m));
+      lasts("hatch" + n, gap, 1, `the hatch of robot ${n} stays open`);
+      lasts("under" + n, still && m.hidden, 6, `robot ${n} is under the floor`);
+      lasts(
+        "arms" + n,
+        still && m.reach > 0.5 && !carries && !m.letter && !m.on && !m.fly,
+        1,
+        `robot ${n} holds up empty hands`,
+      );
+      for (const q of crew.all)
+        if (q.n > n)
+          lasts(
+            n + "in" + q.n,
+            still &&
+              ![m, q].some((r) => r.hidden || r.on || r.fly) &&
+              Math.abs(m.y - q.y) < 0.5 &&
+              Math.hypot(m.x - q.x, m.z - q.z) < 0.45 * crew.big,
+            1.5,
+            `robots ${n} and ${q.n} stand inside each other`,
+          );
+    }
+  };
+  // Every fifth frame: whatever takes more work to find out.
+  const slow = (still) => {
+    const all = Array.from({ length: 64 }, (_, i) => blockBox(i)),
+      mine = held(),
+      words = test.shown() ? test.words() : [],
+      leaf = test.leaf(),
+      k = crew.big;
+    looks++;
+    for (const id of mine)
+      all.forEach((c, i) => {
+        const d = i === id ? 0 : depth(all[id], c);
+        if (d > 0.04)
+          note(
+            "a carried block is inside another",
+            `${id} in ${i} at ${c.p.map((v) => v.toFixed(2))}, ${d.toFixed(2)} deep`,
+          );
+      });
+    for (const m of crew.all) {
+      // A hatch never opens in the middle of the words.
+      const { x: hx, z: hz } = m.hatch.position;
+      if (
+        m.hatch.visible &&
+        m.hatch.scale.x > 0.05 &&
+        within(...test.toPx([hx, 0, hz]), words)
+      )
+        note(`the hatch of robot ${m.n} opens in the words`);
       if (m.hidden) continue;
-      const k = crew.big,
-        me = box(
+      const me = box(
           [m.x, m.y + 0.5 * k, m.z],
           [0, Math.sin(m.yaw / 2), 0, Math.cos(m.yaw / 2)],
           [0.36 * k, 0.4 * k, 0.3 * k],
-        );
-      if (
-        all.some(
-          (c, i) =>
-            ![...crew.loads.values()].some((l) => l.id === i) &&
-            // Brushing an edge while turning round (a tenth of a block at most) cannot be seen.
-            depth(me, c) > 0.15 &&
-            ((o.which = `${i} at ${c.p.map((v) => v.toFixed(2))}`), true),
-        )
-      ) {
-        o.body++;
-        o.stuck = `robot ${m.n} at ${m.x.toFixed(1)},${m.z.toFixed(1)} busy ${m.busy} job ${!!m.job} solid ${crew.solid[crew.cell(m.x, m.z)]}, block ${o.which}`;
-      }
-      const [x, y] = test.toPx([m.x, m.y + 0.5, m.z]);
+        ),
+        [x, y] = test.toPx([m.x, m.y + 0.5, m.z]),
+        foot = test.toPx([m.x, m.y, m.z])[1],
+        head = test.toPx([m.x, m.y + 0.8 * k, m.z])[1],
+        half = 0.45 * (foot - head);
+      // Brushing an edge while turning round (a tenth of a block at most) cannot be seen.
+      const hit = all.findIndex((c, i) => !mine.has(i) && depth(me, c) > 0.15);
+      if (still && hit >= 0)
+        note(`robot ${m.n} is inside a block`, `${hit}, ${at(m)}`, 0.05);
       // Nor in front of the names beside the stacks of the toolkit.
-      if (test.leaf().there) {
-        const foot = test.toPx([m.x, m.y, m.z])[1],
-          head = test.toPx([m.x, m.y + 0.8 * k, m.z])[1],
-          half = 0.45 * (foot - head);
-        if (
-          test
-            .leaf()
-            .boxes.some(
-              (w) =>
-                x + half > w[0] &&
-                x - half < w[2] &&
-                foot > w[1] &&
-                head < w[3],
-            )
-        ) {
-          o.names[m.n] = (o.names[m.n] || 0) + 1;
-          o.whose = `at ${m.x.toFixed(1)},${m.y.toFixed(1)},${m.z.toFixed(1)} veil ${crew.veil[crew.cell(m.x, m.z)]} busy ${m.busy} job ${!!m.job} gait ${m.gait}`;
-        }
-      }
-      // Walking back into view is fine; standing out there is not.
-      if (!m.job && (x < 0 || x > innerWidth || y < 40 || y > innerHeight)) {
-        o.out[m.n] = (o.out[m.n] || 0) + 1;
-        o.where = `at ${m.x.toFixed(1)},${m.z.toFixed(1)} screen ${x | 0},${y | 0} veil ${crew.veil[crew.cell(m.x, m.z)].toFixed(1)} going to ${m.dest?.map((v) => v.toFixed(1))} busy ${m.busy} job ${!!m.job}`;
-      }
       if (
-        words.some((w) => x > w[0] && x < w[2] && y > w[1] && y < w[3]) &&
-        !crew.behind(m.x, m.z)
-      ) {
-        o.words[m.n] = (o.words[m.n] || 0) + 1;
-        o.why = `at ${m.x.toFixed(1)},${m.y.toFixed(1)},${m.z.toFixed(1)} screen ${x | 0},${y | 0} veil ${crew.veil[crew.cell(m.x, m.z)]} busy ${m.busy} job ${!!m.job} fly ${!!m.fly} down ${!!m.down}`;
-      }
+        leaf.there &&
+        leaf.boxes.some(
+          (w) =>
+            x + half > w[0] && x - half < w[2] && foot > w[1] && head < w[3],
+        )
+      )
+        note(`robot ${m.n} in front of a name`, at(m));
+      if (within(x, y, words) && !crew.behind(m.x, m.z))
+        note(`robot ${m.n} over the words`, at(m));
+      // Walking back into view is fine; standing out there is not.
+      if (
+        still &&
+        !m.job &&
+        (x < 0 || x > innerWidth || y < 40 || y > innerHeight)
+      )
+        note(`robot ${m.n} out of view`, at(m), 0.08);
     }
   };
-  step();
+  let n = 0;
+  window.each = () => {
+    const still =
+      !test.busy() && test.S.T === test.goal.T && test.here() === test.goal.s;
+    quick(still);
+    if (++n % 5 === 0) slow(still);
+  };
+  window.leave = (id, k) => {
+    const words = test.words();
+    last = {
+      sign: test.sign(),
+      words,
+      // Whoever sits on the old heading or walks past the old words can do nothing about it in the three frames these still have.
+      had: crew.all.filter((m) => m.on || meets(m, words)),
+    };
+    since = 0;
+    test.go(id, k);
+    dispatchEvent(new Event("scroll"));
+  };
+  window.over = () => {
+    const faults = Object.entries(seen)
+        .filter(([, o]) => o.n > o.most * looks)
+        .map(([what, o]) => `${what} (${o.n} times) ${o.where}`),
+      worked = works;
+    seen = {};
+    looks = 0;
+    works = false;
+    return { faults, worked };
+  };
 };
-await together(
-  Object.entries(screens).flatMap(([screen, options]) =>
-    lanes.map((list) => async () => {
-      const p = await b.newPage(options);
-      listen(p, (e) => bad.push(`${screen}: ${e}`));
-      await p.goto(url);
-      await p.waitForFunction(() => window.ready);
-      for (const i of list) {
-        await p.evaluate((i) => test.go(i), i);
-        await p.waitForTimeout(120);
-        await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
-        await p.waitForTimeout(500);
-        await p.evaluate(watch);
-        // On a wide screen the scroll goes through all groups of the toolkit meanwhile, and the stacks move.
-        for (let g = 0; g < 7; g++) {
-          if (i === "toolkit")
-            await p.evaluate((g) => {
-              const q = test.beats().find((o) => o.s.el.id === "toolkit");
-              scrollTo(0, q.from + ((q.to - q.from) * (g + 0.5)) / 7);
-            }, g);
-          await p.waitForTimeout(1215);
+// Runs in the page: is a robot posted next to the part the open card is about, with a pennant in the colour of the card that covers nothing?
+const look = () => {
+  const { crew, goal, data, V } = test,
+    card = goal.s.boards.find((b) => b.entry?.at === goal.b.k);
+  if (!crew.hue || !crew.topic || !card) return null;
+  const m = crew.all.find((m) => m.keeps === crew.zone);
+  // Where a pennant would cover something wherever it is, nobody is posted.
+  if (!m)
+    return crew.all.some((m) => crew.beside(m, crew.part()))
+      ? { late: "nobody is posted" }
+      : { full: true };
+  const near = Math.min(
+    ...[...crew.topic].map((i) =>
+      Math.hypot(crew.blocks[i][0][0] - m.x, crew.blocks[i][0][2] - m.z),
+    ),
+  );
+  if (near > 2.75)
+    return { late: `robot ${m.n} stands ${near.toFixed(1)} away` };
+  if (m.flown < 1) return { late: "it holds up no pennant" };
+  // The pennant, as it is drawn.
+  const px = [],
+    p = crew.v.clone();
+  m.pole.updateWorldMatrix(true, true);
+  const q = m.pole.children[1];
+  q.geometry.computeBoundingBox();
+  const { min, max } = q.geometry.boundingBox;
+  for (const x of [min.x, max.x])
+    for (const y of [min.y, max.y])
+      for (const z of [min.z, max.z])
+        px.push(
+          test.toPx(p.set(x, y, z).applyMatrix4(q.matrixWorld).toArray()),
+        );
+  const [xs, ys] = [0, 1].map((a) => px.map((v) => v[a])),
+    [left, top, right, foot] = [
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs),
+      Math.max(...ys),
+    ],
+    e = (0.3 * innerHeight) / (2 * Math.tan(0.192) * V.d),
+    hue = m.dye.color.clone().set(card.warm),
+    meets = (areas) =>
+      areas.some(
+        (w) =>
+          right > w[0] + 1 &&
+          left < w[2] - 1 &&
+          foot > w[1] + 1 &&
+          top < w[3] - 1,
+      );
+  if (
+    Math.abs(m.dye.emissive.r - hue.r * 0.55) > 0.01 ||
+    Math.abs(m.dye.emissive.b - hue.b * 0.55) > 0.01
+  )
+    return { why: "the pennant has another colour than the card" };
+  if (meets(test.words())) return { why: "the pennant covers the words" };
+  if (
+    meets(test.names().map(({ box: q }) => [q.left, q.top, q.right, q.bottom]))
+  )
+    return { why: "the pennant covers a name" };
+  if (
+    meets(
+      [...crew.topic]
+        .filter((i) => test.sign_(i))
+        .map((i) => {
+          const [x, y] = test.toPx([...data.slice(i * 4, i * 4 + 3)]);
+          return [x - e, y - e, x + e, y + e];
+        }),
+    )
+  )
+    return { why: "the pennant covers a sign" };
+  if (left < 0 || right > innerWidth) return { why: "the pennant is cut off" };
+  return {};
+};
+const open = async (screen, seed) => {
+  const p = await visit(
+    b,
+    screens[screen],
+    (e) => bad.push(`${screen}: ${e}`),
+    {
+      seed,
+    },
+  );
+  // The picture shown while the page loads goes on real time, and the camera comes in only after it.
+  if (!(await comes(p, () => !document.getElementById("first"))))
+    throw new Error(`${screen}: the first picture stays`);
+  await p.evaluate(rulers);
+  await p.evaluate(watch);
+  await p.evaluate(() => skip(150, () => {}));
+  return p;
+};
+// Goes to a step and watches the change, and then for so many frames more once the build stands.
+const stay = async (p, screen, id, k, frames) => {
+  const { stands, faults, worked } = await p.evaluate(
+    async ([id, k, frames]) => {
+      leave(id, k);
+      for (let n = 0; n < 400 && (n < 5 || !test.settled()); n++) skip(1, each);
+      const stands = test.settled(),
+        q = test.beats().find((o) => o.s.el.id === id);
+      for (let g = 0; g < 10; g++) {
+        // The scroll goes through all groups of the toolkit meanwhile, and the stacks move.
+        if (id === "toolkit") {
+          scrollTo(0, q.from + ((q.to - q.from) * (g + 0.5)) / 10);
+          dispatchEvent(new Event("scroll"));
         }
-        const s = await p.evaluate(() => {
-          const s = window.seen;
-          window.seen = null;
-          return {
-            ...s,
-            jobs: s.jobs.size,
-            n: Math.floor(s.n / 5),
-            all: test.crew.all
-              .map(
-                (m) =>
-                  `${m.n}:${m.hidden ? "under" : m.on ? "up" : "floor"}${m.busy ? " busy" : ""}${m.job ? " job" : ""}`,
-              )
-              .join(" "),
-          };
-        });
-        const pc = (v) => Math.round((100 * v) / s.n),
-          says = [];
-        sum.jobs += s.jobs ? 1 : 0;
-        // While the cube is pulled apart, its blocks stay where they are.
-        // The first picture stays whole as well, and nobody takes a block out of a car that drives.
-        if (s.jobs && i === "top")
-          says.push("a robot took a block out of the first picture");
-        // Whether they work soon enough, and keep apart, takes more than one look: work.mjs counts that.
-        if (s.load)
-          says.push(
-            `carried block inside another in ${s.load} looks (up to ${s.deep.toFixed(2)}): ${s.note}`,
-          );
-        if (pc(s.close) > 25)
-          says.push(`robots inside each other ${pc(s.close)}%`);
-        if (pc(s.body) > 5)
-          says.push(`robot inside a block ${pc(s.body)}%: ${s.stuck}`);
-        for (const [k, v] of Object.entries(s.out))
-          if (pc(v) > 8)
-            says.push(`robot ${k} out of view ${pc(v)}% ${s.where}`);
-        for (const [k, v] of Object.entries(s.words))
-          if (pc(v) > 0)
-            says.push(`robot ${k} over the words ${pc(v)}% ${s.why}`);
-        for (const [k, v] of Object.entries(s.names))
-          if (pc(v) > 0)
-            says.push(`robot ${k} in front of a name ${pc(v)}% ${s.whose}`);
-        if (s.hole > 12) says.push("a hatch stays open behind its robot");
-        if (s.ink) says.push(`a hatch opens in the words (${s.ink} looks)`);
-        if (says.length) bad.push(`${screen} ${i}: ${says.join("; ")}`);
+        skip(frames / 10, each);
       }
-      const c = await p.evaluate(() => test.crew.stats);
-      for (const k of ["hatch", "carried"]) sum[k] += c[k];
+      return { stands, ...over() };
+    },
+    [id, k, frames],
+  );
+  if (!stands) faults.push("the build is not there in time");
+  bad.push(...faults.map((s) => `${screen} ${id} ${k}: ${s}`));
+  return worked;
+};
+// Through all sections and back.
+const walk = async () => {
+  const worked = new Set();
+  await together(
+    Object.keys(screens).map((screen, n) => async () => {
+      const p = await open(screen, 21 + n),
+        stops = await p.evaluate(() =>
+          test.secs.flatMap((s) =>
+            Array.from({ length: s.n }, (_, k) => [s.el.id, k]),
+          ),
+        ),
+        late = [];
+      let looks = 0,
+        full = 0;
+      for (const [id, k] of stops) {
+        if (await stay(p, screen, id, k, 600)) worked.add(id);
+        const s = await p.evaluate(look);
+        if (!s) continue;
+        looks++;
+        if (s.full) full++;
+        if (s.late) late.push(`${screen} ${id} ${k}: ${s.late}`);
+        if (s.why) bad.push(`${screen} ${id} ${k}: ${s.why}`);
+      }
+      for (const [id, k] of stops.reverse()) await stay(p, screen, id, k, 60);
+      console.log(
+        `${screen}: ${looks} looks, late ${late.length}, no room ${full}`,
+      );
+      // On phones there are no pennants.
+      if (screen !== "phone") {
+        // Somebody can still be on the way or be pushed aside just then, but it should be the exception.
+        if (!looks || late.length > looks / 5)
+          bad.push(
+            ...late,
+            `${screen}: nobody in place in ${late.length} of ${looks}`,
+          );
+        // The narrower the window, the less floor there is beside the words.
+        if (full > looks / (screen === "desktop" ? 10 : 4))
+          bad.push(`${screen}: no room for a pennant in ${full} of ${looks}`);
+      }
       await p.close();
     }),
-  ),
-);
+  );
+  for (const id of busy)
+    if (!worked.has(id)) bad.push(`${id}: nobody works on the build`);
+};
+// Two minutes in each section, for whatever goes wrong only now and then.
+const stays = () =>
+  together(
+    [
+      ["desktop", 5, "skills-cloud", "ai-work", "history", "away"],
+      ["desktop", 6, "security", "engineer", "architecture", "cars"],
+      ["phone", 7, "history", "skills-cloud", "ai-work", "contact"],
+      ["phone", 8, "away", "security", "lead-work", "architecture"],
+    ].map(([screen, seed, ...stops]) => async () => {
+      const p = await open(screen, seed);
+      for (const id of stops) await stay(p, screen, id, 0, 7200);
+      await p.close();
+    }),
+  );
+await run("crew", { walk, stays }, bad);
 await b.close();
-console.log(
-  `sections with a shared job ${sum.jobs}/${Object.keys(screens).length * lanes.flat().length}, blocks placed ${sum.carried}, trips under the floor ${sum.hatch}`,
-);
-finish("crew", bad);

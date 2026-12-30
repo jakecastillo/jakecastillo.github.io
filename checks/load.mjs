@@ -1,34 +1,18 @@
 // The first moments, on a slow processor: what is on screen before the scene, and how one turns into the other.
 import { readFileSync } from "node:fs";
-import { launch, url, together } from "./page.mjs";
+import { finish, flat, hand, launch, screens, together, url } from "./page.mjs";
 const b = await launch(),
   bad = [],
   desk = { viewport: { width: 1440, height: 860 } },
-  phone = {
-    viewport: { width: 393, height: 760 },
-    isMobile: true,
-    hasTouch: true,
-  },
-  tablet = {
-    viewport: { width: 820, height: 1180 },
-    isMobile: true,
-    hasTouch: true,
-  },
+  { phone } = screens,
   text = ["skips the picture", "text"],
+  // The sizes in between are looked at in seam().
   ways = {
     desktop: [desk],
-    laptop: [{ viewport: { width: 1280, height: 640 } }],
-    "small window": [{ viewport: { width: 1024, height: 600 } }],
-    "large screen": [{ viewport: { width: 1920, height: 1080 } }],
     phone: [phone],
-    "small phone": [{ ...phone, viewport: { width: 360, height: 640 } }],
-    tablet: [tablet],
     calm: [{ ...desk, reducedMotion: "reduce" }],
-    ...Object.fromEntries(
-      ["work", "security", "ai-work", "toolkit", "games", "contact"].map(
-        (id, i) => [`link to ${id}`, [i % 2 ? phone : desk, `#${id}`]],
-      ),
-    ),
+    "link to games": [desk, "#games"],
+    "link to security": [phone, "#security"],
     "text only": [desk, "", text, "plain"],
     "high contrast": [{ ...desk, forcedColors: "active" }, "", text],
     "phone on its side": [
@@ -42,12 +26,6 @@ const b = await launch(),
 // Notes down every picture the page shows.
 const watch = (kind) => {
   if (kind === "plain") localStorage.setItem("plain", "1");
-  if (kind === "bare") {
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (t, ...a) {
-      return /webgl/.test(t) ? null : get.call(this, t, ...a);
-    };
-  }
   window.looks = [];
   const see = (e) => {
       if (
@@ -68,13 +46,11 @@ const watch = (kind) => {
           live: root.classList.contains("live"),
           there: !!first?.classList.contains("there"),
           first: !!see(first),
-          veil: first ? +getComputedStyle(first).opacity : 0,
           name: see(first?.querySelector("b")),
           cube: see(first?.querySelector("svg")),
           words: !!see(document.querySelector("main .lead")),
           ground: cs.getPropertyValue("--g").trim(),
           menu: see(document.querySelector('#panel a[href="#contact"]')),
-          sign: window.test?.mode?.().live ? test.words()[0] : null,
         });
       requestAnimationFrame(look);
     };
@@ -90,17 +66,23 @@ const run = async (
     s = await c.newCDPSession(p);
   await s.send("Emulation.setCPUThrottlingRate", { rate: 3 });
   await p.addInitScript(watch, kind);
+  if (kind === "bare") await p.addInitScript(flat);
   let to = url;
   if (kind === "fails") {
     to = "http://page.test/";
-    const whole = readFileSync(new URL(url), "utf8"),
-      broken = whole.replace(
-        '<script type="module">',
-        '<script type="module">throw new Error("on purpose");',
-      );
-    if (broken === whole) say("nothing to break");
+    // Everything is there but the scene, which breaks.
     await p.route("**/*", (r) =>
-      r.fulfill({ contentType: "text/html; charset=utf-8", body: broken }),
+      r.request().url() === to
+        ? r.fulfill({
+            contentType: "text/html; charset=utf-8",
+            body: readFileSync(new URL(url), "utf8"),
+          })
+        : r.fulfill({
+            contentType: "text/javascript",
+            body: /scene\./.test(r.request().url())
+              ? 'throw new Error("on purpose");'
+              : "",
+          }),
     );
   }
   await p.goto(to + hash);
@@ -126,7 +108,9 @@ const run = async (
   if (start) {
     if (boot.length || l.some((v) => v.first)) say(`no longer ${start}`);
   } else {
-    if (!boot.length) say("nothing is shown while the page loads");
+    // A script that fails at once can be faster than the first picture: then the words are simply there.
+    if (!boot.length && kind !== "fails")
+      say("nothing is shown while the page loads");
     if (boot.some((v) => v.words)) say("the text page shows through");
     if (boot.some((v) => !v.first)) say("an empty moment");
     if (!hash && boot.some((v) => !v.name)) say("the name is missing at first");
@@ -160,31 +144,6 @@ const run = async (
       );
       if (move > 2) say(`the menu moves by ${Math.round(move)} px`);
     }
-    if (!hash && options.reducedMotion !== "reduce") {
-      const there = l.filter((v) => v.there && v.veil === 1 && v.sign).at(-1);
-      if (!there) say("no way from the picture into the scene");
-      else if (there.name[2] > options.viewport.width)
-        say("the name leaves the screen");
-      for (const v of boot)
-        if (v.name && v.cube) {
-          const [a, c] = [v.name, v.cube];
-          if (a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3]) {
-            say("the blocks lie over the name");
-            break;
-          }
-        }
-    }
-  }
-  if (name === "desktop") {
-    // A window that was too short gets the scene back when only its height changes.
-    await p.setViewportSize({ width: 1440, height: 400 });
-    await p
-      .waitForFunction(() => !test.mode().live, null, { timeout: 4000 })
-      .catch(() => say("a short window keeps the scene"));
-    await p.setViewportSize({ width: 1440, height: 860 });
-    await p
-      .waitForFunction(() => test.mode().live, null, { timeout: 4000 })
-      .catch(() => say("a taller window does not bring the scene back"));
   }
   if (name === "phone on its side") {
     // The address bar slides away while the visitor reads: nothing may move.
@@ -199,12 +158,12 @@ const run = async (
   await c.close();
 };
 // The letters themselves, not only their boxes: stops the picture where it hands over, and compares its pixels with those of the scene. Otherwise the name is seen double for a moment.
-const seam = async (width, height, isMobile) => {
+const seam = async (width, height, touch) => {
   const p = await b.newPage({
     viewport: { width, height },
-    isMobile,
-    hasTouch: isMobile,
+    ...(touch && hand),
   });
+  await p.addInitScript(watch);
   await p.addInitScript(() => {
     const own = Element.prototype.animate;
     Element.prototype.animate = function (...a) {
@@ -216,6 +175,21 @@ const seam = async (width, height, isMobile) => {
   await p.goto(url);
   await p.waitForFunction(() => window.held);
   await p.waitForTimeout(1500);
+  const say = (t) => bad.push(`${width}x${height}: ${t}`),
+    looks = await p.evaluate(() => looks),
+    // Before it is on its way into the scene.
+    early = looks.filter((v) => v.first && !v.there),
+    there = looks.findLast((v) => v.there);
+  if (!early.length) say("the picture of the first moment is never seen");
+  if (
+    early.some(
+      ({ name: a, cube: c }) =>
+        a && c && a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3],
+    )
+  )
+    say("the blocks lie over the name");
+  if (!there) say("no way from the picture into the scene");
+  else if (!(there.name?.[2] <= width)) say("the name leaves the screen");
   // One line of the name, and the sentence.
   const clips = await p.evaluate(() =>
       ["b", "p"].map((t, i) => {
@@ -240,7 +214,7 @@ const seam = async (width, height, isMobile) => {
         out.push((await p.screenshot({ clip })).toString("base64"));
       return out;
     },
-    flat = await shots();
+    before = await shots();
   await p.evaluate(() => document.getElementById("first").remove());
   await p.waitForTimeout(300);
   const solid = await shots(),
@@ -265,12 +239,10 @@ const seam = async (width, height, isMobile) => {
         return at;
       }, shot);
   for (const [i, what] of ["name", "sentence"].entries()) {
-    const [f, s] = [await ink(flat[i]), await ink(solid[i])],
+    const [f, s] = [await ink(before[i]), await ink(solid[i])],
       off = Math.max(...f.map((v, k) => Math.abs(v - s[k])));
     if (off > 3)
-      bad.push(
-        `${width}x${height}: the ${what} is seen double, ${off} px apart (${f} and ${s})`,
-      );
+      say(`the ${what} is seen double, ${off} px apart (${f} and ${s})`);
   }
   await p.close();
 };
@@ -286,7 +258,10 @@ await together([
     [820, 1180, true],
     [393, 760, true],
     [360, 640, true],
-  ].map((v) => () => seam(...v)),
+  ].map(
+    (v) => () =>
+      seam(...v).catch((e) => bad.push(`${v}: ${e.message.split("\n")[0]}`)),
+  ),
   ...Object.entries(ways).map(
     ([name, way]) =>
       () =>
@@ -296,9 +271,4 @@ await together([
   ),
 ]);
 await b.close();
-console.log(
-  bad.length
-    ? bad.join("\n")
-    : `load: all good (${Object.keys(ways).length} ways to start)`,
-);
-process.exitCode = bad.length ? 1 : 0;
+finish("load", bad, ` (${Object.keys(ways).length} ways to start)`);

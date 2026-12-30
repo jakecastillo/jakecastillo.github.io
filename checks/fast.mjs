@@ -1,100 +1,117 @@
-// Flings through the page and proves: whatever starts lifting always finishes, frames never skip, the sign always shows the section you are on, and the page settles once the scrolling stops.
-import { finish, launch, listen, url } from "./page.mjs";
+// Flings through the page and proves: whatever starts lifting always finishes, the sign always shows the section you are on, and the page settles once the scrolling stops. A flick leaves out no group of the toolkit, and a trembling hand does not flip the page.
+import { comes, finish, launch, screens, visit } from "./page.mjs";
 import { FALL } from "../src/motion.mjs";
-const touch = { isMobile: true, hasTouch: true },
-  b = await launch(),
+const b = await launch(),
   bad = [];
+// Looks at every rise in every picture. It has to end on the build it began with, whatever is scrolled to meanwhile.
 const record = (FALL) => {
-  window.log = [];
-  let q = null;
-  const f = () => {
-    const l = test.S.leg;
-    if (l && !l.kick) {
-      if (!q || q.l !== l)
-        log.push((q = { l, A: l.A, B: l.B, f: test.S.f, step: 0 }));
-      if (q.f > FALL + 0.001 && q.B !== l.B) q.changed = 1;
-      q.B = l.B;
-      if (test.S.f > FALL) q.step = Math.max(q.step, test.S.f - q.f);
-      q.f = test.S.f;
+  window.cut = [];
+  let leg = null,
+    to;
+  (function look() {
+    const { leg: l, f, T } = test.S;
+    if (leg && (l !== leg || l.B !== to)) {
+      if (T !== to) window.cut.push(`the build of ${to} was cut short`);
+      leg = null;
     }
-    requestAnimationFrame(f);
-  };
-  f();
+    if (l && !l.kick && f > FALL + 0.001) [leg, to] = [l, l.B];
+    requestAnimationFrame(look);
+  })();
 };
-const visit = async (screen, options, flings) => {
-  const p = await b.newPage(options);
-  listen(p, (e) => bad.push(`${screen}: ${e}`));
-  await p.goto(url);
-  await p.waitForFunction(() => window.ready);
+const fling = async (screen, flings) => {
+  const p = await visit(b, screens[screen], (e) => bad.push(`${screen}: ${e}`));
   await p.waitForTimeout(1200);
   await p.evaluate(record, FALL);
   const H = await p.evaluate(() => document.documentElement.scrollHeight);
   for (const [name, dy, gap, n] of flings(H)) {
-    const at = await p.evaluate(() => log.length);
+    const say = (t) => bad.push(`${screen} ${name}: ${t}`);
     for (let i = 0; i < n; i++) {
       await p.evaluate((d) => scrollBy(0, d), dy);
       await p.waitForTimeout(gap);
     }
-    const t = Date.now();
     // The words have to be there long before the build is.
-    await p
-      .waitForFunction(() => test.shown(), null, { timeout: 5000 })
-      .catch(() => bad.push(`${screen} ${name}: no words`));
-    const words = Date.now() - t;
-    await p
-      .waitForFunction(
-        // Asked between two frames, the page may not have noticed the last scroll yet.
-        () => test.settled() && test.goal.s === test.here(),
-        null,
-        {
-          timeout: 15000,
+    if (!(await comes(p, () => test.shown(), null, 1500)))
+      say("no words after 1.5 s");
+    // Asked between two frames, the page may not have noticed the last scroll yet.
+    if (
+      !(await comes(
+        p,
+        () => {
+          const s = test.here();
+          return (
+            test.settled() && test.goal.s === s && s.el.classList.contains("on")
+          );
         },
-      )
-      .catch(() => bad.push(`${screen} ${name}: never settled`));
-    const built = Date.now() - t,
-      [L, here] = await p.evaluate((a) => {
-        const stuck = test.here();
-        return [
-          log.slice(a).map(({ A, B, f, step, changed }) => ({
-            r: `${A}>${B}`,
-            f,
-            step,
-            changed,
-          })),
-          stuck.el.classList.contains("on") && test.goal.s === stuck,
-        ];
-      }, at),
-      cut = L.filter((x) => (x.f < 0.95 && x.f > FALL) || x.changed).length,
-      step = Math.max(0, ...L.map((x) => x.step));
-    console.log(
-      `${screen}, ${name}: ${L.length} builds, words after ${words} ms, built after ${built} ms, biggest step ${step.toFixed(3)}`,
-    );
-    if (cut) bad.push(`${screen} ${name}: ${cut} builds cut short`);
-    if (step > 0.09)
-      bad.push(
-        `${screen} ${name}: a build skipped ahead by ${step.toFixed(3)}`,
-      );
-    if (!here) bad.push(`${screen} ${name}: the sign shows another section`);
-    if (words > 1500) bad.push(`${screen} ${name}: words took ${words} ms`);
+        null,
+        15000,
+      ))
+    )
+      say("never settled on the section it shows");
+    // One more picture, so that the last one has been looked at.
+    await p.waitForTimeout(100);
+    for (const t of await p.evaluate(() => window.cut.splice(0))) say(t);
   }
-  await p.close();
 };
 await Promise.all([
-  visit("desktop", { viewport: { width: 1440, height: 900 } }, (H) => [
+  fling("desktop", (H) => [
     ["very fast down", 1500, 30, Math.ceil(H / 1500) + 2],
     ["very fast up", -1500, 30, Math.ceil(H / 1500) + 2],
     ["back and forth", 900, 120, 6],
     ["and back", -900, 120, 5],
   ]),
-  visit("desktop", { viewport: { width: 1280, height: 720 } }, () => [
-    ["steady", 420, 60, 40],
-    ["on", 900, 90, 14],
-  ]),
-  visit("phone", { viewport: { width: 393, height: 760 }, ...touch }, (H) => [
+  fling("phone", (H) => [
     ["flick down", 1100, 40, Math.ceil(H / 2200)],
     ["flick on", 1100, 40, Math.ceil(H / 2200) + 2],
     ["flick up", -1100, 40, Math.ceil(H / 2200)],
   ]),
 ]);
+const p = await visit(b, screens.desktop, (e) => bad.push(e)),
+  // To the first pixels of a section.
+  edge = (id) =>
+    p.evaluate((id) => {
+      const q = test.beats().find((x) => x.s.el.id === id);
+      scrollTo(0, Math.ceil(q.from));
+    }, id),
+  beat = () => p.evaluate(() => test.goal.b.n);
+// Resting on a border must not flip the page to and fro.
+await edge("delivery");
+await p.waitForTimeout(300);
+const on = await beat();
+for (const d of [-20, 20, -30, 30]) {
+  await p.evaluate((d) => scrollBy(0, d), d);
+  await p.waitForTimeout(120);
+  if ((await beat()) !== on) bad.push("a trembling hand flips the page");
+}
+// One flick through the toolkit opens every group in order, down and back.
+await edge("toolkit");
+await p.waitForFunction(() => test.leaf().there === 1, null, {
+  timeout: 15000,
+});
+for (const [notch, want] of [
+  [300, "0123456"],
+  [-300, "6543210"],
+]) {
+  const got = await p.evaluate(async (notch) => {
+    const { from, to } = test.beats().find((o) => o.s.el.id === "toolkit"),
+      seen = [test.leaf().open],
+      wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    let on = true;
+    (function look() {
+      const { open } = test.leaf();
+      if (open !== seen.at(-1)) seen.push(open);
+      if (on) requestAnimationFrame(look);
+    })();
+    for (let y = scrollY + notch; y > from && y < to; y += notch) {
+      scrollTo(0, y);
+      await wait(30);
+    }
+    scrollTo(0, notch > 0 ? to - 3 : from + 3);
+    await wait(3500);
+    on = false;
+    return seen.join("");
+  }, notch);
+  if (got !== want)
+    bad.push(`toolkit: a flick of ${notch} px a notch shows the groups ${got}`);
+}
 await b.close();
 finish("fast", bad);

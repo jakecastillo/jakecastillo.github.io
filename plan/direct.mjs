@@ -94,10 +94,7 @@ pairs.forEach(([A, B], n) => {
             break search;
           }
         }
-  if (!ok) {
-    console.log("no clean direct route", A, B);
-    return;
-  }
+  if (!ok) throw Error(`no clean direct route from ${A} to ${B}`);
   const L = directLeg(F, target, ok);
   size(0.488);
   for (let t = 0; t <= 1; t += 1 / 997) {
@@ -117,4 +114,5 @@ console.log({
   overlaps: worst,
 });
 
+if (worst) throw Error("blocks overlap on a direct route");
 process.send(out, () => process.exit());

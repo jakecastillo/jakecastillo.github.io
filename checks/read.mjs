@@ -1,7 +1,14 @@
 // Can it be read? Compares every piece of text with the pixels really behind it, while a build falls and once it stands. Then checks headings against their ground.
-import { finish, launch, listen, together, url } from "./page.mjs";
-const touch = { isMobile: true, hasTouch: true },
-  b = await launch(),
+import {
+  comes,
+  finish,
+  launch,
+  rulers,
+  screens,
+  together,
+  visit,
+} from "./page.mjs";
+const b = await launch(),
   bad = [],
   worst = { m: 99 };
 let n = 0;
@@ -57,11 +64,8 @@ const compare = async ([png, items]) => {
     k = im.width / innerWidth,
     g = new OffscreenCanvas(im.width, im.height).getContext("2d");
   g.drawImage(im, 0, 0);
-  const lum = (r, g, b) => {
-    const f = (v) =>
-      (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
+  // Most pixels share a few colours.
+  const known = {};
   return items.map((i) => {
     const d = g.getImageData(
         Math.max(0, i.x * k),
@@ -69,12 +73,14 @@ const compare = async ([png, items]) => {
         Math.max(1, i.w * k),
         Math.max(1, i.h * k),
       ).data,
-      T = lum(...i.c),
       v = [];
-    for (let q = 0; q < d.length; q += 4) {
-      const B = lum(d[q], d[q + 1], d[q + 2]);
-      v.push((Math.max(T, B) + 0.05) / (Math.min(T, B) + 0.05));
-    }
+    for (let q = 0; q < d.length; q += 4)
+      v.push(
+        (known[[...i.c, d[q], d[q + 1], d[q + 2]]] ??= window.contrast(
+          i.c,
+          d.subarray(q, q + 3),
+        )),
+      );
     v.sort((a, b) => a - b);
     // One pixel in two hundred may be dust.
     return { ...i, m: v[Math.floor(v.length / 200)] };
@@ -82,9 +88,8 @@ const compare = async ([png, items]) => {
 };
 const look = async (p, where) => {
   // Words still fading in are not to be read yet, and their board may not be in the picture taken a moment later.
-  await p
-    .waitForFunction(() => test.shown(), null, { timeout: 3000 })
-    .catch(() => bad.push(`${where}: the words do not come up`));
+  if (!(await comes(p, () => test.shown(), null, 3000)))
+    bad.push(`${where}: the words do not come up`);
   const list = await p.evaluate(items),
     css = await p.addStyleTag({
       content:
@@ -101,15 +106,14 @@ const look = async (p, where) => {
 };
 const lanes = 3;
 await together(
-  [
-    ["desktop", { viewport: { width: 1440, height: 900 } }],
-    ["phone", { viewport: { width: 393, height: 760 }, ...touch }],
-  ].flatMap(([screen, options]) =>
+  ["desktop", "phone"].flatMap((screen) =>
     Array.from({ length: lanes }, (_, k) => async () => {
-      const p = await b.newPage(options);
-      listen(p, (e) => bad.push(`${screen}: ${e}`));
-      await p.goto(url);
-      await p.waitForFunction(() => window.ready);
+      const p = await visit(b, screens[screen], (e) =>
+        bad.push(`${screen}: ${e}`),
+      );
+      await p.evaluate(rulers);
+      // The first picture has the same words, and they would count as the ground.
+      await p.waitForFunction(() => !document.getElementById("first"));
       const all = await p.evaluate(() => test.ids());
       for (const i of all.filter((_, n) => n % lanes === k)) {
         await p.evaluate((i) => test.go(i), i);
@@ -117,45 +121,37 @@ await together(
         await look(p, `${screen} ${i} moving`);
         await p.waitForFunction(() => test.settled(), null, { timeout: 12000 });
         await p.waitForTimeout(700);
-        // The first group of the toolkit opens about now. Its button changes colour, and that must not happen between the reading and the picture.
-        if (i === "toolkit" && screen === "desktop")
-          await p
-            .waitForFunction(() => test.leaf().there === 1, null, {
-              timeout: 3000,
-            })
-            .catch(() => bad.push("no group of the toolkit opens"));
+        const stacks = i === "toolkit" && screen === "desktop",
+          // Its button changes colour, and that must not happen between the reading and the picture.
+          group = async (g) => {
+            if (
+              !(await comes(
+                p,
+                (g) => test.leaf().open === g && test.leaf().there === 1,
+                g,
+              ))
+            )
+              bad.push(`no names beside group ${g + 1}`);
+          };
+        // The first group of the toolkit opens about now.
+        if (stacks) await group(0);
         await look(p, `${screen} ${i} built`);
-        // The names of every group beside its blocks.
-        for (let g = 0; g < 7 && i === "toolkit" && screen === "desktop"; g++) {
-          await p.locator("[data-shelf]").nth(g).click();
-          await p
-            .waitForFunction(() => test.leaf().there === 1, null, {
-              timeout: 3000,
-            })
-            .catch(() => bad.push(`no names beside group ${g + 1}`));
-          const was = n;
-          await look(p, `${screen} ${i}, group ${g + 1}`);
-          if (n < was + 10) bad.push(`the names of group ${g + 1} are missing`);
+        // The names of the last group stand on the other side, on other light.
+        if (stacks) {
+          await p.locator("[data-shelf]").last().click();
+          await group(6);
+          await look(p, `${screen} ${i}, last group`);
         }
         const head = await p.evaluate(() => {
-          const L = (h) => {
-              const [r, g, b] = [1, 3, 5]
-                .map((k) => parseInt(h.slice(k, k + 2), 16) / 255)
-                .map((v) =>
-                  v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-                );
-              return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            },
-            { ink } = test.goal.s.lay,
-            { g, f } = test.goal.s.c;
+          const rgb = (h) =>
+              [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)),
+            { lay, c } = test.goal.s;
           return Math.min(
-            ...[g, f].map(
-              (h) =>
-                (Math.max(L(ink), L(h)) + 0.05) /
-                (Math.min(L(ink), L(h)) + 0.05),
-            ),
+            ...[c.g, c.f].map((h) => window.contrast(rgb(lay.ink), rgb(h))),
           );
         });
+        if (!(head >= 3))
+          bad.push(`${screen} ${i}: heading ${head.toFixed(2)}`);
         for (let n = 1; n < (await p.evaluate((i) => test.steps(i), i)); n++) {
           const was = await p.evaluateHandle(() => test.sign().letters);
           await p.evaluate(([i, n]) => test.go(i, n), [i, n]);
@@ -164,7 +160,6 @@ await together(
             bad.push(`${screen} ${i}, step ${n}: the heading is set again`);
           await look(p, `${screen} ${i}, step ${n}`);
         }
-        if (head < 3) bad.push(`${screen} ${i}: heading ${head.toFixed(2)}`);
       }
       await p.close();
     }),

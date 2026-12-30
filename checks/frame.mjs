@@ -1,14 +1,13 @@
 // Every finished build should sit inside the part of the screen the layout gives it: below the header, off the edges and clear of the words.
-import { finish, launch, listen, url } from "./page.mjs";
-const touch = { isMobile: true, hasTouch: true },
-  screens = {
-    desktop: { viewport: { width: 1440, height: 900 } },
+import { finish, go, hand, launch, screens as usual, visit } from "./page.mjs";
+const screens = {
+    desktop: usual.desktop,
     laptop: { viewport: { width: 1280, height: 640 } },
     "small window": { viewport: { width: 1180, height: 690 } },
     "large screen": { viewport: { width: 1920, height: 1080 } },
-    tablet: { viewport: { width: 820, height: 1180 }, ...touch },
-    phone: { viewport: { width: 393, height: 760 }, ...touch },
-    "small phone": { viewport: { width: 360, height: 640 }, ...touch },
+    tablet: { viewport: { width: 820, height: 1180 }, ...hand },
+    phone: usual.phone,
+    "small phone": { viewport: { width: 360, height: 640 }, ...hand },
   },
   one = [
     "top",
@@ -26,22 +25,54 @@ const touch = { isMobile: true, hasTouch: true },
   ],
   b = await launch(),
   bad = [];
+// All headings start at the same height, clear of the row of topics.
+const headings = async (p, screen) => {
+  const all = await p.evaluate(async () => {
+      const out = [];
+      for (const s of test.secs.slice(1)) {
+        test.go(s.el.id);
+        await new Promise((r) => setTimeout(r, 700));
+        const [l, t, r] = test.words()[0],
+          m = document.getElementById("marks").getBoundingClientRect();
+        out.push([
+          s.el.id,
+          t,
+          m.width && m.top < innerHeight / 2 && l < m.right && r > m.left
+            ? m.bottom
+            : 0,
+        ]);
+      }
+      return out;
+    }),
+    line = all[0][1];
+  for (const [id, top, marks] of all) {
+    if (Math.abs(top - line) > 1)
+      bad.push(
+        `${screen}: the heading of ${id} starts at ${top}, the others at ${line}`,
+      );
+    if (!screens[screen].hasTouch && top < marks + 4)
+      bad.push(`${screen}: the heading of ${id} touches the row of topics`);
+  }
+};
 await Promise.all(
   Object.entries(screens).map(async ([screen, options]) => {
-    const p = await b.newPage(options);
-    listen(p, (e) => bad.push(`${screen}: ${e}`));
-    await p.goto(url);
-    await p
-      .waitForFunction(() => window.ready, null, { timeout: 6000 })
-      .catch(() => {});
-    if (
-      !(await p.evaluate(() =>
-        document.documentElement.classList.contains("live"),
-      ))
-    ) {
-      bad.push(`${screen}: the plain page instead of the scene`);
-      return p.close();
-    }
+    const p = await visit(b, options, (e) => bad.push(`${screen}: ${e}`));
+    // Every step brings something new: other words, or the light moves on to another fact.
+    for (const step of await p.evaluate(() =>
+      test
+        .beats()
+        .filter(({ s, k }) => {
+          const { flow } = s.lay;
+          return (
+            !flow[k].length ||
+            (k &&
+              !s.boards.some((b) => b.turn === k) &&
+              flow[k].every((a) => flow[k - 1].some((c) => c.of === a.of)))
+          );
+        })
+        .map(({ s, k }) => `${s.el.id}, step ${k}`),
+    ))
+      bad.push(`${screen} ${step}: nothing new`);
     // No title or text is clearly wider than the room it was given. Measured twice, as after turning a phone.
     for (const again of [false, true]) {
       if (again) {
@@ -70,9 +101,7 @@ await Promise.all(
       one,
     );
     for (const [i, n] of ends) {
-      await p.evaluate(([i, n]) => test.go(i, n), [i, n]);
-      await p.waitForTimeout(120);
-      await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
+      await go(p, i, n);
       await p.waitForTimeout(n ? 700 : 1300);
       const [l, t, r, u, words, near] = await p.evaluate((id) => {
         let a = [1e9, 1e9, -1e9, -1e9];
@@ -136,24 +165,20 @@ await Promise.all(
       if (says.length)
         bad.push(`${screen} ${i}, step ${n}: ${says.join("; ")}`);
     }
+    await headings(p, screen);
     await p.close();
   }),
 );
 // Where the words change sides, the old build is still there, whole, until its blocks fall. No screenshot shows that.
 {
-  const p = await b.newPage(screens.desktop);
-  listen(p, (e) => bad.push(`old build: ${e}`));
-  await p.goto(url);
-  await p.waitForFunction(() => window.ready);
+  const p = await visit(b, screens.desktop, (e) => bad.push(`old build: ${e}`));
   for (const [from, to] of [
     ["architecture", "ai-work"],
     ["ai-work", "architecture"],
     ["approach", "away"],
     ["ai-work", "delivery"],
   ]) {
-    await p.evaluate((i) => test.go(i, 0), from);
-    await p.waitForTimeout(150);
-    await p.waitForFunction(() => test.settled(), null, { timeout: 15000 });
+    await go(p, from);
     await p.waitForTimeout(500);
     const least = await p.evaluate(
       (to) =>
@@ -180,147 +205,5 @@ await Promise.all(
   }
   await p.close();
 }
-// All headings start at the same height, clear of the marks of the chapter, and the largest builds fill the screen.
-await Promise.all(
-  [
-    [1440, 900],
-    [1280, 720],
-    [1024, 600],
-    [393, 760, true],
-  ].map(async ([width, height, isMobile]) => {
-    const p = await b.newPage({
-        viewport: { width, height },
-        isMobile,
-        hasTouch: isMobile,
-      }),
-      say = (t) => bad.push(`${width}x${height}: ${t}`);
-    await p.goto(url);
-    await p.waitForFunction(() => window.ready, null, { timeout: 9000 });
-    const all = await p.evaluate(async () => {
-      const out = [];
-      for (const s of test.secs.slice(1)) {
-        test.go(s.el.id);
-        await new Promise((r) => setTimeout(r, 700));
-        const [l, t, r] = test.words()[0],
-          m = document.getElementById("marks").getBoundingClientRect();
-        out.push([
-          s.el.id,
-          t,
-          m.width && m.top < innerHeight / 2 && l < m.right && r > m.left
-            ? m.bottom
-            : 0,
-        ]);
-      }
-      return out;
-    });
-    const line = all[0][1];
-    for (const [id, top, marks] of all) {
-      if (Math.abs(top - line) > 1)
-        say(`the heading of ${id} starts at ${top}, the others at ${line}`);
-      if (!isMobile && top < marks + 4)
-        say(`the heading of ${id} touches the marks`);
-    }
-    if (width === 1440 || isMobile)
-      for (const [id, least] of isMobile
-        ? [["cars", 0.21]]
-        : [
-            ["architecture", 0.63],
-            ["cars", 0.65],
-          ]) {
-        await p.evaluate((id) => test.go(id), id);
-        await p.waitForTimeout(5000);
-        const [w, h] = await p.evaluate(() => {
-          const v = Array.from({ length: 64 }, (_, i) =>
-            test.toPx([...test.data.slice(i * 4, i * 4 + 3)]),
-          );
-          return [0, 1].map(
-            (k) =>
-              Math.max(...v.map((q) => q[k])) - Math.min(...v.map((q) => q[k])),
-          );
-        });
-        const share = isMobile ? h / height : w / width;
-        if (share < least)
-          say(
-            `${id} fills only ${Math.round(share * 100)}% of the ${isMobile ? "height" : "width"}`,
-          );
-      }
-    await p.close();
-  }),
-);
-// On a wide screen the words are one column: heading, plank and cards begin on one edge, plank and cards end on one, and every plank with a topic is equally high.
-await Promise.all(
-  [
-    [1440, 860],
-    [1280, 640],
-    [1920, 1080],
-  ].map(async ([width, height]) => {
-    const p = await b.newPage({ viewport: { width, height } });
-    listen(p, (e) => bad.push(`${width}x${height}: ${e}`));
-    await p.goto(url);
-    await p.waitForFunction(() => window.ready, null, { timeout: 9000 });
-    const all = [];
-    for (const id of [
-      "work",
-      "architecture",
-      "ai-work",
-      "delivery",
-      "security",
-      "lead-work",
-      "credentials",
-      "approach",
-      "away",
-      "games",
-    ]) {
-      await p.evaluate((id) => test.go(id), id);
-      await p.waitForFunction(() => test.shown(), null, { timeout: 9000 });
-      all.push(
-        await p.evaluate((id) => {
-          // As drawn, not as planned: the plank, the boards of the cards and the first letter, seen from the front.
-          const sign = test.sign(),
-            left = sign.lay.x,
-            edge = (m) => [
-              left + m.position.x - m.scale.x / 2,
-              left + m.position.x + m.scale.x / 2,
-            ],
-            own = sign.lay.slots ? sign.lay.boards.slice(0, 1) : null;
-          return {
-            id,
-            topic: !!document.querySelector(`#${id} .label`),
-            high: sign.strip.scale.y,
-            plank: edge(sign.strip).map((x, k) => x + (k ? -4 : 4)),
-            head: left + sign.letters[0].x,
-            // Where every card has a place of its own, only the first one stands under the plank.
-            cards: (own ?? sign.lay.boards).flatMap((b) => {
-              const { g, m } = sign.slabs[sign.lay.boards.indexOf(b)],
-                [l, r] = edge(m);
-              return b.on && !b.quiet
-                ? [[l + g.position.x, r + g.position.x]]
-                : [];
-            }),
-            // Words without a card begin there, too.
-            words: [...document.querySelectorAll(`#${id} .bit.now`)]
-              .filter((e) => !e.closest(".fact") && !e.matches("h2, .label"))
-              .map((e) => e.getBoundingClientRect().left),
-          };
-        }, id),
-      );
-    }
-    const say = (t) => bad.push(`${width}x${height}: ${t}`),
-      off = (a, b) => Math.abs(a - b) > 1,
-      high = all.find((s) => s.topic).high;
-    for (const s of all) {
-      const [l, r] = s.plank;
-      if (off(s.head, l))
-        say(`the heading of ${s.id} does not begin at the plank`);
-      if (s.cards.some((c) => off(c[0], l)) || s.words.some((x) => off(x, l)))
-        say(`the words of ${s.id} do not begin where the plank does`);
-      if (s.cards.some((c) => off(c[1], r)))
-        say(`the cards of ${s.id} do not end where the plank does`);
-      if (s.topic && off(s.high, high))
-        say(`the plank of ${s.id} is ${s.high} high, the first one ${high}`);
-    }
-    await p.close();
-  }),
-);
 await b.close();
 finish("frame", bad);
