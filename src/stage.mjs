@@ -33,7 +33,9 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms)),
       performance.now() - t < 5000
     )
       await wait();
+    const done = g.getSyncParameter(end, g.SYNC_STATUS) === g.SIGNALED;
     g.deleteSync(end);
+    return done;
   };
 // Some browsers draw on the processor without saying so, and would freeze for half a minute. A small sum tells them apart.
 const slow = async () => {
@@ -464,7 +466,8 @@ export const prepare = async () => {
     r.render(scene, cam);
     o.frustumCulled = whole;
     all.forEach((other, n) => (other.layers.mask = masks[n]));
-    await drawn();
+    // Where the graphics chip is that busy, waiting for it does not help.
+    if (!(await drawn())) break;
   }
   r.setScissorTest(false);
 };

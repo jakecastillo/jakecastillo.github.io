@@ -48,7 +48,8 @@
           root.classList.remove("boot", "far");
           root.style.removeProperty("--g");
           root.style.removeProperty("--t");
-          root.dataset.late = "";
+          // Where the browser itself went, for example with a link to a topic.
+          root.dataset.late = Math.round(scrollY);
           tint.content = paper;
         };
         // Also when the file with the scene does not arrive.

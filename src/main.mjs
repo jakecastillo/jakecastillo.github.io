@@ -5483,7 +5483,7 @@ const forced = matchMedia("(forced-colors: active)"),
   };
 plain = keep("plain") === "1";
 // The scene took too long, and the visitor is reading the text page by now: it stays, and the button brings the scene.
-if ("late" in root.dataset && scrollY > 40) plain = true;
+if (Math.abs(scrollY - (root.dataset.late ?? scrollY)) > 40) plain = true;
 const sized = () => root.clientWidth === W && $("c").clientHeight === H,
   // The section being read on the plain page.
   reading = () => {

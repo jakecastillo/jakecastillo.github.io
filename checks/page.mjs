@@ -1,4 +1,5 @@
 // Shared by the checks: a browser that uses the real GPU, and the address of the built page.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { chromium } from "playwright";
 
 export const url = new URL("../out/index.html", import.meta.url).href;
@@ -29,6 +30,7 @@ export const visit = async (
   { before, seed, to = "", plain } = {},
 ) => {
   const p = await b.newPage(options);
+  mine.getStore()?.push(p);
   listen(p, say);
   if (seed) await p.addInitScript(warp, seed);
   if (before) await before(p);
@@ -120,17 +122,21 @@ export const rulers = () => {
   // The blocks that robots hold right now.
   window.held = () => new Set([...test.crew.loads.values()].map((l) => l.id));
 };
+// The pages of the job that is running. All of them close with it: a dozen open scenes would leave the graphics chip no time for the next one.
+const mine = new AsyncLocalStorage();
 // Runs all jobs of a check, or those named on the command line.
 export const run = async (name, jobs, bad) => {
   const wanted = process.argv.slice(2);
   await together(
     Object.entries(jobs)
       .filter(([k]) => !wanted.length || wanted.includes(k))
-      .map(
-        ([k, f]) =>
-          () =>
-            f().catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`)),
-      ),
+      .map(([k, f]) => async () => {
+        const pages = [];
+        await mine
+          .run(pages, f)
+          .catch((e) => bad.push(`${k}: ${e.message.split("\n")[0]}`));
+        await Promise.all(pages.map((p) => p.close()));
+      }),
   );
   // A name that fits no test must not look like a pass.
   for (const k of wanted)
