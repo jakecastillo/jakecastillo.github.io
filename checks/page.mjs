@@ -119,8 +119,9 @@ export const rulers = () => {
     const [x, y] = [light(a), light(b)];
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
-  // The blocks that robots hold right now.
-  window.held = () => new Set([...test.crew.loads.values()].map((l) => l.id));
+  // The blocks that robots hold right now. While builds change, two can trade places, so the page says which one is drawn there.
+  window.held = () =>
+    new Set([...test.crew.loads.values()].map((l) => l.at ?? l.id));
 };
 // The pages of the job that is running. All of them close with it: a dozen open scenes would leave the graphics chip no time for the next one.
 const mine = new AsyncLocalStorage();

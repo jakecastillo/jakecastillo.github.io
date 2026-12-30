@@ -3,6 +3,7 @@
 import * as T from "three";
 import { animate } from "animejs";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { boxAt, clash } from "./apart.mjs";
 import { aa, slerp, sm } from "./motion.mjs";
 
 const STEP = 0.5,
@@ -25,6 +26,19 @@ const STEP = 0.5,
     [-1, 1, 1.41],
     [-1, -1, 1.41],
   ],
+  // The ways round something: up, towards the visitor, to a side, and between those.
+  BOWS = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+    [0.7, 0.7, 0],
+    [0.7, 0, 0.7],
+    [0.7, 0, -0.7],
+    [0, 0.7, 0.7],
+    [0, 0.7, -0.7],
+  ],
+  LOOK = 1 / 30,
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // The colours of the four.
@@ -1736,18 +1750,22 @@ export class Crew {
     });
     return out.sort((a, b) => a.cost - b.cost)[0];
   }
-  // Whatever is out goes straight back, by the same way it came. Returns how long that takes.
-  recall() {
-    for (const l of this.loads.values()) this.toss(l);
-    return this.loads.size ? 240 : 0;
+  // Whatever is out goes straight back. Returns how long that takes.
+  recall(ahead = this.stands()) {
+    return Math.max(
+      0,
+      ...[...this.loads.values()].map((l) => this.toss(l, ahead) + 10),
+    );
   }
-  // A block leaves the hands for its place in the plan. If that is moving (live), it is met on the way.
-  toss(l) {
-    if (l.gone) return;
+  // Where everything will be so many seconds from now, if nothing moves by itself.
+  stands() {
+    const all = this.drawn();
+    return () => all;
+  }
+  // A block leaves the hands for its place in the plan. If that is moving (live), it is met on the way. ahead(s) tells where all blocks will be in s seconds.
+  toss(l, ahead = this.stands()) {
+    if (l.gone) return 0;
     l.gone = true;
-    const from = l.p.slice(),
-      q0 = l.q,
-      near = l.live || Math.hypot(...from.map((v, i) => v - l.home[i])) < 1.15;
     l.up = l.go = l.air = false;
     if (l.by) l.by.reach = 0;
     const pair = l.crew ?? [];
@@ -1756,25 +1774,99 @@ export class Crew {
     for (const m of pair) if (m.job) this.stop(m);
     // Nobody goes on carrying what is already on its way.
     for (const m of this.all) if (m.load === l) m.load = null;
-    animate(l, {
-      k: [0, 1],
-      duration: 230,
-      ease: "inOutQuad",
-      onUpdate: () => {
-        const now = l.live?.();
-        if (now) {
-          l.p = from.map((v, i) => v + (now[0][i] - v) * l.k);
-          l.q = slerp(q0, now[1], l.k);
-          return;
+    const near =
+      l.live || Math.hypot(...l.p.map((v, i) => v - l.home[i])) < 1.15;
+    l.trip = {
+      t: 0,
+      from: l.p.slice(),
+      q0: l.q,
+      gate: near ? null : l.gate,
+      ...this.detour(l, near, ahead),
+    };
+    return l.trip.secs * 1000;
+  }
+  // The shortest way that meets nobody: straight if possible, otherwise in a bow, and slower if there is a lot going on.
+  detour(l, near, ahead) {
+    const eye = [Math.sin(this.facing), 0, Math.cos(this.facing)],
+      side = [eye[2], 0, -eye[0]],
+      ways = [[0, 0, 0]],
+      own = l.live ? l.traj : (l.at ?? l.id),
+      seen = [];
+    for (const far of [0.8, 1.6, 2.6, 4])
+      for (const [u, e, s] of BOWS)
+        ways.push(
+          [0, 1, 2].map(
+            (a) => far * ((a === 1) * u + eye[a] * e + side[a] * s),
+          ),
+        );
+    // Where the others are, seen every other frame.
+    const others = (n) =>
+      (seen[n] ??= ahead(n * LOOK).map(
+        ([p, q], i) => i !== own && boxAt(p, q),
+      ));
+    let best = null,
+      least = 1e9;
+    for (const secs of l.live ? [0.23, 0.33, 0.45, 0.6] : [0.23, 0.33])
+      for (const bow of ways) {
+        const [end] = l.live ? ahead(secs)[l.traj] : [l.home],
+          far =
+            Math.hypot(...end.map((v, i) => v - l.p[i])) + Math.hypot(...bow);
+        // Far away takes longer, or it would seem to jump.
+        let cost =
+          secs * 0.6 +
+          Math.max(0, far / secs - 24) * 0.04 +
+          Math.hypot(...bow) * 0.05;
+        const trip = {
+          from: l.p,
+          q0: l.q,
+          gate: near ? null : l.gate,
+          secs,
+          bow,
+        };
+        for (let n = 1; n * LOOK < secs && cost < least; n++) {
+          const home = l.live ? ahead(n * LOOK)[l.traj] : [l.home, l.turn],
+            me = boxAt(...this.onTrip(trip, (n * LOOK) / secs, home));
+          for (const o of others(n)) {
+            const c = o && clash(me, o);
+            if (c && c.deep > 0.03) cost += 0.3 + c.deep;
+          }
+          if (me.p[1] < 0.45) cost += 1;
         }
-        const a = near ? 1 : Math.min(1, l.k / 0.65),
-          b = near ? l.k : Math.max(0, (l.k - 0.65) / 0.35),
-          mid = near ? from : from.map((v, i) => v + (l.gate[i] - v) * a);
-        l.p = mid.map((v, i) => v + (l.home[i] - v) * b);
-        l.q = slerp(q0, l.turn, a);
-      },
-      onComplete: () => this.drop(l),
-    });
+        if (cost < least) {
+          least = cost;
+          best = { secs, bow };
+        }
+      }
+    return best;
+  }
+  // Where it is after a share of its trip.
+  onTrip({ from, q0, gate, bow }, share, [home, turn]) {
+    const k = share < 0.5 ? 2 * share * share : 1 - 2 * (1 - share) ** 2,
+      a = gate ? Math.min(1, k / 0.65) : k,
+      b = gate ? Math.max(0, (k - 0.65) / 0.35) : 0,
+      to = gate ?? home,
+      out = Math.sin(Math.PI * a);
+    return [
+      from.map((v, i) => {
+        const p = v + (to[i] - v) * a + bow[i] * out;
+        return p + (home[i] - p) * b;
+      }),
+      slerp(q0, turn, a),
+    ];
+  }
+  // Called before the blocks are drawn, so that whoever is met is where it will be seen.
+  trips(dt) {
+    for (const l of [...this.loads.values()]) {
+      if (!l.trip) continue;
+      l.trip.t += dt / l.trip.secs;
+      if (l.trip.t >= 1) this.drop(l);
+      else
+        [l.p, l.q] = this.onTrip(
+          l.trip,
+          l.trip.t,
+          l.live?.() || [l.home, l.turn],
+        );
+    }
   }
   drop(load) {
     if (this.loads.get(load.traj) === load) this.loads.delete(load.traj);

@@ -55,6 +55,7 @@ import {
   pegs,
 } from "./stage.mjs";
 import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
+import { boxAt, giveWay } from "./apart.mjs";
 import { COATS, Crew } from "./crew.mjs";
 import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
@@ -1065,6 +1066,10 @@ const jolt = (p) =>
   animate(shake, { v: [p, 0], duration: 380, ease: "outQuad" });
 
 await pause();
+const drawnAt = (i) => [
+  [...data.slice(i * 4, i * 4 + 3)],
+  [...data.slice(256 + i * 4, 260 + i * 4)],
+];
 const crew = new Crew({
     scene,
     still,
@@ -1077,6 +1082,7 @@ const crew = new Crew({
     tap: (p) => wave(nearest(p), 0.4, 26),
     // Where a block is now, which may not be its place in the build.
     now: (i) => [...data.slice(i * 4, i * 4 + 3)],
+    drawn: () => ids.map(drawnAt),
   }),
   signs = [new Sign(scene, still), new Sign(scene, still)];
 await pause();
@@ -1475,19 +1481,29 @@ function gather(l) {
         ? 0.06
         : 0.16;
 }
+// Where all blocks will be so many seconds from now, if the leg goes on at this pace.
+const soon = (l, pace) => {
+  const f = S.f,
+    seen = new Map();
+  return (secs) => {
+    if (!seen.has(secs)) seen.set(secs, flight(l.L, cl(f + pace * secs), 0)(0));
+    return seen.get(secs);
+  };
+};
 // The rest of the rubble lifts, while the robots carry theirs out of the way. They put them in last.
 function rise(l) {
+  const secs = l.kick ? 1.5 : (LEG * (1 - FALL)) / 1000 / RISE / haste(l),
+    ahead = soon(l, (l.kick ? -FALL : 1 - FALL) / secs);
   for (const o of [...crew.loads.values()])
     if (!o.up && o.by) {
       // Already half-way up: it joins the others from there.
-      o.live = inPlan(o.traj);
-      crew.toss(o);
+      o.live = inPlan(o);
+      crew.toss(o, ahead);
     } else if (!o.up) {
       crew.loads.delete(o.traj);
       o.m.load = null;
     }
   // Whoever stands right under blocks that are about to lift tosses its own in among them.
-  const secs = l.kick ? 1.5 : (LEG * (1 - FALL)) / 1000 / RISE / haste(l);
   for (const o of [...crew.loads.values()]) {
     if (o.gone) continue;
     const [x, y, z] = crew.over(o.m);
@@ -1498,8 +1514,8 @@ function rise(l) {
           i === o.traj || Math.hypot(p[0] - x, p[1] - y, p[2] - z) > 1.02,
       );
     if (!safe) {
-      o.live = inPlan(o.traj);
-      crew.toss(o);
+      o.live = inPlan(o);
+      crew.toss(o, ahead);
     }
   }
   const N = 28,
@@ -1724,7 +1740,9 @@ function choose(l, rubble, fate, early = false) {
   return take;
 }
 // Where the plan has a block at this very moment, for as long as the build is on the move.
-const inPlan = (traj) => () => S.leg && legAt(S.leg.L, traj, S.f);
+// Where the plan has a block now. Once the build stands, that is its place in it.
+const inPlan = (o) => () =>
+  S.leg ? legAt(S.leg.L, o.traj, S.f) : poseAt(M, S.T, o.id);
 function travel(t) {
   goal.T = t;
   goalAt = clock;
@@ -1747,9 +1765,9 @@ function travel(t) {
       // Those taken out of the finished build already know their place.
       if (o.rest) [o.home, o.turn] = o.rest;
       o.gate = o.home;
-      o.live = inPlan(o.traj);
+      o.live = inPlan(o);
     }
-    crew.recall();
+    crew.recall(soon(S.leg, 1000 / LEG));
     // The words are new, so the robots plan their way through the rest of the fall again.
     const f0 = S.f,
       left = ((FALL - f0) * LEG) / 1000;
@@ -3018,6 +3036,26 @@ function ready(fig, since) {
         ));
   return clear_;
 }
+// Whatever comes its way, a block in somebody's hands or in the air goes round it and never through. Once there is room again it is back on its way.
+function keepClear(dt) {
+  const held = [...crew.loads.values()].filter((l) => l.by || l.trip);
+  if (!held.length) return;
+  const boxes = ids.map((i) => boxAt(...drawnAt(i), data[i * 4 + 3] * 0.49));
+  for (const l of held) {
+    const me = boxes[l.at];
+    if (!me || me.half < 0.05) continue;
+    const back = Math.exp(-dt * 12),
+      aside = (l.aside ?? [0, 0, 0]).map((v) => v * back),
+      at = { ...me, p: me.p.map((v, a) => v + aside[a]) },
+      more = giveWay(
+        at,
+        boxes.filter((o, i) => i !== l.at && o.half > 0.05),
+      );
+    l.aside = aside.map((v, a) => v + more[a]);
+    boxes[l.at] = { ...at, p: at.p.map((v, a) => v + more[a]) };
+    data.set(boxes[l.at].p, l.at * 4);
+  }
+}
 let driven = 0,
   smoked = 0;
 // How far the story of a build has come. It follows the scroll through all the entries, never faster than one can watch.
@@ -3491,6 +3529,7 @@ function draw(t) {
   const tale_ = PAUSES[stood] && taleAt(stood, tale.w),
     bob = 0.07 * (1 + Math.sin(time * 1.7));
   const falling = flying && f < FALL && f > was;
+  if (crew.loads.size) crew.trips(dt);
   was = f;
   for (let i = 0; i < 64; i++) {
     const tr = l && l.inv && f >= SW ? l.inv[i] : i;
@@ -3503,6 +3542,7 @@ function draw(t) {
         if (l && f >= FALL ? c.traj === tr : c.id === i) {
           p0 = c.p;
           q = c.q;
+          c.at = i;
           held = true;
         }
     const pp =
@@ -3806,6 +3846,7 @@ function draw(t) {
               : -1;
     data[768 + o] = Math.max(logo, covers[i] < 0.02 ? 0 : covers[i]);
   }
+  if (crew.loads.size) keepClear(dt);
   tex.needsUpdate = true;
   if (hits.length) {
     hits.sort((a, b) => b[2] - a[2]);

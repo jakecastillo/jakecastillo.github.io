@@ -12,6 +12,7 @@ const life = [
     ["touch"],
     ...life.map((parts) => ["life", ...parts.split(" ")]),
     ["crew", "stays"],
+    ["crew", "leaves"],
     ["frame"],
     ["names"],
     ["read"],

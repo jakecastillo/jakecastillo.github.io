@@ -1,5 +1,5 @@
 // Watches the robots while they work: nobody stands in front of words, names or signs, everybody stays in view, whatever they start they also finish, carried blocks touch nothing, and one of them shows the part the open entry is about.
-// On a clock of its own, so the load of the computer does not matter: node checks/crew.mjs [walk|stays]
+// On a clock of its own, so the load of the computer does not matter: node checks/crew.mjs [walk|stays|leaves]
 import {
   comes,
   launch,
@@ -435,5 +435,61 @@ const stays = async () => {
   );
   await again(6);
 };
-await run("crew", { walk, stays }, bad);
+// Away again and again just when somebody has a block in its hands, to anywhere: whatever becomes of that block, it never goes through another.
+const leaves = async () => {
+  await together(
+    [
+      ["desktop", 1],
+      ["phone", 3],
+      ["phone", 4],
+      ["narrow", 5],
+    ].map(([screen, seed]) => async () => {
+      const p = await open(screen, 500 + seed);
+      const { carried, clips } = await p.evaluate(() => {
+        const { crew } = test,
+          stops = test.secs
+            .filter((s) => s.el.id !== "toolkit")
+            .flatMap((s) =>
+              Array.from({ length: s.n }, (_, k) => [s.el.id, k]),
+            ),
+          clips = [];
+        let carried = 0;
+        const see = () => {
+          for (const l of crew.loads.values()) {
+            // Only what is on its way: in the rubble blocks lie on each other.
+            if (l.at === undefined || !(l.by || l.trip)) continue;
+            carried++;
+            const me = blockBox(l.at);
+            for (let i = 0; i < 64; i++) {
+              const d = i === l.at ? 0 : depth(me, blockBox(i));
+              if (d > 0.04)
+                clips.push(
+                  `${l.at} in ${i}, ${d.toFixed(2)} deep, on the way to ${test.goal.s.el.id}`,
+                );
+            }
+          }
+        };
+        for (let n = 0; n < 60; n++) {
+          leave(...stops[Math.floor(Math.random() * stops.length)]);
+          const least = Math.random() * 120,
+            most = 60 + Math.random() * 700;
+          for (let t = 0; t < most; t++) {
+            skip(1, see);
+            if (crew.loads.size && t > least && Math.random() < 0.02) break;
+          }
+        }
+        return { carried, clips };
+      });
+      if (carried < 300)
+        bad.push(`${screen} ${seed}: only ${carried} moments with a block`);
+      if (clips.length > 2)
+        bad.push(`${screen} ${seed}: ${clips.length} times, first ${clips[0]}`);
+      console.log(
+        `${screen} ${seed}: ${carried} moments, ${clips.length} clips`,
+      );
+      await p.close();
+    }),
+  );
+};
+await run("crew", { walk, stays, leaves }, bad);
 await b.close();
