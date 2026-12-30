@@ -2621,7 +2621,8 @@ export class Crew {
         }
       }
     }
-    if (!free.length) return;
+    // As long as a story waits for a free way, nobody sets out on a stroll through it.
+    if (!free.length || this.hush) return;
     // A visitor is offered a seat: no more jobs, everybody comes to the front.
     if (this.guest) {
       this.next = t + 0.2;

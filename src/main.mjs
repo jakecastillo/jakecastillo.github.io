@@ -3025,15 +3025,19 @@ const dock = { app1: 0, vendor: 0, svc: 0 },
 // Nothing drives off before the last block is in its place and nobody stands in the way.
 let clear_ = false;
 function ready(fig, since) {
-  if (fig !== "cloud" && fig !== "car" && !PAUSES[fig]) clear_ = false;
+  const waits = fig === "cloud" || fig === "car" || !!PAUSES[fig];
+  if (!waits) clear_ = false;
   else
     clear_ ||=
       still ||
       (since > 0.35 &&
         ![...crew.loads.values()].some((l) => !l.crew) &&
-        crew.all.every(
-          (m) => m.hidden || m.on || !crew.solid?.[crew.cell(m.x, m.z)],
-        ));
+        // Where the parts move slowly, somebody who dawdles does not hold up the story for long.
+        ((PAUSES[fig] && since > 1.6) ||
+          crew.all.every(
+            (m) => m.hidden || m.on || !crew.solid?.[crew.cell(m.x, m.z)],
+          )));
+  crew.hush = waits && !clear_;
   return clear_;
 }
 // Whatever comes its way, a block in somebody's hands or in the air goes round it and never through. Once there is room again it is back on its way.
