@@ -244,12 +244,12 @@ const jobs = {
             if (!document.documentElement.classList.contains("live"))
               return requestAnimationFrame(look);
             scrollTo(0, scrollY - innerHeight * 1.4);
-            window.late = true;
+            window.went = true;
           };
           requestAnimationFrame(look);
         }),
     });
-    await p.waitForFunction(() => window.late);
+    await p.waitForFunction(() => window.went);
     await still(p, "away", "a late scroll by the browser");
     await p.mouse.move(600, 400);
     await p.mouse.wheel(0, -2000);

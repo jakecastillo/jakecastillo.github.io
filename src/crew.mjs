@@ -2209,6 +2209,54 @@ export class Crew {
     m.joy = 1.4;
     m.wave = 1;
   }
+  // Its part in the story of a build. It goes there, and from then on it is wherever the story has it, forwards and backwards.
+  *play(m, part, after) {
+    m.busy = true;
+    m.part = part;
+    yield* this.wait(after);
+    const seat = () => part().at,
+      { at, by } = part(),
+      // Where something is in the way it comes from the open side.
+      near = this.spot(m, ...(by ?? [at[0], at[2]]), 0.35);
+    if (near && Math.hypot(near[0] - m.x, near[1] - m.z) > (by ? 0.8 : 2.2))
+      yield* this.walk(m, ...near, { pace: 6, easy: true });
+    const high = this.lowest([m.x, m.y, m.z], seat(), "on", () => 0);
+    yield* this.leap(m, seat, high, 0.55, false, "on");
+    m.on = seat;
+    let [a, b] = part().foot;
+    for (;;) {
+      const p = this.acts(m, part),
+        dt = yield,
+        [c, d] = p.foot,
+        fast = Math.min(6, Math.hypot(c - a, d - b) / Math.max(dt, 0.001));
+      m.tread += (fast - m.tread) * Math.min(1, dt * 14);
+      if (m.tread < 0.05) m.tread = 0;
+      [a, b] = [c, d];
+    }
+  }
+  acts(m, part) {
+    const p = part();
+    m.want = p.yaw;
+    m.reach = p.reach ?? 0;
+    if (p.wave) m.wave = Math.max(m.wave || 0, 0.25);
+    return p;
+  }
+  // Without motion it is simply there.
+  pose(m, part) {
+    if (m.part !== part && !m.on) this.stop(m);
+    m.part = part;
+    m.down = null;
+    m.hidden = false;
+    m.busy = true;
+    m.on = () => part().at;
+    m.yaw = this.acts(m, part).yaw;
+  }
+  // Off again, to the nearest free floor.
+  ashore(m) {
+    const to = m.y > 0.05 && this.spot(m, m.x, m.z);
+    this.stop(m);
+    if (to && m.down) m.down = this.fall(m, to);
+  }
   // Walk up to the build, look it over and give it a tap.
   *inspect(m, blocks) {
     const low = blocks.filter(([p]) => p[1] < 1.2);

@@ -1,7 +1,7 @@
 // Draws a build as a flat picture for the page without the scene: the same blocks, places and colours, seen from far away.
 import { idOf } from "./src/iconid.mjs";
 import { FIGS, GROUPS, M, name, order, paintOf } from "./src/builds.mjs";
-import { poseAt, rot } from "./src/motion.mjs";
+import { poseAt, rot, story, taleAt, wayTo } from "./src/motion.mjs";
 
 const AXES = [
   [1, 0, 0],
@@ -28,8 +28,11 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
       )
       .join("")}`;
 
-// "cube" with a stage shows the toolkit cube while that many pieces are still missing.
-export function picture(build, { yaw = 0.62, tip = 0.36, stage = 0 } = {}) {
+// "cube" with a stage shows the toolkit cube while that many pieces are still missing. "after" shows a build as it is at the end of that entry of its story.
+export function picture(
+  build,
+  { yaw = 0.62, tip = 0.36, stage = 0, after } = {},
+) {
   const cube = build === "cube",
     T = cube ? 0 : 7 + FIGS.indexOf(build),
     eye = [
@@ -43,7 +46,16 @@ export function picture(build, { yaw = 0.62, tip = 0.36, stage = 0 } = {}) {
     blocks = [...Array(64).keys()]
       .filter((i) => !cube || !order.slice(0, stage).includes(M.grid[i]))
       .map((i) => {
-        const [p, q] = poseAt(M, T, i);
+        const at = poseAt(M, T, i),
+          [p, q] =
+            (after >= 0 &&
+              story(
+                build,
+                M.tags[build][i],
+                at,
+                taleAt(build, wayTo(build, after, 1)),
+              )) ||
+            at;
         return {
           i,
           p,

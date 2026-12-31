@@ -828,7 +828,7 @@ const jobs = {
       )),
       "reduced motion still offers knocking things over",
     );
-    // A story shows the picture of the place one has scrolled to, without the way there.
+    // A story shows how the entry one has scrolled to ends, without the way there.
     for (const [id, k, part] of [
       ["lead-work", 0, 0.5],
       ["lead-work", 2, 0.4],
@@ -846,7 +846,7 @@ const jobs = {
         [id, k, part],
       );
       need(
-        u.every((v, n) => Math.abs(v - (n < k ? 1 : n > k ? 0 : part)) < 0.01),
+        u.every((v, n) => Math.abs(v - +(n <= k)) < 0.01),
         `reduced motion: ${id}, entry ${k + 1} at ${part} shows ${u}`,
       );
     }

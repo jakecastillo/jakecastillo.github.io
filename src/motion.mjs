@@ -150,8 +150,8 @@ export function working(name, m, phase) {
 export const PACE = 1.25,
   // How long the pause before each entry takes, in seconds.
   PAUSES = {
-    // The light turns down to the boat.
-    lighthouse: [0.7, 0, 0],
+    // The light turns to the empty deck and draws there what is to be built.
+    lighthouse: [1.1, 0, 0],
     // The load slides up to the gate; the first section comes out a little.
     bridge: [0, 0.6, 0.35],
   };
@@ -170,26 +170,52 @@ export const taleAt = (fig, w) => {
   }
   return { u, held };
 };
-// Up, across and down again. "s" is the share of the way across.
-const hop = (a, b, top, v) => {
-    const s = sm((v - 0.25) / 0.5);
-    return {
-      s,
-      p: [
-        a[0] + (b[0] - a[0]) * s,
-        a[1] + (top - a[1]) * sm(v / 0.3) + (b[1] - top) * sm((v - 0.7) / 0.3),
-        a[2] + (b[2] - a[2]) * s,
-      ],
-    };
-  },
-  // The lamp the ray turns about.
-  LAMP = [-2.3, 7.95, 0.2],
-  // Where each requirement goes on the boat, how high it is lifted, and when.
-  NEEDS = {
-    need1: [[0.2, 2.52, 0.2], 3.45, 0.14, 0.38],
-    need2: [[1.2, 2.52, 0.65], 3.62, 0.4, 0.64],
-    need3: [[1.2, 3.52, 0.2], 3.62, 0.66, 0.92],
+// The ship: how far it has to go, the point it turns about, and where that is after each bit of the way. It turns while it goes, as a ship does.
+const SAIL = 2.4,
+  MIDSHIP = [1.03, 0, 1.03],
+  headed = (d) => 0.8 * sm(d / 1.9),
+  course = [[0, 0]];
+for (let n = 1; n <= 480; n++) {
+  const a = headed((n - 0.5) / 100),
+    [x, z] = course[n - 1];
+  course.push([x + Math.cos(a) / 100, z - Math.sin(a) / 100]);
+}
+// A point of the ship, given as if it lay at the quay, when it has come this far.
+export const aship = (d, [x, y, z]) => {
+  const a = headed(d),
+    [dx, dz] = course[Math.round(d * 100)] ?? course.at(-1),
+    [c, s] = [Math.cos(a), Math.sin(a)];
+  x -= MIDSHIP[0];
+  z -= MIDSHIP[2];
+  return [MIDSHIP[0] + dx + x * c + z * s, y, MIDSHIP[2] + dz - x * s + z * c];
+};
+// The part of the way that is easy to follow: it starts and stops gently.
+const over = (u, from, to) => sm((u - from) / (to - from));
+// Everything that moves in the harbour. The light shows what is to be built, and the robots build exactly that. They go through the list on the ship, one point after the other. Then it follows the light past the rocks.
+export const harbour = ({ u, held }) => {
+  const sail = SAIL * over(u[2], 0.24, 0.86);
+  return {
+    // How far the wheelhouse still is from its place.
+    off: -2.6 * (1 - over(u[0], 0.06, 0.8)),
+    // How crooked the last crate stands.
+    askew: 1 - over(u[1], 0.44, 0.6),
+    sail,
+    turn: headed(sail),
+    // What the light is on: the water, the deck, the wheelhouse, the crate, the lamp of the ship and the way ahead.
+    aim: [
+      over(held[0], 0, 0.5),
+      over(u[0], 0.5, 0.9),
+      over(u[1], 0.3, 0.42),
+      over(u[1], 0.66, 0.74),
+      over(u[2], 0, 0.14),
+    ],
+    ahead: SAIL * over(u[2], 0.12, 0.7),
+    drawn: over(held[0], 0.45, 1),
+    list: over(u[1], 0, 0.16),
+    ticks: [0.22, 0.62, 0.84].map((from) => cl((u[1] - from) / 0.06)),
+    lamp: over(u[1], 0.76, 0.8),
   };
+};
 // Where the blocks of the pier are set aside, and when: they are taken out to their own side, over the bridge, and in again at its left end.
 const ASIDE = {
     pierA: [[-5.5, 2.52, 0.5], 0.2],
@@ -229,32 +255,22 @@ export const asideAt = (tag) => ASIDE[tag][1] + LONG * 0.85;
 // When the load is in the middle of the span, and when it is off it, as shares of its entry.
 export const MIDDLE = 2.5 / 7,
   ACROSS = 4 / 7;
-// When each application gets the release, as a share of the last entry.
-export const landsAt = (x) => 0.3 + 0.25 * Math.round((x - 3.4) / 1.2);
 const TALES = {
-  // Requirements become a build on the boat, review puts the crooked one right, and the boat brings it to the applications.
-  lighthouse(tag, p, q, { u, held }, bob) {
-    const sail = 2.36 * sm(u[2]),
-      // It floats once the light is on it.
-      wave = bob * sm(held[0]);
-    if (tag === "ray") {
-      const far = Math.hypot(p[0] - LAMP[0], p[1] - LAMP[1]),
-        a = ((20 + 32 * sm(held[0]) - 11 * sm(u[2])) * Math.PI) / 180;
-      return [
-        [LAMP[0] + far * Math.cos(a), LAMP[1] - far * Math.sin(a), p[2]],
-        aa(0, 0, 1, -a),
-      ];
+  lighthouse(tag, p, q, t, bob) {
+    if (!/boat|house|load|crate/.test(tag)) return null;
+    const { off, askew, sail, turn } = harbour(t);
+    let [x, y, z] = p,
+      a = turn;
+    if (tag === "house") x += 2.6 + off;
+    if (tag === "crate") {
+      x -= 0.25 * (1 - askew);
+      z -= 0.4 * (1 - askew);
+      a += 0.35 * askew;
     }
-    if (tag === "app")
-      return [[p[0], p[1], p[2] - 0.2 * sm((u[2] - landsAt(p[0])) / 0.12)], q];
-    if (tag === "boat" || tag === "sail")
-      return [[p[0] + sail, p[1] + wave, p[2]], q];
-    const [to, top, from, end] = NEEDS[tag] ?? [];
-    if (!to) return null;
-    const { p: at, s } = hop(p, to, top, cl((u[0] - from) / (end - from)));
-    // This one stands out until the review has seen it.
-    if (tag === "need2") at[2] -= 0.45 * sm((u[1] - 0.56) / 0.12);
-    return [[at[0] + sail, at[1] + wave * s, at[2]], q];
+    return [
+      aship(sail, [x, y + bob * sm(sail), z]),
+      tag === "crate" || turn ? aa(0, 1, 0, a) : q,
+    ];
   },
   // The assumption is pulled out from under the span, a load tests the span, and the sections come out one after the other.
   bridge(tag, p, q, t) {

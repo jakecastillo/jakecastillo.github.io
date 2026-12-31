@@ -15,7 +15,6 @@ import {
   PAUSES,
   wayTo,
   taleAt,
-  landsAt,
   asideAt,
   MIDDLE,
   ACROSS,
@@ -60,6 +59,7 @@ import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
 import { boxAt, giveWay } from "./apart.mjs";
 import { COATS, Crew } from "./crew.mjs";
 import * as garage from "./car.mjs";
+import { SETS, bare, dress, whole } from "./sets.mjs";
 import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
 import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
@@ -1520,7 +1520,7 @@ function gather(l) {
   // Whoever is left standing in front of the words gets out of the way first.
   for (const m of crew.all)
     if (!m.load && !m.hidden && crew.veil[crew.cell(m.x, m.z)] > 6) {
-      crew.land(m);
+      crew.ashore(m);
       m.job = crew.walk(m, ...crew.home(m), { pace: 5 });
     }
   // On the way to another topic nobody waits for the robots: whoever is not there in time leaves its block to the others.
@@ -1798,6 +1798,7 @@ function choose(l, rubble, fate, early = false) {
 const inPlan = (o) => () =>
   S.leg ? legAt(S.leg.L, o.traj, S.f) : poseAt(M, S.T, o.id);
 function travel(t) {
+  if (t !== S.T) perform(null);
   goal.T = t;
   goalAt = clock;
   show?.pause();
@@ -1853,6 +1854,7 @@ function kick() {
   show = null;
   const t = S.T,
     hold = stand();
+  perform(null);
   crew.stomp();
   S.f = 0;
   S.leg = {
@@ -3026,7 +3028,7 @@ const moving = (s) => {
     : fig === "table"
       ? { on: /chairR/, by: [1, 0, 0] }
       : fig === "lighthouse"
-        ? { on: /ray|boat|sail|need|app/ }
+        ? { on: /boat|house|load|crate/ }
         : fig === "bridge"
           ? { on: /pier|span|swap/ }
           : fig === "cloud"
@@ -3092,11 +3094,12 @@ const bearing = (s) => {
 };
 // Beside the words the blocks that are set aside at the end of the bridge need room for the last bit of their way, right below the cards. On a phone there is enough.
 const raised = (s) =>
-  s.look === "bridge" && !stack
+  SETS[s.look]?.seen ??
+  (s.look === "bridge" && !stack
     ? ["pierB", "pierD"].map((t) =>
         told("bridge", M.tags.bridge.indexOf(t), taleAt("bridge", asideAt(t))),
       )
-    : [];
+    : []);
 const swept = (s) => {
   // The stacks become a cube again where the cube was, so nobody stands there. Nor anywhere between them, where they step aside.
   if (s.rows)
@@ -3122,6 +3125,7 @@ const swept = (s) => {
 };
 // Where no robot may stand. The car is larger than the blocks it is built from, wherever it rolls.
 const blocked = (s) => {
+  if (SETS[s.look]) return [...swept(s), ...SETS[s.look].ground];
   if (s.look !== "car") return swept(s);
   const [far] = moving(s)?.by ?? [0];
   return [
@@ -3351,18 +3355,44 @@ function* sideways() {
 const tale = { w: 0, to: 0 };
 function tell(fig, k, u, go, dt) {
   if (!PAUSES[fig]) return;
-  tale.to = wayTo(fig, k, u);
+  // Without motion every entry shows how it ends.
+  tale.to = wayTo(fig, k, still ? 1 : u);
   const gap = tale.to - tale.w,
     // Whoever has jumped ahead sees it all in short, and the last entry in full.
     most = PACE * dt * Math.max(1, Math.abs(gap)) * unhurried(fig, tale.w);
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
   else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
 }
-// An application that waits for the release is not lit yet.
-const due_ = (fig, i, { u }) =>
-  fig === "lighthouse" &&
-  M.tags.lighthouse[i] === "app" &&
-  u[2] < landsAt(poseAt(M, S.T, i)[0][0]);
+// In some builds every robot has a part in the story. Whoever has none yet goes there, and when the build goes they all get off first, to where there is floor.
+let playing = null;
+function perform(fig) {
+  const set = SETS[fig];
+  if (!set?.parts) {
+    if (!playing) return;
+    playing = null;
+    crew.aboard = false;
+    for (const m of crew.all)
+      if (m.part) {
+        m.part = null;
+        crew.ashore(m);
+      }
+    return;
+  }
+  if (!whole(fig) || crew.loads.size) return;
+  if (!playing) {
+    // Whatever they were about to do can wait.
+    playing = crew.aboard = fig;
+    for (const m of crew.all)
+      if (!m.on && !m.fly && !m.down && !m.hidden) crew.stop(m);
+  }
+  for (const m of crew.all) {
+    const part = () => SETS[fig].parts(taleAt(fig, tale.w))[m.n];
+    if (still) crew.pose(m, part);
+    else if (m.hidden && !m.job && !m.busy) m.job = crew.emerge(m, null);
+    else if (!m.job && !m.on && !m.down && !m.fly && !m.hidden && !m.load)
+      m.job = crew.play(m, part, 0.12 * m.n);
+  }
+}
 // The magnifying glass: 0 is behind the screen, 1 in front of it.
 let glass = 0;
 function looking(fig, k, dt) {
@@ -3868,7 +3898,15 @@ function draw(t) {
   if (crew.loads.size) crew.trips(dt);
   was = f;
   // Under the pieces of the car no blocks are left.
-  const naked = garage.car.on ? garage.bare() : 1;
+  const naked = garage.car.on ? garage.bare() : 1,
+    skin = FIGS[(l ? l.A : S.T) - 7];
+  dress(S.leg ? null : fig, tale_, {
+    dt,
+    time,
+    still,
+    bob,
+    high: l ? 0 : drop.v,
+  });
   for (let i = 0; i < 64; i++) {
     const tr = l && l.inv && f >= SW ? l.inv[i] : i;
     let [p0, q] = l ? legAt(l.L, tr, f) : poseAt(M, S.T, i);
@@ -3979,7 +4017,8 @@ function draw(t) {
         (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
         big *
         (1 - 0.68 * shrunk[i]) *
-        naked;
+        naked *
+        bare(skin, M.tags[skin]?.[i]);
     }
     if (ajar > 0.001) {
       // All move apart alike, so nothing can touch, and there is something to see behind the ones in front.
@@ -4091,7 +4130,7 @@ function draw(t) {
             : racks && !l
               ? racks
               : null,
-        mine = now?.has.has(i) && !(tale_ && due_(fig, i, tale_)),
+        mine = now?.has.has(i),
         busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
         off = !now || mine || busy_ ? 0 : racks ? 0.36 : 0.26,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
@@ -4326,6 +4365,7 @@ function draw(t) {
     ray.setFromCamera(ndc, cam);
     if (ray.ray.intersectPlane(gp, aim) && aim.length() < 40) see = aim;
   }
+  perform(rest && !kicked ? fig : null);
   crew.update(dt, crew.track ? crew.track() : 0, V.y + turn, see);
   // In the middle of the words there is no hole, wherever the camera is on its way: whoever stands there just sinks into the floor.
   for (const { hatch } of crew.all)
@@ -4775,7 +4815,6 @@ const tokens = new Map(
   CHANGE = signed_("git-commit"),
   WARN = signed_("warning"),
   EDIT = signed_("pencil-simple"),
-  SPEC = signed_("note-pencil"),
   // The middle of the ground on which all applications in the cloud stand.
   SHARED = 20,
   APP = signed_("app-window"),
@@ -4893,41 +4932,20 @@ const inRow = (fig, tag, a = 0) => {
         ]),
     ],
     lighthouse: [
-      // What was a requirement arrives as a spec.
-      () =>
-        [0.38, 0.64, 0.92].map((at, n) => [
-          inRow("lighthouse", `need${n + 1}`)[0],
-          at,
-          SPEC,
-        ]),
+      () => [],
+      // The wheelhouse is all right. The crate is not, is put right, and passes then. The third point is the lamp of the ship.
       () => {
-        const sail = inRow("lighthouse", "sail"),
-          [one, two, three] = [1, 2, 3].map(
-            (n) => inRow("lighthouse", `need${n}`)[0],
+        const [crate] = inRow("lighthouse", "crate"),
+          front = inRow("lighthouse", "house", 2).filter(
+            (i) => poseAt(M, S.T, i)[0][1] < 2,
           );
         return [
-          [sail[0], 0.1, PASS],
-          [sail[1], 0.22, PASS],
-          [one, 0.34, PASS],
-          [sail[2], 0.46, PASS],
-          // The one that stands out fails, is put right, and passes then.
-          [two, 0.5, CROSS],
-          [two, 0.7, PASS],
-          [three, 0.84, PASS],
-          // One floor of the tower after the other gets its document, from the top down.
-          ...inRow("lighthouse", "bandA", 1)
-            .reverse()
-            .filter((i) => wish[i] >= 0)
-            .map((i, n) => [i, 0.01 + 0.02 * n, wish[i], -1]),
+          [front.at(-1), 0.22, PASS],
+          [crate, 0.3, CROSS],
+          [crate, 0.62, PASS],
         ];
       },
-      // The release has come to this application.
-      () =>
-        inRow("lighthouse", "app").map((i) => [
-          i,
-          landsAt(poseAt(M, S.T, i)[0][0]),
-          APP,
-        ]),
+      () => [],
     ],
     bridge: [
       () => {
@@ -5342,13 +5360,6 @@ function signpost(now) {
       there = tale.w > from - 0.01 && tale.w < to + 0.01;
     now = now.filter((n) => there && rests(n));
   }
-  // On the boat it is no requirement any more.
-  if (goal.s.look === "lighthouse" && !goal.b.k)
-    now = now.filter(
-      (n) =>
-        M.tags.lighthouse[n.own[0]] !== "need3" ||
-        taleAt("lighthouse", tale.w).u[0] < 0.62,
-    );
   // A warning that has become a tick is no warning any more.
   if (goal.s.look === "lock" && goal.b.k === 0)
     now = now.filter(
@@ -6313,6 +6324,7 @@ function settleDown() {
   for (const q of signs) q.drop();
   lift.v = drop.v = pop.v = ledge.v = 0;
   Object.assign(apart, openAs(null));
+  perform(null);
   for (const m of crew.all) {
     crew.stop(m);
     m.load = null;
@@ -6537,6 +6549,8 @@ window.test = {
   belt: () => working("gate", { k: 1 }, mv.phase + mv.crank).u,
   // How far the story of the build has come.
   tale: () => taleAt(goal.s.look, tale.w),
+  // The sections in which every robot has a part.
+  cast: () => secs.filter((s) => SETS[s.look]?.parts).map((s) => s.el.id),
   failing: () => M.work.gate.findIndex((w) => w && fails(w)),
   turned: () => Math.hypot(dy, dp),
   hand,

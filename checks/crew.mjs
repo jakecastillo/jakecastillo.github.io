@@ -221,7 +221,8 @@ const watch = () => {
 const look = () => {
   const { crew, goal, data, V } = test,
     card = goal.s.boards.find((b) => b.entry?.at === goal.b.k);
-  if (!crew.hue || !crew.topic || !card) return null;
+  // Where all of them have a part in the story nobody is posted.
+  if (!crew.hue || !crew.topic || !card || crew.aboard) return null;
   const m = crew.all.find((m) => m.keeps === crew.zone);
   // Where a pennant would cover something wherever it is, nobody is posted.
   if (!m)

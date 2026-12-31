@@ -144,12 +144,59 @@ await run(
         );
       }),
     ),
-    boat: tale("security", "lead-work", () =>
-      ["need1", "need2", "need3"].some((t) => {
-        const [i] = test.part("lighthouse", t);
-        return test.data[i * 4 + 1] > 2.9 && test.data[i * 4] < 0.9;
-      }),
-    ),
+    // The wheelhouse on its way from the quay to the ship.
+    boat: tale("security", "lead-work", () => {
+      const x = Math.min(
+        ...test.part("lighthouse", "house").map((i) => test.data[i * 4]),
+      );
+      return x > -3.7 && x < -1.6;
+    }),
+    // Where robots have a part in a story they are all there, never jump, and stand on the floor again once the build is gone.
+    async cast() {
+      const say = (t) => bad.push(t),
+        p = await open(say);
+      for (const id of await p.evaluate(() => test.cast())) {
+        const { away, far, high } = await p.evaluate((id) => {
+          const { all } = test.crew,
+            away = [],
+            q = test.secs.find((s) => s.el.id === id).steps;
+          let far = 0,
+            was = null;
+          test.go(id);
+          skip(620, () => {});
+          for (let n = 0; n <= 60; n++) {
+            const u = (n > 30 ? 60 - n : n) / 30,
+              k = Math.min(q.length - 1, Math.floor(u * q.length)),
+              part = Math.min(0.98, u * q.length - k);
+            scrollTo(0, q[k].from + (q[k].to - q[k].from) * part);
+            skip(22, () => {
+              const at = all.map((m) => [m.x, m.y, m.z]);
+              if (was)
+                for (const m of all)
+                  far = Math.max(
+                    far,
+                    Math.hypot(...at[m.n].map((v, a) => v - was[m.n][a])),
+                  );
+              was = at;
+            });
+            if (!all.every((m) => m.on)) away.push(n);
+          }
+          const ids = test.ids();
+          test.go(ids[ids.indexOf(id) - 1]);
+          skip(420, () => {});
+          return {
+            away,
+            far,
+            high: all.filter((m) => m.y > 0.05 && !m.on && !m.fly).length,
+          };
+        }, id);
+        if (away.length)
+          say(`${id}: robots miss their part at moments ${away}`);
+        if (far > 0.3)
+          say(`${id}: a robot jumps ${far.toFixed(2)} in one picture`);
+        if (high) say(`${id}: ${high} robots stay in the air afterwards`);
+      }
+    },
     // The data on the laptop goes home along the way it came when the words move on.
     async data() {
       const say = (t) => bad.push(`ai-work: ${t}`),
