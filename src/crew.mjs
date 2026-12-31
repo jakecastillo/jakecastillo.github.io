@@ -2712,6 +2712,7 @@ export class Crew {
       !this.guest &&
       !this.served &&
       !this.hands &&
+      !this.told &&
       this.none !== this.zone &&
       t > this.whole + (this.topic ? 3.2 : -1.1)
     ) {
@@ -2799,6 +2800,7 @@ export class Crew {
       pal &&
       !this.loads.size &&
       !this.hands &&
+      !this.told &&
       due &&
       // One pair at a time, also while the first is still on its way to the block.
       !this.out?.crew?.some((r) => r.busy) &&

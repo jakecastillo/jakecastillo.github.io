@@ -73,8 +73,8 @@ const jobs = {
   async rush() {
     const p = await swift();
     for (const [id, after] of [
-      ["ai-work", "security"],
-      ["delivery", "lead-work"],
+      ["away", "security"],
+      ["contact", "lead-work"],
     ])
       need(
         await p.evaluate(

@@ -452,6 +452,9 @@ const leaves = async () => {
             .flatMap((s) =>
               Array.from({ length: s.n }, (_, k) => [s.el.id, k]),
             ),
+          // Builds that tell a story stay whole, so half of the visits go to those where pairs take blocks out.
+          loose = stops.filter(([id]) => /^(away|games|contact)$/.test(id)),
+          any = (list) => list[Math.floor(Math.random() * list.length)],
           clips = [];
         let carried = 0;
         const see = () => {
@@ -470,7 +473,7 @@ const leaves = async () => {
           }
         };
         for (let n = 0; n < 60; n++) {
-          leave(...stops[Math.floor(Math.random() * stops.length)]);
+          leave(...any(Math.random() < 0.5 ? loose : stops));
           const least = Math.random() * 120,
             most = 60 + Math.random() * 700;
           for (let t = 0; t < most; t++) {

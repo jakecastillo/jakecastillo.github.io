@@ -2017,6 +2017,15 @@ function finish() {
     badge[i] >= 0 ||
     !!due.get(i)?.some((k) => k === goal.b.k || k === goal.b.k + 1);
   crew.hands = loose(s);
+  // Where the build itself tells a story nobody takes a piece out of it: that would be part of the story, and a tower without a foot does not stand.
+  crew.told = [
+    "cloud",
+    "laptop",
+    "lock",
+    "gate",
+    "lighthouse",
+    "bridge",
+  ].includes(fig);
   crew.settle(posesFor(s), sign, fig, blocked(s));
   if (still) return;
   if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
