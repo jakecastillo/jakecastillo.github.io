@@ -1,4 +1,6 @@
 // Uses the page the way visitors do: clicks, taps, drags, the keyboard and reduced motion.
+import * as T from "three";
+import { build } from "../src/gr86.mjs";
 import {
   comes,
   go,
@@ -153,6 +155,90 @@ const jobs = {
     if (!up) return;
     need(free, "a ride goes on after the words have changed");
     need(!laden, "a robot carries a block with a rider on its head");
+  },
+  // A press takes a picture with something on it, and it goes with its section. Everybody rides along when the car goes sideways, and gets out again.
+  async hobbies() {
+    const p = await swift();
+    const got = await p.evaluate(() => {
+      const print = document.getElementById("print"),
+        film = print.firstElementChild;
+      window.reach("away");
+      const early = print.hidden;
+      document.getElementById("shoot").click();
+      const taken = window.until(() => !print.hidden, 3),
+        px = film.getContext("2d").getImageData(0, 0, 9, 9).data;
+      window.reach("cars");
+      const gone = print.hidden;
+      document.getElementById("rev").click();
+      // Where everybody is, seen from the car, as long as they are off the floor.
+      const { car } = test.garage,
+        seen = [],
+        watch = (done) => () => {
+          const { x, z, a, roll, pitch } = car.at,
+            c = Math.cos(a),
+            s = Math.sin(a);
+          for (const m of crew)
+            if (m.on || m.fly) {
+              const far = m.x + 0.3 - car.driven - x,
+                l = far * c - (m.z - z) * s,
+                w = far * s + (m.z - z) * c;
+              seen.push([l - 0.3, m.y + w * roll - l * pitch, w]);
+            }
+          return done();
+        };
+      const crew = test.crew.all,
+        aboard = window.until(
+          watch(() => crew.every((m) => m.on)),
+          9,
+        ),
+        sideways = window.until(
+          watch(() => car.at.a > 6),
+          6,
+        ),
+        out = window.until(
+          watch(() => !car.drift && crew.every((m) => !m.on && !m.fly)),
+          6,
+        );
+      // Whoever leaves in the middle of it leaves nobody hanging in the air.
+      document.getElementById("rev").click();
+      window.until(() => test.garage.car.at.a > 3, 15);
+      window.reach("contact");
+      const safe =
+        !test.garage.car.drift &&
+        window.until(() => crew.every((m) => m.y < 0.05 || m.on), 4);
+      return {
+        early,
+        taken,
+        filled: px[3] === 255,
+        gone,
+        aboard,
+        sideways,
+        out,
+        safe,
+        seen,
+      };
+    });
+    // Nobody goes through the car on the way up, during the ride or on the way down.
+    const { seen, ...rest } = got,
+      kit = build(T),
+      down = new T.Vector3(0, -1, 0),
+      ray = new T.Raycaster(),
+      tops = {},
+      top = (x, z) => {
+        const at = [x.toFixed(1), z.toFixed(1)];
+        return (tops[at] ??= (() => {
+          ray.set(new T.Vector3(+at[0], 9, +at[1]), down);
+          return ray.intersectObject(kit, true)[0]?.point.y ?? 0;
+        })());
+      };
+    kit.updateMatrixWorld(true);
+    const deep = Math.max(...seen.map(([x, y, z]) => top(x, z) - y));
+    need(seen.length > 100, `the drift: only ${seen.length} looks at the crew`);
+    need(
+      deep < 0.2,
+      `the drift: somebody is ${deep.toFixed(2)} inside the car`,
+    );
+    for (const k in rest) need(rest[k], `the picture or the drift: not ${k}`);
   },
   // One press, one fall, also if it comes before the build stands.
   async push() {

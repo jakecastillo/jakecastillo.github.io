@@ -57,6 +57,7 @@ import {
 import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
 import { boxAt, giveWay } from "./apart.mjs";
 import { COATS, Crew } from "./crew.mjs";
+import * as garage from "./car.mjs";
 import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
 import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
@@ -1950,7 +1951,7 @@ function finish() {
     badge[i] >= 0 ||
     !!due.get(i)?.some((k) => k === goal.b.k || k === goal.b.k + 1);
   crew.hands = loose(s);
-  crew.settle(posesFor(s), sign, fig, swept(s));
+  crew.settle(posesFor(s), sign, fig, blocked(s));
   if (still) return;
   if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
   if (c.k && c.k[1]) animate(lamp, { intensity: c.k[1], duration: 700 });
@@ -2777,7 +2778,7 @@ function survey() {
         l.foot - l.h,
       ],
     ],
-    [...posesFor(s), ...swept(s)],
+    [...posesFor(s), ...blocked(s)],
     // On the first screen the scroll hint has the bottom edge to itself.
     [70, H - safe + (!s.i ? (stack ? 48 : 76 + bar) : bar || 6)],
   );
@@ -3010,6 +3011,17 @@ const swept = (s) => {
   if (s.look === "table") all.push(slip(...poseAt(M, s.T, LETTER), 1));
   return all;
 };
+// Where no robot may stand. The car is larger than the blocks it is built from, wherever it rolls.
+const blocked = (s) => {
+  if (s.look !== "car") return swept(s);
+  const [far] = moving(s)?.by ?? [0];
+  return [
+    ...swept(s),
+    ...[0, far || 0].flatMap((by) =>
+      garage.ground.map(([[x, y, z], q]) => [[x + by, y, z], q]),
+    ),
+  ];
+};
 // The parts of the architecture come together one entry after the other, and stay together: each knows from which step on.
 const dock = { app1: 0, vendor: 0, svc: 0 },
   WITH = {
@@ -3060,8 +3072,154 @@ function keepClear(dt) {
     data.set(boxes[l.at].p, l.at * 4);
   }
 }
+// The foot on the pedal while the car stands, and when the next cloud is due.
+const revs = { v: 0, next: 0 };
 let driven = 0,
   smoked = 0;
+// Where they ride, all of them on top of it: one on the bonnet, one at the back with the hands on the rear window, and two on the roof as if on a board.
+const SEATS = [
+    { at: [2.9, 2.48, 0], pose: "cheer" },
+    { at: [-3.85, 2.89, 0], pose: "hold", bow: 0.2 },
+    { at: [-0.35, 3.48, 0.5], pose: "surf" },
+    { at: [-1.75, 3.48, -0.5], pose: "surf" },
+  ],
+  // The camera goes along with the car, and steps back.
+  chase = { x: 0, z: 0, far: 0 };
+let stunt = null,
+  roar = null;
+// The engine and the rear tyres, for whoever has the sound on: they sound as fast as the wheels turn and as loud as they slide. Returns what makes it stop.
+function engine() {
+  if (!sound) return null;
+  const t = ac.currentTime,
+    { all, secs, step } = garage.drift(),
+    out = ac.createGain(),
+    low = ac.createBiquadFilter(),
+    parts = [];
+  out.gain.setValueAtTime(0.0008, t);
+  out.gain.exponentialRampToValueAtTime(0.12, t + 0.12);
+  out.gain.setValueAtTime(0.12, t + BLIPS + secs - 0.9);
+  out.gain.linearRampToValueAtTime(0.0008, t + BLIPS + secs);
+  out.connect(ac.destination);
+  low.type = "lowpass";
+  low.frequency.value = 560;
+  low.connect(out);
+  const tone = [
+      [0.22, 170],
+      [0.45, 80],
+      [0.68, 175],
+      [BLIPS, 95],
+    ],
+    squeal = [[BLIPS, 0]];
+  for (let i = 12; i < all.length; i += 12) {
+    const m = all[i],
+      fast = (m.rear - all[i - 12].rear) / (12 * step);
+    tone.push([
+      BLIPS + i * step,
+      62 + 135 * Math.min(1, fast / 26) + 14 * Math.sin(i * 0.11) * m.gas,
+    ]);
+    squeal.push([BLIPS + i * step, Math.min(1, m.slip / 28)]);
+  }
+  for (const [type, part] of [
+    ["sawtooth", 1],
+    ["square", 0.502],
+  ]) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(55 * part, t);
+    for (const [at, hz] of tone)
+      o.frequency.linearRampToValueAtTime(hz * part, t + at);
+    o.connect(low);
+    parts.push(o);
+  }
+  const hiss = ac.createBufferSource(),
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate),
+    band = ac.createBiquadFilter(),
+    g = ac.createGain();
+  noise.getChannelData(0).forEach((_, i, all) => {
+    all[i] = Math.random() * 2 - 1;
+  });
+  hiss.buffer = noise;
+  hiss.loop = true;
+  band.type = "bandpass";
+  band.frequency.value = 1150;
+  band.Q.value = 9;
+  g.gain.setValueAtTime(0, t);
+  for (const [at, loud] of squeal) g.gain.linearRampToValueAtTime(loud, t + at);
+  hiss.connect(band).connect(g).connect(out);
+  parts.push(hiss);
+  for (const o of parts) o.start(t);
+  return () => {
+    const n = ac.currentTime;
+    out.gain.cancelScheduledValues(n);
+    out.gain.setTargetAtTime(0, n, 0.08);
+    for (const o of parts) o.stop(n + 0.5);
+  };
+}
+// Everybody in, twice round, everybody out.
+const BLIPS = 0.85;
+function* sideways() {
+  const all = crew.all,
+    jobs = [];
+  let t = 0;
+  crew.aboard = true;
+  try {
+    // What they carry flies home first, and whoever is under the floor comes up.
+    crew.recall();
+    for (const m of all) if (!(m.hidden && m.job)) crew.stop(m);
+    // Whoever still stands where the car is now takes the way under the floor.
+    for (const m of all)
+      if (!m.hidden && !m.down && crew.solid[crew.cell(m.x, m.z)])
+        m.job = crew.hide(m, null);
+    const waits = (m) => m.hidden || m.down || m.fly || m.load;
+    while (crew.loads.size || garage.car.on < 1 || all.some(waits)) {
+      for (const m of all)
+        if (m.hidden && !m.job && !m.busy) m.job = crew.emerge(m, null);
+      if ((t += yield) > 6) return;
+    }
+    // Every seat goes to whoever stands closest to it.
+    const free = [...all],
+      ride = () => {
+        const { at } = garage.car;
+        return { ...at, pull: garage.pull(), slides: at.slip > 4 };
+      };
+    SEATS.forEach(({ at, ...how }, i) => {
+      const [x, , z] = garage.place(at),
+        far = (m) => Math.hypot(m.x - x, m.z - z),
+        m = free.reduce((a, b) => (far(b) < far(a) ? b : a));
+      free.splice(free.indexOf(m), 1);
+      crew.stop(m);
+      m.busy = true;
+      jobs[m.n] = m.job = crew.board(m, () => garage.place(at), ride, {
+        ...how,
+        after: 0.15 + i * 0.16,
+      });
+    });
+    for (t = 0; !all.every((m) => m.on);) if ((t += yield) > 3) return;
+    roar = engine();
+    // Twice on the pedal, as one does.
+    animate(revs, {
+      v: [
+        { to: 1, duration: 220, ease: "outQuad" },
+        { to: 0.25, duration: 230 },
+        { to: 1, duration: 230, ease: "outQuad" },
+        { to: 0, duration: 260 },
+      ],
+    });
+    for (t = 0; t < BLIPS;) t += yield;
+    garage.go();
+    while (garage.car.drift) yield;
+    for (const m of all)
+      if (m.job === jobs[m.n]) jobs[m.n] = m.job = crew.leave(m, m.n * 0.1);
+    for (t = 0; t < 1.1;) t += yield;
+  } finally {
+    roar?.();
+    roar = null;
+    garage.stop();
+    crew.aboard = false;
+    // Whoever still sits up there when the car goes jumps off.
+    for (const m of all) if (m.on && m.job && m.job === jobs[m.n]) crew.stop(m);
+  }
+}
 // How far the story of a build has come. It follows the scroll through all the entries, never faster than one can watch.
 const tale = { w: 0, to: 0 };
 function tell(fig, k, u, go, dt) {
@@ -3106,28 +3264,45 @@ function docking(fig, k, dt) {
           ? +want
           : cl(dock[n] + (want ? dt : -dt) / 0.7);
   }
+  if (stunt) {
+    if (fig !== "car" || goal.s.look !== "car" || S.leg) {
+      stunt.return();
+      stunt = null;
+    } else if (stunt.next(dt).done) stunt = null;
+  }
+  const ahead = stunt ? 0 : road() * swing();
   driven =
     fig !== "car" || still
       ? 0
-      : driven + (road() * swing() - driven) * (1 - Math.exp(-dt * 5));
+      : driven + (ahead - driven) * (1 - Math.exp(-dt * 5));
+  // Somebody has the foot down: it smokes out of both pipes.
+  if (fig === "car" && revs.v > 0.1 && clock > revs.next) {
+    revs.next = clock + 0.13;
+    for (const side of [1.35, -1.35]) {
+      const [x, , z] = garage.place([-5.9, 0, side]);
+      puff(x, z, 2, 0.4 + revs.v * 0.5);
+    }
+  }
   // Every now and then on the way forward the exhaust lets go of a little cloud.
   if (driven < smoked) smoked = driven;
   else if (driven > smoked + 0.45) {
     smoked = driven;
-    puff(driven - 6.2, 1.5, 3, 0.5);
+    puff(driven - 5.9, 1.35, 3, 0.5);
   }
 }
 // How far each block is from its place in the finished build. When the build goes, that fades instead of jumping.
 const off = new Float32Array(192);
 function roll(fig, dt) {
-  // The wheels turn as far as the car drives. While it is built or falls, only their blocks are there.
-  const there = +(fig === "car" && !S.leg);
-  U.uW.value.set(
-    -driven / 0.7,
-    still
-      ? there
-      : U.uW.value.y + (there - U.uW.value.y) * (1 - Math.exp(-dt * 9)),
-  );
+  // While it is built or falls, only its blocks are there. Then the pieces go on.
+  const there = fig === "car" && !S.leg,
+    { car, update } = garage,
+    { x, z } = car.at,
+    near = small ? 0.95 : 0.75,
+    k = 1 - Math.exp(-dt * (small ? 9 : 4.5));
+  update(dt, there, driven, still);
+  chase.x += (x * near - chase.x) * k;
+  chase.z += (z * near - chase.z) * k;
+  chase.far += (+!!stunt - chase.far) * (1 - Math.exp(-dt * 2.6));
 }
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
@@ -3425,7 +3600,7 @@ function draw(t) {
       shelve(+!!s.rows);
     } else if (crew.ready && S.T === goal.T && !S.leg && !sliding) {
       crew.clear();
-      crew.settle(posesFor(s), sign, FIGS[S.T - 7], swept(s));
+      crew.settle(posesFor(s), sign, FIGS[S.T - 7], blocked(s));
     }
     if (still) finish();
   }
@@ -3535,6 +3710,8 @@ function draw(t) {
   const falling = flying && f < FALL && f > was;
   if (crew.loads.size) crew.trips(dt);
   was = f;
+  // Under the pieces of the car no blocks are left.
+  const naked = garage.car.on ? garage.bare() : 1;
   for (let i = 0; i < 64; i++) {
     const tr = l && l.inv && f >= SW ? l.inv[i] : i;
     let [p0, q] = l ? legAt(l.L, tr, f) : poseAt(M, S.T, i);
@@ -3582,8 +3759,11 @@ function draw(t) {
         /ring|handle/.test(M.tags.laptop[i])
       )
         climb(p0, glass).forEach((v, a) => (pp[a] += v));
-      else if (fig === "car") pp[0] += driven;
-      else if (fig === "table" && i === LETTER && sent.v)
+      else if (fig === "car") {
+        const { a } = garage.car.at;
+        pp.splice(0, 3, ...garage.place(pp));
+        twist[i] = Math.atan2(Math.sin(a), Math.cos(a));
+      } else if (fig === "table" && i === LETTER && sent.v)
         slip(p0, q, sent.v).forEach((v, n) =>
           n ? (q = v) : pp.splice(0, 3, ...v),
         );
@@ -3633,7 +3813,8 @@ function draw(t) {
         dip *
         (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
         big *
-        (1 - 0.68 * shrunk[i]);
+        (1 - 0.68 * shrunk[i]) *
+        naked;
     }
     if (ajar > 0.001) {
       // All move apart alike, so nothing can touch, and there is something to see behind the ones in front.
@@ -3934,16 +4115,18 @@ function draw(t) {
   }
   const other = signs[signs.indexOf(sign) ^ 1],
     turn = (V.turn = intro.y - dy + hand.y);
+  // Along with the car. On a narrow screen it needs more room to turn.
+  const eye = { ...V, tx: V.tx + chase.x, tz: V.tz + chase.z };
   pose(
-    V,
+    eye,
     turn,
     dp,
-    intro.d,
+    intro.d * (1 + (small ? 0.5 : 0.22) * chase.far),
     Math.sin(time * 71) * shake.v * 20,
     Math.cos(time * 83) * shake.v * 26,
   );
   // Everything on the stage turns and shakes; the words stand still.
-  for (const q of signs) if (q.lay) placeSign(q, V, turn, dp);
+  for (const q of signs) if (q.lay) placeSign(q, eye, turn, dp);
   signs.forEach((q) => q.update(dt));
   let see = null;
   if (px && time - aimAt < 2.5) {
@@ -4005,7 +4188,7 @@ function draw(t) {
   if (PAUSES[fig]) mark_(fig, k, taleAt(fig, tale.w).u[k]);
   else if (rest && MARKS[fig]?.[k]) mark_(fig, k, swing());
   signpost(
-    !rest
+    !rest || stunt
       ? []
       : (notes.get(s) ?? []).filter(
           (n) =>
@@ -4075,6 +4258,8 @@ function draw(t) {
     r.debug.checkShaderErrors = true;
   }
   r.render(scene, cam);
+  if (snap && clock > snap) develop();
+  if (!print.hidden && goal.s.look !== "camera") print.hidden = true;
   crew.warm = false;
   if (!window.ready) {
     window.ready = true;
@@ -4769,10 +4954,8 @@ for (const b of shelves)
   };
 openShelf(-1);
 let posted = [];
-// The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
-const PIPE = 0.5,
-  // Whether two lines, each [x, y, x, y], cross.
-  cross = ([a, b, c, d], [e, f, g, h]) => {
+// Whether two lines, each [x, y, x, y], cross.
+const cross = ([a, b, c, d], [e, f, g, h]) => {
     const turn = (x, y) => (c - a) * (y - b) - (d - b) * (x - a),
       back = (x, y) => (g - e) * (y - f) - (h - f) * (x - e);
     return turn(e, f) * turn(g, h) < 0 && back(a, b) * back(c, d) < 0;
@@ -4798,22 +4981,13 @@ const PIPE = 0.5,
     }
     return false;
   };
+// The middle of a side of a block, on the screen. Sides are numbered -x, +x, -y, +y, -z, +z.
 const sideAt = (i, side) => {
   const p = new T.Vector3();
   p.setComponent(side >> 1, (side & 1 ? 0.5 : -0.5) * data[i * 4 + 3])
     .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
     .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3)));
   return toPx(p);
-};
-// Where the line of a name ends: on that side of the block, but for the exhaust on its pipe, which sticks out of the back.
-const tipAt = (i, side) => {
-  if (goal.s.look !== "car" || M.tags.car[i] !== "exhaust")
-    return sideAt(i, side);
-  return toPx(
-    new T.Vector3(-0.5 - PIPE, 0, 0)
-      .applyQuaternion(new T.Quaternion().fromArray(data, 256 + i * 4))
-      .add(new T.Vector3(...data.slice(i * 4, i * 4 + 3))),
-  );
 };
 // Whether this side can really be seen: nothing stands in front of it, and it is not turned away.
 const seen = (i, side) => {
@@ -5332,7 +5506,7 @@ function place_(now, ahead) {
     p.n.a.classList.toggle("loose", !p.n.end);
     // Nor a name while its part is still on its way.
     if (!p.n.end && time < p.n.since + 1.5) p.n.a.classList.remove("on");
-    const tip = p.n.end ? tipAt(...p.n.end) : [x + w / 2, y + h / 2],
+    const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
       to = [tip[0] - x - w / 2, tip[1] - y - h / 2],
       span = Math.hypot(...to),
       // It ends at the edge of a sign, not on it.
@@ -5410,6 +5584,106 @@ $("push").onclick = () => {
   // Not up yet: the letters nod, and it falls as soon as it stands.
   asked = goal.s;
   sign.rows.forEach((_, row) => sign.bump(row, 0.5));
+};
+// A picture for the visitor: the crew poses, and a moment later a second camera stands in front of them.
+let snap = 0;
+const lens = new T.PerspectiveCamera(),
+  print = $("print"),
+  film = print.firstElementChild;
+print.onanimationend = (e) => {
+  if (e.animationName === "print") print.hidden = true;
+};
+$("shoot").onclick = () => {
+  if (snap || still) return;
+  print.hidden = true;
+  crew.all.forEach((m) => crew.greet(m));
+  const i = M.tags.camera.indexOf("shutter");
+  if (S.T === goal.T && !S.leg)
+    animate(fx[i], { gl: [0.9, 0], sq: [0.8, 1], duration: 420 });
+  knock(0.7, 2.4);
+  snap = clock + 0.4;
+};
+function develop() {
+  snap = 0;
+  if (goal.s.look !== "camera") return;
+  let who = crew.all.filter((m) => !m.hidden);
+  if (!who.length) return;
+  const mid = (a) => who.reduce((sum, m) => sum + m[a], 0) / who.length;
+  let x, z, far;
+  // Whoever stands too far from the others is not in the picture.
+  for (;;) {
+    x = mid("x");
+    z = mid("z");
+    const from = (m) => Math.hypot(m.x - x, m.z - z);
+    far = Math.max(...who.map(from));
+    if (far < 2.4 || who.length < 3) break;
+    who = who.filter((m) => from(m) < far);
+  }
+  // Two at opposite ends do not fit: then it is a portrait.
+  if (far > 2.8) {
+    who = who.slice(0, 1);
+    x = mid("x");
+    z = mid("z");
+    far = 0.6;
+  }
+  const yaw = Math.atan2(cam.position.x - x, cam.position.z - z),
+    // The middle of the window, in the shape of the print.
+    wide = Math.min(W, H * 1.5),
+    tall = wide / 1.5,
+    half = 0.32,
+    d = 3.4 + far * 2.1;
+  lens.fov = (Math.atan((half * H) / tall) * 360) / Math.PI;
+  lens.aspect = W / H;
+  lens.near = 0.5;
+  lens.far = 400;
+  lens.updateProjectionMatrix();
+  lens.position.set(x + Math.sin(yaw) * d, 1.9, z + Math.cos(yaw) * d);
+  lens.lookAt(x, 1.05, z);
+  // Without the words that stand in the scene, and without the gaps the blocks leave for the words on the page.
+  const words = signs.filter((q) => q.g.visible),
+    gaps = U.uMa.value;
+  for (const q of words) q.g.visible = false;
+  U.uMa.value = gaps.map(() => 0);
+  r.render(scene, lens);
+  U.uMa.value = gaps;
+  for (const q of words) q.g.visible = true;
+  const c = film.getContext("2d"),
+    k = r.getPixelRatio(),
+    { width: w, height: h } = film;
+  c.fillStyle = getComputedStyle(root).getPropertyValue("--g");
+  c.fillRect(0, 0, w, h);
+  c.drawImage(
+    r.domElement,
+    ((W - wide) / 2) * k,
+    ((H - tall) / 2) * k,
+    wide * k,
+    tall * k,
+    0,
+    0,
+    w,
+    h,
+  );
+  // The date in the corner, as cameras used to print it.
+  const now = new Date(),
+    two = (n) => String(n).padStart(2, "0");
+  c.font = "700 27px ui-monospace, Menlo, monospace";
+  c.textAlign = "right";
+  c.fillStyle = "#ffb13d";
+  c.shadowColor = "#c22e00";
+  c.shadowBlur = 7;
+  c.fillText(
+    `’${two(now.getFullYear() % 100)} ${two(now.getMonth() + 1)} ${two(now.getDate())}`,
+    w - 24,
+    h - 24,
+  );
+  c.shadowBlur = 0;
+  r.render(scene, cam);
+  print.hidden = false;
+  knock(0.9, 1.6);
+}
+$("rev").onclick = () => {
+  if (stunt || still || S.leg || S.T !== goal.T) return;
+  stunt = sideways();
 };
 $("c").onpointerdown = (e) => {
   // Two fingers zoom the page.
@@ -5882,7 +6156,7 @@ function* layOut() {
     survey();
     if (crew.ready) {
       crew.clear();
-      crew.settle(posesFor(goal.s), sign, FIGS[S.T - 7], swept(goal.s));
+      crew.settle(posesFor(goal.s), sign, FIGS[S.T - 7], blocked(goal.s));
     }
   }
 }
@@ -5956,6 +6230,7 @@ window.test = {
   apart,
   intro,
   shake,
+  garage,
   kit,
   // The sign a block carries, by the name of its icon.
   sign_: (i) => SIGNS[wish[i] - 64] ?? null,
@@ -6036,7 +6311,7 @@ window.test = {
         // From the middle of the name to its part.
         line:
           n.end && !n.a.classList.contains("stem")
-            ? [n.at[0] + n.w / 2, n.at[1] + n.h / 2, ...tipAt(...n.end)]
+            ? [n.at[0] + n.w / 2, n.at[1] + n.h / 2, ...sideAt(...n.end)]
             : null,
       })),
   // Whether two such lines cross or pass each other so closely that nobody can tell which name belongs to what.

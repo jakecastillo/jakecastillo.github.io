@@ -76,8 +76,8 @@
       <b>So, what’s the<br />actual problem?</b>
       <em>Jake Castillo, software engineer</em>
       <p>
-        That’s usually my first question. Then I figure out the design, build it
-        and ship it.
+        That’s usually my first question. Then I design the system, build it and
+        ship it to production.
       </p>
     </div>
     __FIRST__
@@ -104,6 +104,9 @@
   </header>
   <div id="safe" aria-hidden="true"></div>
   <canvas id="c" aria-hidden="true"></canvas>
+  <div id="print" aria-hidden="true" hidden>
+    <canvas width="720" height="480"></canvas>
+  </div>
   <main>
     <section
       id="top"
@@ -119,8 +122,8 @@
             {icon:compass-tool}Jake Castillo, software engineer
           </p>
           <p class="lead">
-            That’s usually my first question. Then I figure out the design,
-            build it and ship it.
+            That’s usually my first question. Then I design the system, build it
+            and ship it to production.
           </p>
           <p class="who">
             <img
@@ -171,7 +174,7 @@
             <h3>
               <a href="#ai-work">{icon:app-window}Software &amp; AI</a>
             </h3>
-            <p class="when">Build systems, APIs and AI features.</p>
+            <p class="when">Build APIs, interfaces and AI features.</p>
           </div>
           <div class="fact" data-at="1" data-lit="f1a" data-paint="group 6">
             <h3><a href="#delivery">{icon:git-branch}Deployment</a></h3>
@@ -213,8 +216,9 @@
                 data-only
                 data-lit="cloud app1 app2 app3"
               >
-                Compare architectures on cost, security and maintenance, then
-                build the choice as reusable Terraform modules.
+                A change to one project shouldn’t break another, so shared
+                infrastructure gets its own Terraform modules and its own
+                review.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="cloud vendor">
@@ -227,8 +231,9 @@
             <li class="fact" data-at="1" data-paint="cloud svc">
               <h3>Services and data models</h3>
               <p class="bit" data-at="3" data-only data-lit="svc data tab app3">
-                Design new services and their schemas, with database constraints
-                so simultaneous requests can’t corrupt the data.
+                Two requests can try to change the same data at once. I design
+                the schema so the database itself refuses the bad write,
+                whichever API it came through.
               </p>
             </li>
           </ul>
@@ -260,22 +265,22 @@
                 data-only
                 data-lit="screen bar1 bar2 bar3 drive file"
               >
-                Design schemas and build APIs for records, files, live streams
+                Build APIs for everything from ordinary records to live streams
                 and binary protocols.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop ring">
               <h3>AI with human review</h3>
               <p class="bit" data-at="2" data-only data-lit="ring handle ai">
-                Validate model output against a schema and test it on known
-                cases. Nothing goes through until a person approves it.
+                Treat model output like user input: check it against a schema,
+                test it on known cases and have a person approve it.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="laptop stop">
               <h3>Open-source side projects</h3>
               <p class="bit" data-at="3" data-only data-lit="deck stop keys">
-                Some are tools for AI coding agents. They check the agents’ work
-                and ask before doing anything destructive.
+                I don’t take an AI agent’s word that the work is done. Some of
+                my tools check it, and ask before doing anything destructive.
                 <a href="https://github.com/jakecastillo">See them on GitHub</a>
               </p>
             </li>
@@ -306,10 +311,11 @@
                 data-only
                 data-lit="belt item post beam light"
               >
-                Every change gets <span class="st">{icon:scan}scanned</span>,
-                the database
-                <span class="st">{icon:database}migrations</span> run, and the
-                new version is <span class="st">{icon:check}tested</span> before
+                New code shouldn’t go live before the database change it needs.
+                The pipeline I built
+                <span class="st">{icon:scan}scans</span> every change, runs the
+                <span class="st">{icon:database}migration</span> first and
+                <span class="st">{icon:check}tests</span> the new version before
                 it goes live.
               </p>
             </li>
@@ -339,8 +345,9 @@
             <li class="fact" data-at="1" data-paint="lock base">
               <h3>Shared security scans</h3>
               <p class="bit" data-at="1" data-only data-lit="base">
-                Every project gets security scans from the shared pipeline.
-                Short-lived credentials replace stored keys.
+                Security shouldn’t depend on someone remembering to set it up.
+                Scans come with the shared pipeline, and deployments use
+                short-lived credentials instead of stored keys.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="lock bodyA">
@@ -408,8 +415,9 @@
                 data-only
                 data-lit="boat sail need1 need2 need3 app"
               >
-                At DataHouse, I led a small team and managed releases of an API
-                shared by web and mobile apps.
+                As tech lead on several DataHouse projects, I was responsible
+                for more than my own code: reviewing others’ work, guiding
+                engineers and managing releases.
               </p>
             </li>
           </ul>
@@ -439,9 +447,10 @@
               ></span>
             </p>
             <p class="bit" data-at="1" data-only data-lit="s3">
-              I design and build software and the platform it runs on: cloud
-              infrastructure, CI/CD pipelines and security scans. New projects
-              don’t have to start from scratch.
+              Several live applications each had their own CI/CD pipeline. I
+              wrote one they now share, so a fix is made once and new projects
+              don’t start from scratch. I also build services, interfaces and
+              the databases behind them.
             </p>
           </div>
           <div class="fact" id="engineer" data-at="1" data-paint="stairs s2">
@@ -453,9 +462,10 @@
             </h3>
             <p class="when">DataHouse, January 2021 to October 2025</p>
             <p class="bit" data-at="2" data-only data-lit="s2">
-              I went from building software to technical architect and tech
-              lead. I modernized legacy systems, designed integrations and kept
-              production running.
+              I worked my way up from testing and support to technical architect
+              and tech lead, building software and running DevOps along the way.
+              As architect, I designed integrations for a legacy system’s move
+              off an AS/400.
             </p>
           </div>
           <div class="fact" id="beginning" data-at="1" data-paint="stairs s1">
@@ -510,7 +520,7 @@
           >
             <h3>{icon:certificate}AWS Solutions Architect – Associate</h3>
             <p class="when">
-              Amazon Web Services, earned September 2023, valid until August
+              Amazon Web Services, earned September 2023, renewed through August
               2027
             </p>
           </div>
@@ -522,7 +532,8 @@
           >
             <h3>{icon:certificate}AWS Cloud Practitioner</h3>
             <p class="when">
-              Amazon Web Services, earned August 2023, valid until April 2029
+              Amazon Web Services, earned August 2023, renewed through April
+              2029
             </p>
           </div>
         </div>
@@ -703,6 +714,15 @@
         <div class="copy">
           <p class="label">{icon:camera}What I shoot</p>
           <p class="lead">Everyday life, on a Fujifilm X100VI.</p>
+          <p>
+            There’s no perfect moment, so I don’t wait for one. Memory fades,
+            and photos are the backup. With a fixed lens and no zoom, getting
+            closer means walking.
+          </p>
+          <p class="hint tap">
+            <button id="shoot" type="button">Take a picture.</button> The crew
+            will pose.
+          </p>
         </div>
       </div>
     </section>
@@ -731,16 +751,21 @@
         </div>
       </div>
     </section>
-    <section
-      id="cars"
-      data-b="car"
-      data-notes="0|glass|GR86;0|wheel|Konig wheels;0|exhaust|Remark exhaust"
-    >
+    <section id="cars" data-b="car">
       <div class="in">
         <h2><span>Cars</span></h2>
         <div class="copy">
           <p class="label">{icon:car-profile}What I drive</p>
           <p class="lead">I’m into Japanese cars and drive a GR86.</p>
+          <p>
+            A car is a complex system you get to sit inside. I’ve always loved
+            both halves of it: working out what every part does, then feeling it
+            through the steering wheel.
+          </p>
+          <p class="hint tap">
+            <button id="rev" type="button">Send it sideways.</button> The crew
+            is riding along.
+          </p>
         </div>
       </div>
     </section>

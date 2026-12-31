@@ -253,6 +253,9 @@ function robots(scene) {
       stride: 0,
       squash: 1,
       nod: 0,
+      tilt: [0, 0],
+      out: 0,
+      wing: 0,
       joy: 0,
       spin: 0,
       busy: false,
@@ -1182,8 +1185,8 @@ export class Crew {
     m.want = Math.atan2(x - m.x, z - m.z);
     while (Math.abs(wrap(m.want - m.yaw)) > 0.12) yield;
   }
-  // A leap along an arc. "to" is asked every step, because signs and shoulders move.
-  *leap(m, to, high = 1, secs = 0.5, rise = false) {
+  // A leap along an arc. "to" is asked every step, because signs and shoulders move. "way" bends it, to clear the edge of something large: "on" goes up first and then over, "off" the other way round.
+  *leap(m, to, high = 1, secs = 0.5, rise = false, way = "") {
     m.on = null;
     for (let t = 0; t < 0.13; t += yield) m.squash = 1 - (t / 0.13) * 0.3;
     const a = [m.x, m.y, m.z];
@@ -1191,8 +1194,9 @@ export class Crew {
     for (let t = 0; t < 1;) {
       const b = to();
       // Going up behind a sign it climbs first and only then comes forward.
-      const k = rise ? t ** 5 : t,
-        up = rise ? 1 - (1 - t) ** 2 : t;
+      const soon = 1 - (1 - t) ** 2,
+        k = rise ? t ** 5 : way === "on" ? t * t : way === "off" ? soon : t,
+        up = rise || way === "on" ? soon : way === "off" ? t * t : t;
       m.x = a[0] + (b[0] - a[0]) * k;
       m.z = a[2] + (b[2] - a[2]) * k;
       m.y = a[1] + (b[1] - a[1]) * up + 4 * high * t * (1 - t);
@@ -2100,6 +2104,35 @@ export class Crew {
     m.rides = null;
     m.busy = false;
   }
+  // Up onto something that moves, and there it rides: it tilts with what it stands on and leans against the pull, a little late like everybody. "ride" says how that moves, "pose" what the arms do.
+  *board(m, seat, ride, { after, pose, bow = 0 }) {
+    yield* this.wait(after);
+    yield* this.leap(m, seat, 1.5, 0.72, false, "on");
+    m.on = seat;
+    let [far, wide] = [bow, 0];
+    for (;;) {
+      const { a, roll, pitch, pull, slides } = ride();
+      m.want = m.yaw = a + Math.PI / 2;
+      m.out = +(pose === "surf");
+      m.reach = pose === "hold" ? 0.44 : +(slides && pose === "cheer");
+      m.joy = 0.3;
+      const k = 1 - Math.exp(-7 * (yield)),
+        most = (v) => Math.max(-0.34, Math.min(0.34, v));
+      far += (bow + most(Math.atan(pull[0])) - far) * k;
+      wide += (most(Math.atan(pull[1])) - wide) * k;
+      m.tilt = [far - pitch, wide + roll];
+    }
+  }
+  *leave(m, after) {
+    m.reach = 0;
+    yield* this.wait(after);
+    const to = (m.dest = this.home(m));
+    yield* this.leap(m, () => [to[0], 0, to[1]], 1.8, 0.7, false, "off");
+    m.dest = null;
+    m.busy = false;
+    m.joy = 1.4;
+    m.wave = 1;
+  }
   // Walk up to the build, look it over and give it a tap.
   *inspect(m, blocks) {
     const low = blocks.filter(([p]) => p[1] < 1.2);
@@ -2516,7 +2549,7 @@ export class Crew {
   // Every so often somebody who has nothing to do finds something.
   idle() {
     const t = this.time();
-    if (this.move || !this.ready) return;
+    if (this.move || !this.ready || this.aboard) return;
     // Whoever stands in front of the words or outside the picture does not wait for a turn.
     if (
       this.all.some(
@@ -2789,7 +2822,13 @@ export class Crew {
     const s = Math.sin(m.stride),
       g = m.gait;
     m.g.position.set(m.x, m.y + Math.abs(s) * 0.055 * g, m.z);
-    m.g.rotation.set(0, m.yaw + m.spin, 0);
+    // Off the ride it stands straight again, with the arms down.
+    if (!m.on) {
+      m.out = 0;
+      m.tilt = m.tilt.map((v) => v * Math.exp(-dt * 14));
+    }
+    m.wing += (m.out - m.wing) * Math.min(1, dt * 12);
+    m.g.rotation.set(m.tilt[0], m.yaw + m.spin, m.tilt[1], "YXZ");
     const wide = 1 / Math.sqrt(Math.max(0.3, m.squash));
     m.g.scale.set(wide, m.squash, wide).multiplyScalar(this.big);
     m.hd.rotation.z = s * 0.075 * g;
@@ -2810,7 +2849,8 @@ export class Crew {
         : (up + side * s * 0.6 * g * (1 - m.arm)) * (1 - holds);
       a.rotation.z = waves
         ? 2.5 + Math.sin(time * 15) * 0.35
-        : side * 2.5 * holds;
+        : side *
+          (2.5 * holds + (1.45 + 0.12 * Math.sin(time * 9 + i)) * m.wing);
     });
     m.pole.position.x = 0.56 * m.side;
     m.pole.children[1].scale.x = 0.42 * m.side;
