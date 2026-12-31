@@ -21,11 +21,13 @@ const stand = (p, id, k, part, n = 260) =>
 // Straight to the last entry of a section: its story is played, not skipped, and does not take long. "seen" is looked at in every picture.
 const hurry = async (p, say, from, id, seen) => {
   await stand(p, from, 0, 0.3);
-  const { up, end } = await p.evaluate(
+  const { up, start, end } = await p.evaluate(
     ([id, seen]) => {
       const q = test.secs.find((s) => s.el.id === id).steps.at(-1),
         look = new Function(`return ${seen}`)();
       let up = 0,
+        first = "",
+        start = 0,
         end = 0,
         n = 0;
       scrollTo(0, q.from + (q.to - q.from) * 0.98);
@@ -34,15 +36,21 @@ const hurry = async (p, say, from, id, seen) => {
           return;
         n++;
         if (look()) up++;
+        const tale = JSON.stringify(test.tale());
+        first ||= tale;
+        if (!start && tale !== first) start = n;
         if (!end && test.settled()) end = n;
       });
-      return { up, end };
+      return { up, start, end };
     },
     [id, String(seen)],
   );
   if (up < 6) say("whoever jumps to its end does not see its story");
-  if (!end || end > 2.8 * 60)
-    say(`its story takes ${end} pictures after a jump to its end`);
+  // It may wait 1.6 seconds for a robot in its way, but no longer. Once it has begun it goes straight on.
+  if (!start || start > 1.7 * 60)
+    say(`its story begins ${start} pictures after a jump to its end`);
+  if (!end || end - start > 2.4 * 60)
+    say(`its story takes ${end - start} pictures after a jump to its end`);
 };
 // Slowly over every border between two entries, there and back: no block may jump.
 const borders = async (p, say, id) => {
