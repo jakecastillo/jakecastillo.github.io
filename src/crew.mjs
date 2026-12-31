@@ -42,6 +42,8 @@ const STEP = 0.5,
     [0, 0.7, 0.7],
     [0, 0.7, -0.7],
   ],
+  // Who changes its hat first.
+  LATE = [1, 3, 0, 2],
   LOOK = 1 / 30,
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -154,9 +156,11 @@ function robots(scene) {
       return a;
     });
     const aerial = new T.Group();
+    // It bends where it comes out of the head.
+    aerial.position.y = 0.49;
     hd.add(aerial);
-    add(aerial, cube, ink, 0, 0.57, 0, 0.035, 0.15, 0.035);
-    add(aerial, tip, bone, 0, 0.68, 0, 1, 1, 1);
+    add(aerial, cube, ink, 0, 0.08, 0, 0.035, 0.15, 0.035);
+    add(aerial, tip, bone, 0, 0.19, 0, 1, 1, 1);
     const hatch = new T.Mesh(
       disc,
       new T.MeshBasicMaterial({ color: "#0c0c1c" }),
@@ -261,7 +265,18 @@ function robots(scene) {
       reach: 0,
       swing: 0,
       stride: 0,
+      step: 0,
+      tread: 0,
       squash: 1,
+      dent: 0,
+      give: 0,
+      hail: 0,
+      whip: { x: 0, z: 0, vx: 0, vz: 0, a: 0, b: 0, da: 0, db: 0 },
+      bare: false,
+      crest: 1,
+      hat: null,
+      cap: null,
+      worn: 0,
       nod: 0,
       tilt: [0, 0],
       out: 0,
@@ -535,7 +550,7 @@ export class Crew {
   // ---- Moving through moving blocks
   // at(u) gives all 64 poses. The path has one cell per slice of time; standing still is free, being hit is very expensive.
   // ink: the places in front of the words in each slice, for as long as the camera is on its way. wait: so many slices pass before it lands from a heading.
-  dodge(from, slices, { taken, wish, full, ink, wait }) {
+  dodge(from, slices, { taken, wish, full, ink, wait, shut }) {
     const K = slices.length,
       veil = full ? this.tall : this.veil;
     let cost = new Float32Array(CELLS).fill(1e9);
@@ -585,6 +600,7 @@ export class Crew {
         cost[c] +
         veil[c] * (veil[c] > 4 ? 9 : 3) +
         (ink[K - 1][c] ? 90 : 0) +
+        (shut?.[c] ? 60 : 0) +
         wish(c);
       if (q < best) {
         best = q;
@@ -594,11 +610,13 @@ export class Crew {
     const path = [end];
     for (let k = K - 1; k >= 0; k--) path.unshift(back[k][path[0]]);
     path.hits = path.filter((c, k) => k && slices[k - 1][c]).length;
+    path.shut = !!shut?.[end];
     path.inked = path.filter((c, k) => k && ink[k - 1][c]).length;
     return path;
   }
   // A new stretch of block movement: at(u) for u from 0 to 1, lasting about "secs".
-  plan(at, secs, { wishes = [] } = {}) {
+  // "shut" is where nobody may be left standing at the end: under the car there is free floor, but no way out.
+  plan(at, secs, { wishes = [], shut: closed } = {}) {
     this.stats.planned++;
     const K = Math.max(4, Math.round(secs / 0.12)),
       slices = [],
@@ -649,6 +667,7 @@ export class Crew {
               aim ? Math.hypot(X(c) - aim[0], Z(c) - aim[1]) * 1.6 : 0,
             full,
             ink,
+            shut: closed,
             wait:
               m.down?.to && m.y > 1
                 ? Math.ceil(((1 - m.down.t) * m.down.secs * K) / secs)
@@ -671,8 +690,11 @@ export class Crew {
           return shut[i - 1][cellOf(...q)] || shut[i]?.[cellOf(...q)] ? p : q;
         });
       m.path[0] = m.down?.to ?? [m.x, m.z];
-      // No way out, or one that leads across the words: down the hatch, and up again once it is quiet. One at a time, though: the others keep to the best way there is.
-      if ((path.hits > (full ? 0 : 1) || (path.inked && !full)) && !below) {
+      // No way out, or one that leads across the words: down the hatch, and up again once it is quiet. One at a time, though: the others keep to the best way there is, unless the build closes round them.
+      if (
+        path.shut ||
+        ((path.hits > (full ? 0 : 1) || (path.inked && !full)) && !below)
+      ) {
         below = true;
         this.stats.trapped++;
         m.path = null;
@@ -1231,7 +1253,11 @@ export class Crew {
       m.x = a[0] + (b[0] - a[0]) * k;
       m.z = a[2] + (b[2] - a[2]) * k;
       m.y = a[1] + (b[1] - a[1]) * up + 4 * high * t * (1 - t);
-      m.squash = 1 + 0.22 * Math.sin(Math.PI * t);
+      // The legs push it off: it stretches out of the crouch while it rises.
+      m.squash =
+        1 +
+        0.22 * Math.sin(Math.PI * t) -
+        0.3 * Math.max(0, 1 - (t * secs) / 0.06);
       m.reach = Math.max(m.reach, 1);
       t += (yield) / secs;
     }
@@ -1323,6 +1349,7 @@ export class Crew {
     for (let t = 0; t < 0.42; t += yield)
       m.y = -deep + deep * sm(t / 0.42) + Math.sin((Math.PI * t) / 0.42) * 0.6;
     m.y = 0;
+    if (!load) this.settles(m, 0.14);
     m.hidden = false;
     animate(m.hatch, { scaleX: 0.01, scaleZ: 0.01, duration: 160 });
   }
@@ -1687,16 +1714,23 @@ export class Crew {
   }
   // Where a carried block sits: right on the raised hands.
   over(m) {
-    return [
-      m.x,
-      m.y +
-        0.5 +
-        this.big * m.squash +
-        Math.abs(Math.sin(m.stride)) *
-          0.055 *
-          Math.max(m.gait || 0, 0.7 * (m.pat || 0)),
-      m.z,
-    ];
+    return [m.x, m.y + 0.5 + this.big * this.tall_(m) + this.bob(m), m.z];
+  }
+  // How high it stands: its knees go on giving after a landing, when its job has moved on already.
+  tall_(m) {
+    return m.squash * (1 - m.give * Math.sin(Math.PI * (1 - m.dent) ** 0.6));
+  }
+  settles(m, give) {
+    m.dent = 1;
+    m.give = give;
+  }
+  // Highest between two steps, lowest over the foot it stands on.
+  bob(m) {
+    return (
+      Math.sin(m.stride) ** 2 *
+      0.035 *
+      Math.max(m.gait || 0, 0.7 * (m.pat || 0))
+    );
   }
   // A block in the build that can be pulled straight out towards the visitor.
   loose(m) {
@@ -1972,10 +2006,14 @@ export class Crew {
         const a = x,
           secs = Math.abs(to - a) * s.scale * 0.34;
         m.want = front + Math.sign(to - a) * 1.35;
-        for (let t = 0; t < 1 && secs > 0.05; t += (yield) / secs) {
+        for (let t = 0, dt = 0; t < 1 && secs > 0.05; t += dt / secs) {
+          const was = x;
           x = a + (to - a) * sm(Math.min(1, t));
-          m.stride += 0.2;
+          // It walks there like on the floor.
+          m.tread = dt ? (Math.abs(x - was) * s.scale) / dt : 0;
+          dt = yield;
         }
+        m.tread = 0;
         x = to;
       };
     // Off the stage on one side and in again along the plank: on a phone there is no other way up.
@@ -2105,13 +2143,13 @@ export class Crew {
       m.busy = false;
       return;
     }
-    const top = () => [o.x, o.y + 0.7 * this.big * o.squash, o.z];
+    const top = () => [o.x, o.y + 0.7 * this.big * this.tall_(o), o.z];
     // Whatever the other one had begun by now, it only carries.
     o.job = null;
     o.nod = 0;
     o.busy = true;
     m.rides = o;
-    o.aerial.visible = false;
+    o.bare = true;
     yield* this.face(m, o.x, o.z);
     yield* this.leap(m, top, 0.9, 0.42);
     m.on = top;
@@ -2126,7 +2164,7 @@ export class Crew {
     }
     yield* this.wait(0.5);
     yield* this.alight(m, o);
-    o.aerial.visible = true;
+    o.bare = false;
     o.busy = false;
     o.joy = m.joy = 0.6;
   }
@@ -2393,7 +2431,8 @@ export class Crew {
     m.squash = 1;
     m.dest = null;
     this.lower(m);
-    m.aerial.visible = true;
+    m.bare = false;
+    m.tread = 0;
     // Whoever is under the floor stays there until somebody calls emerge().
     if (m.hidden && m.y > -0.05) {
       m.hidden = false;
@@ -2510,8 +2549,13 @@ export class Crew {
     // First the build is seen whole.
     this.whole = this.time() + 1.1;
     for (const load of this.loads.values()) load.go = !load.gone;
-    for (const m of this.all)
-      for (const k in m.kit) m.kit[k].visible = k === name;
+    for (const m of this.all) {
+      const hat = m.kit[name] ?? null;
+      if (hat === m.hat) continue;
+      m.hat = hat;
+      // Not all four in the same moment.
+      m.worn = Math.min(1, m.worn) + 0.3 * LATE[m.n];
+    }
     this.post(sign);
   }
   // New words on the sign, or the build is up: everyone finds something to do.
@@ -2806,6 +2850,8 @@ export class Crew {
         if (d.t === 1) {
           m.down = null;
           m.y = 0;
+          // Its knees give, whatever it does next.
+          if (!m.load) this.settles(m, Math.min(0.3, 0.1 + d.y * 0.1));
         }
       }
       if (m.job) {
@@ -2818,13 +2864,25 @@ export class Crew {
       }
       if (m.on) [m.x, m.y, m.z] = m.on();
       const moved = Math.hypot(m.x - px, m.z - pz),
-        speed = dt ? moved / dt : 0,
-        afoot = !m.fly && !m.on && m.y < 0.05;
+        // Up on a heading only its own steps count, not where the heading goes.
+        speed = m.on ? m.tread : dt ? moved / dt : 0,
+        afoot = !m.fly && (m.on ? m.tread > 0 : m.y < 0.05);
       m.gait =
         (m.gait || 0) +
         ((afoot ? Math.min(1, speed / 1.6) : 0) - (m.gait || 0)) *
           Math.min(1, dt * 12);
-      m.stride += Math.min(moved, 0.5) * 5.4;
+      // The faster, the longer its steps. They come as fast as the foot on the floor needs to stay where it is.
+      m.step +=
+        ((afoot
+          ? Math.min(1, speed / 1.6) *
+            (0.72 + 0.28 * Math.max(0, Math.min(1, (speed - 1.6) / 3)))
+          : 0) -
+          m.step) *
+        Math.min(1, dt * 12);
+      const went = afoot
+        ? Math.min(speed * dt, 0.5) / (0.18 * this.big * Math.max(0.35, m.step))
+        : 0;
+      m.stride += went;
       if (
         !m.job &&
         !this.move &&
@@ -2858,11 +2916,11 @@ export class Crew {
           ((afoot ? Math.min(1, by / Math.max(dt, 0.001) / 5) : 0) -
             (m.pat || 0)) *
             Math.min(1, dt * 14);
-        if (afoot)
-          m.stride += Math.max(0, by * 2.6 - Math.min(moved, 0.5) * 5.4);
+        if (afoot) m.stride += Math.max(0, by * 2.6 - went);
       }
       m.joy = Math.max(0, m.joy - dt);
       m.wave = Math.max(0, (m.wave || 0) - dt);
+      m.dent = Math.max(0, m.dent - dt / 0.2);
       this.draw(m, time, dt);
     }
     if (!this.still) this.jostle(dt);
@@ -2877,8 +2935,10 @@ export class Crew {
   }
   draw(m, time, dt) {
     const s = Math.sin(m.stride),
-      g = Math.max(m.gait, 0.7 * (m.pat || 0));
-    m.g.position.set(m.x, m.y + Math.abs(s) * 0.055 * g, m.z);
+      c = Math.cos(m.stride),
+      g = Math.max(m.gait, 0.7 * (m.pat || 0)),
+      tall = this.tall_(m);
+    m.g.position.set(m.x, m.y + this.bob(m), m.z);
     // Off the ride it stands straight again, with the arms down.
     if (!m.on) {
       m.out = 0;
@@ -2886,29 +2946,37 @@ export class Crew {
     }
     m.wing += (m.out - m.wing) * Math.min(1, dt * 12);
     m.g.rotation.set(m.tilt[0], m.yaw + m.spin, m.tilt[1], "YXZ");
-    const wide = 1 / Math.sqrt(Math.max(0.3, m.squash));
-    m.g.scale.set(wide, m.squash, wide).multiplyScalar(this.big);
-    m.hd.rotation.z = s * 0.075 * g;
+    const wide = 1 / Math.sqrt(Math.max(0.3, tall));
+    m.g.scale.set(wide, tall, wide).multiplyScalar(this.big);
+    // Its weight is over the foot it stands on.
+    m.hd.rotation.z = c * 0.07 * g;
     m.lift =
       (m.lift || 0) + ((m.nod || 0) - (m.lift || 0)) * Math.min(1, dt * 12);
     m.hd.rotation.x = m.lift + 0.09 * g;
-    m.legs[0].rotation.x = s * 0.75 * g;
-    m.legs[1].rotation.x = -s * 0.75 * g;
+    // The foot that goes forward is lifted, the other one stays down.
+    m.legs.forEach((l, i) => {
+      const side = i ? -1 : 1;
+      l.rotation.x = side * s * Math.max(m.step, 0.5 * (m.pat || 0));
+      l.position.y = 0.18 + 0.075 * g * Math.max(0, -side * c);
+    });
     m.arm = (m.arm || 0) + (m.reach - (m.arm || 0)) * Math.min(1, dt * 18);
     const up = -2.9 * m.arm;
     m.flown = Math.max(0, Math.min(1, m.flown + (m.flag ? dt : -dt) / 0.15));
+    m.hail = Math.max(
+      0,
+      Math.min(1, m.hail + (m.wave > 0 ? dt / 0.16 : -dt / 0.22)),
+    );
     m.arms.forEach((a, i) => {
       a.position.y = 0.32 + 0.16 * m.arm;
-      const waves = i && m.wave > 0,
+      const waves = i ? sm(m.hail) : 0,
         side = i ? 1 : -1,
-        holds = side === m.side ? m.flown : 0;
-      a.rotation.x = waves
-        ? 0
-        : (up + side * s * 0.6 * g * (1 - m.arm)) * (1 - holds);
-      a.rotation.z = waves
-        ? 2.5 + Math.sin(time * 15) * 0.35
-        : side *
+        holds = side === m.side ? sm(m.flown) : 0,
+        rest =
+          side *
           (2.5 * holds + (1.45 + 0.12 * Math.sin(time * 9 + i)) * m.wing);
+      a.rotation.x =
+        (up + side * s * 0.6 * g * (1 - m.arm)) * (1 - holds) * (1 - waves);
+      a.rotation.z = rest + (2.5 + Math.sin(time * 15) * 0.35 - rest) * waves;
     });
     m.pole.position.x = 0.56 * m.side;
     m.pole.children[1].scale.x = 0.42 * m.side;
@@ -2917,9 +2985,13 @@ export class Crew {
     // The pennant itself is always seen from its broad side, and stirs a little.
     m.pole.rotation.y = this.viewer - m.yaw + Math.sin(time * 2.6 + m.n) * 0.16;
     if (m.prop && !this.still) m.prop.rotation.y = time * 14 + m.n;
-    const blink = !this.still && (time + m.n * 1.3) % 3.7 < 0.11;
+    // Spread over the time between two blinks, so that no two of them blink together.
+    const blink = !this.still && (time + m.n * 0.93) % 3.7 < 0.11,
+      lid = m.joy > 0 ? 0.045 : blink ? 0.015 : 0.12;
     for (const e of m.eyes)
-      e.scale.y = m.joy > 0 ? 0.045 : blink ? 0.015 : 0.12;
+      e.scale.y += (lid - e.scale.y) * (this.still ? 1 : Math.min(1, dt * 36));
+    this.dress(m, dt);
+    this.bend(m, dt);
     // Whatever its robot was called away from, no hatch stays open behind it.
     if (!m.hidden && !m.job && m.hatch.scale.x > 0.01)
       m.hatch.scale.x = m.hatch.scale.z = Math.max(
@@ -2927,5 +2999,48 @@ export class Crew {
         m.hatch.scale.x - dt * 5,
       );
     m.hatch.visible = m.hatch.scale.x > 0.03;
+  }
+  // The hat of the last build goes into the head, and the new one comes out of it: one robot after the other.
+  dress(m, dt) {
+    if (m.cap === m.hat) m.worn = Math.min(1, m.worn + dt / 0.28);
+    else m.worn = m.cap ? m.worn - dt / 0.14 : 0;
+    if (this.still) m.worn = 1;
+    if (m.cap !== m.hat && (this.still || m.worn <= 0)) {
+      if (m.cap) m.cap.visible = false;
+      m.cap = m.hat;
+      if (!this.still) m.worn = -0.25 * LATE[m.n];
+    }
+    if (!m.cap) return;
+    const k = Math.max(0, m.worn),
+      // On its way out it goes a little too far first.
+      size =
+        m.cap === m.hat ? 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2 : sm(k);
+    m.cap.visible = size > 0.02;
+    m.cap.scale.setScalar(Math.max(0.02, size));
+    m.cap.position.y = 0.3 * (1 - size);
+  }
+  // The aerial is springy: it stays behind when its robot sets off, and swings on when that stops.
+  bend(m, dt) {
+    const to = this.still ? 1 : +!m.bare;
+    m.crest += (to - m.crest) * (this.still ? 1 : Math.min(1, dt * 16));
+    m.aerial.scale.y = Math.max(0.01, m.crest);
+    m.aerial.visible = m.crest > 0.05;
+    if (this.still || !dt) return;
+    const { whip: w } = m,
+      s = Math.sin(m.yaw),
+      c = Math.cos(m.yaw),
+      vx = (m.x - w.x) / dt,
+      vz = (m.z - w.z) / dt,
+      most = (v) => Math.max(-4, Math.min(4, v)),
+      // By how much it got faster, forwards and to its left.
+      on = most((vx - w.vx) * s + (vz - w.vz) * c),
+      off = most((vx - w.vx) * c - (vz - w.vz) * s),
+      calm = Math.exp(-13 * dt);
+    Object.assign(w, { x: m.x, z: m.z, vx, vz });
+    w.da = (w.da - on * 3.2 - 676 * w.a * dt) * calm;
+    w.db = (w.db + off * 3.2 - 676 * w.b * dt) * calm;
+    w.a = Math.max(-0.6, Math.min(0.6, w.a + w.da * dt));
+    w.b = Math.max(-0.6, Math.min(0.6, w.b + w.db * dt));
+    m.aerial.rotation.set(w.a, 0, w.b);
   }
 }

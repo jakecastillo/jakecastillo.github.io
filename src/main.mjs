@@ -1,6 +1,6 @@
 import { menu, trouble, whereabouts } from "./page.mjs";
 import * as T from "three";
-import { animate, createTimeline, stagger, utils } from "animejs";
+import { animate, createTimeline, cubicBezier, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
 import {
   poseAt,
@@ -945,6 +945,8 @@ let run = null,
   my = -1,
   dy = 0,
   dp = 0,
+  // How fast the hand turns the scene.
+  spin = { y: 0, p: 0, at: [0, 0] },
   down = null,
   // Whether this drag turns the scene. As long as that is open: where it began.
   turns = false,
@@ -1229,6 +1231,9 @@ const openAs = (s) => {
 const waits = (i, T) => order.slice(0, T).includes(grid[i]);
 // The topics of the toolkit name their tools in rows, and the row the scroll is at has its blocks a step out of the cube.
 const LEDGE = 0.35,
+  // One step takes this long, in seconds, and the last one begins so much later than the first.
+  STRIDE = 0.16,
+  LATER = 0.1,
   // How far the blocks of this row are out.
   ledge = { v: 0, row: null, full: false },
   // Every row: its tools in the list, and which way the block of each can step. Two that step into the same place would meet there, so each place is taken once. Whoever has nowhere to go stays and glows.
@@ -1256,7 +1261,14 @@ const LEDGE = 0.35,
               if (way) taken.add(at(i, way));
               out.set(i, way ?? null);
             }
-            return { p, tools, out };
+            // They step out one after the other, in the order of the list: when each begins, from 0 to 1.
+            const turn = new Map(
+              [...out.keys()].map((i, n, { length }) => [
+                i,
+                n / Math.max(1, length - 1),
+              ]),
+            );
+            return { p, tools, out, turn };
           }),
         ];
       }),
@@ -1447,8 +1459,17 @@ function drive(dt) {
   const B = dest(l.A),
     q = (dt * 1000) / LEG;
   if (S.f < FALL) {
+    const fall = (S.f > CALM ? 2.8 : FAST) * haste(l);
+    // Whoever turns back sees the fall slow down, stop and run the other way, not flip in one picture. And once more the same.
+    if (B === l.A || l.back) {
+      const to = B === l.A ? -1.5 : fall,
+        // Before the fall and in the rubble nothing moves yet, or any more.
+        now = l.back || (S.f && S.f < CALM ? fall : 0);
+      l.back = now + (to - now) * (1 - Math.exp(-dt * 14));
+      if (to > 0 && l.back > 0.95 * to) l.back = 0;
+    }
     if (B === l.A) {
-      S.f -= q * 1.5;
+      S.f = Math.min(FALL - 1e-5, S.f + q * l.back);
       if (S.f <= 0) {
         S.f = 0;
         S.leg = null;
@@ -1461,7 +1482,7 @@ function drive(dt) {
       l.inv = l.perm = undefined;
       Object.assign(l, route(l.A, B));
     }
-    S.f += q * (S.f > CALM ? 2.8 : FAST) * haste(l);
+    S.f = Math.max(0, S.f + q * (l.back || fall));
     if (S.f >= FALL) {
       if (clock - goalAt < 0.32) S.f = FALL - 1e-5;
       else gather(l);
@@ -1561,7 +1582,10 @@ function rise(l) {
     wishes[o.m.n] = o.front || o.stand;
   }
   for (const m of crew.all) if (!m.load) wishes[m.n] = crew.home(m);
-  crew.plan((u) => film[Math.round(u * N)], secs, { wishes });
+  crew.plan((u) => film[Math.round(u * N)], secs, {
+    wishes,
+    shut: crew.ground,
+  });
   crew.track = l.kick ? () => 1 - S.f / FALL : () => (S.f - FALL) / (1 - FALL);
 }
 // Blocks worth leaving to the robots: one can stand next to it and lift it, and there is a free way into its place. Low ones are set down, higher ones are thrown.
@@ -1814,6 +1838,11 @@ function travel(t) {
   }
   next();
 }
+// The way back up after that: it starts gently, but the last bit still has speed, so that the build closes with the knock everybody hears and feels.
+const closing = (t) => {
+  const go = (u) => (u < 0.5 ? (2 * u) ** 2.2 / 2 : 1 - (2 - 2 * u) ** 2.2 / 2);
+  return go(t * 0.8) / go(0.8);
+};
 // Click a finished build: the robots stomp, it falls over for real, and they help it back up.
 function kick() {
   if (still || stunt || S.leg || sliding || S.T !== goal.T || S.T < 7)
@@ -1841,7 +1870,7 @@ function kick() {
         run = animate(S, {
           f: 0,
           duration: 1500,
-          ease: "inOut(2.2)",
+          ease: closing,
           onComplete: () => {
             if (!kicked) return;
             kicked = false;
@@ -2732,7 +2761,17 @@ const back = (f, l) =>
         small ? 0.36 : 0.3,
         (small ? 0.3 : 0.2) * (0.6 + 0.4 * (l ? force(l) : 1)),
       ),
-  GLIDE = 4.2,
+  // The camera sets off gently, arrives gently and never changes its pace at once: a spring that does not swing over.
+  GLIDE = 8.4,
+  speed = {},
+  // One number that is "gap" away from where it belongs, after "t" seconds: how far it is then, and how fast.
+  glide = (gap, v, t, w = GLIDE) => {
+    const c = v + w * gap,
+      e = Math.exp(-w * t);
+    return [(gap + c * t) * e, (v - w * c * t) * e];
+  },
+  // The scene goes back slower after somebody has turned it by hand.
+  BACK = 3.4,
   // From a place on the stage to one on the screen, through the camera as it stands now.
   shot = () => {
     const m = new T.Matrix4().multiplyMatrices(
@@ -2748,18 +2787,33 @@ const back = (f, l) =>
 crew.later = (t, secs = 1e9) => {
   const l = S.leg,
     end = S.f < FALL ? FALL : 1,
-    turn = intro.y + grip().y,
-    near = Math.exp(-GLIDE * t),
+    g = grip(),
+    turn = intro.y + g.y,
     was = cam.clone(),
-    v = { ...goalV };
-  for (const k in v) v[k] += (V[k] - v[k]) * near;
-  v.y = goalV.y + (V.y + (V.turn ?? turn) - goalV.y - turn) * near;
+    v = { ...goalV },
+    // The turn that the scroll adds is there sooner than the rest, but that of a new chapter comes with the camera.
+    late = hand.y - g.y,
+    fresh = hand.c && hand.c !== g.c;
+  for (const k in v)
+    v[k] += glide(
+      V[k] + (fresh && k === "y" ? late : 0) - v[k],
+      speed[k] ?? 0,
+      t,
+    )[0];
+  if (!fresh) v.y += late * Math.exp(-t / 0.08);
+  // And somebody may have turned the scene by hand.
+  const [by, tip] = down
+    ? [dy, dp]
+    : [glide(dy, spin.y, t, BACK)[0], glide(dp, spin.p, t, BACK)[0]];
+  v.y -= by;
   v.d = V.d;
-  for (let u = 0; u < t; u += 0.02)
-    v.d +=
-      (goalV.d * (l ? back(S.f + (end - S.f) * cl(u / secs), l) : 1) - v.d) *
-      (1 - Math.exp(-GLIDE * 0.02));
-  pose(v, turn, 0, intro.d);
+  for (let u = 0, pace = speed.d ?? 0; u < t; u += 0.02) {
+    const to = goalV.d * (l ? back(S.f + (end - S.f) * cl(u / secs), l) : 1),
+      [gap, now] = glide(v.d - to, pace, 0.02);
+    v.d = to + gap;
+    pace = now;
+  }
+  pose(v, turn, tip, intro.d);
   const project = shot();
   cam.copy(was);
   return {
@@ -2933,6 +2987,8 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   DUE = [null, [0.08, 0.2], [0.42, 0.3]],
   // The shutter of the camera is pressed this fast.
   PRESS = 0.06,
+  // Whoever asks for a picture presses it, too: how far it has come up for that, and how far down it is.
+  trip = { up: 0, down: 0 },
   // How far it comes out of the front of the stair.
   OUT = 0.48;
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
@@ -3411,7 +3467,8 @@ function act(fig, i, p, q, k) {
   } else if (tag === "shutter") {
     // The button comes up, and then it is pressed.
     const u = pull();
-    p[1] += 0.34 * k * sm(cl(u / 0.4)) * (1 - cl((u - 0.5) / PRESS));
+    const up = sm(cl(u / 0.4)) * (1 - cl((u - 0.5) / PRESS));
+    p[1] += 0.34 * k * (up + (1 - up) * trip.up) * (1 - trip.down);
   } else if (tag === "stick") {
     // The knob makes half a turn.
     twist[i] = Math.PI * pull() * k;
@@ -3825,7 +3882,14 @@ function draw(t) {
       spread(pp, apart);
     }
     const way = ledge.v && !(l && S.f) && !held && ledge.row.out.get(i);
-    if (way) for (const a of [0, 1, 2]) pp[a] += way[a] * LEDGE * sm(ledge.v);
+    if (way) {
+      const far =
+        LEDGE *
+        sm(
+          (ledge.v * (STRIDE + LATER) - ledge.row.turn.get(i) * LATER) / STRIDE,
+        );
+      for (const a of [0, 1, 2]) pp[a] += way[a] * far;
+    }
     let big = 1;
     if (rows.v && S.T < 0.01 && !(l && S.f)) {
       [pp[0], pp[1], pp[2], big] = rowAt(i, rows.v, seat()[i]);
@@ -4206,19 +4270,32 @@ function draw(t) {
       }
     }
   // The camera glides to its place and then holds still, so the words can be read.
-  const e = still || !V.on ? 1 : 1 - Math.exp(-dt * GLIDE);
   for (const k in goalV) {
     const want = k === "d" ? goalV.d * (l ? back(f, l) : 1) : goalV[k],
-      gap = want - V[k];
-    V[k] = Math.abs(gap) < (k === "d" ? 0.01 : 0.0004) ? want : V[k] + gap * e;
+      least = k === "d" ? 0.01 : 0.0004,
+      [gap, pace_] =
+        still || !V.on ? [0, 0] : glide(V[k] - want, speed[k] ?? 0, dt),
+      there = Math.abs(gap) < least && Math.abs(pace_) < least * 5;
+    V[k] = there ? want : want + gap;
+    speed[k] = there ? 0 : pace_;
   }
   V.on = true;
-  if (!down) {
-    dy *= Math.exp(-dt * 2.2);
-    dp *= Math.exp(-dt * 2.2);
-    if (Math.abs(dy) < 0.0006) dy = 0;
-    if (Math.abs(dp) < 0.0006) dp = 0;
+  if (down) {
+    // Whoever holds it still for a moment before letting go does not throw it.
+    const e = 1 - Math.exp(-dt * 30);
+    if (dt) {
+      spin.y += (cl((dy - spin.at[0]) / dt, -5, 5) - spin.y) * e;
+      spin.p += (cl((dp - spin.at[1]) / dt, -2, 2) - spin.p) * e;
+    }
+  } else if (still) dy = dp = spin.y = spin.p = 0;
+  else {
+    // It goes on the way the hand has sent it, slows down and comes back.
+    [dy, spin.y] = glide(dy, spin.y, dt, BACK);
+    [dp, spin.p] = glide(dp, spin.p, dt, BACK);
+    if (Math.abs(dy) < 0.0006 && Math.abs(spin.y) < 0.004) dy = spin.y = 0;
+    if (Math.abs(dp) < 0.0006 && Math.abs(spin.p) < 0.004) dp = spin.p = 0;
   }
+  spin.at = [dy, dp];
   const other = signs[signs.indexOf(sign) ^ 1],
     turn = (V.turn = intro.y - dy + hand.y);
   // Along with the car. On a narrow screen it needs more room to turn.
@@ -4382,13 +4459,12 @@ function open() {
   const box = $("first"),
     begin = () => {
       if (still) return;
-      animate(intro, { d: 1, y: 0, duration: 1700, ease: "outExpo" });
-      if (apart.all)
-        animate(apart, {
-          all: openAs(live ? goal.s : null).all,
-          duration: 1500,
-          ease: "inOut(3)",
-        });
+      // Off gently, for the picture has just stood still. The blocks close while the camera comes near, and both come to rest together.
+      const way = { duration: 1500, ease: cubicBezier(0.36, 0, 0.12, 1) };
+      animate(intro, { d: 1, y: 0, ...way });
+      // Whoever is on the way to another build already closes them as part of that.
+      if (apart.all && !S.leg && !sliding)
+        animate(apart, { all: openAs(live ? goal.s : null).all, ...way });
     },
     leave = (ms) =>
       box
@@ -4495,6 +4571,11 @@ function open() {
   };
   // Whoever scrolls already does not wait for this.
   addEventListener("scroll", go, { passive: true, once: true });
+  // With one more line the title pushes what stands below it down at once, as in any text. Otherwise it would lie over it for a moment.
+  const grown =
+    rows_ === l.fit.lines.length
+      ? 0
+      : name_.getBoundingClientRect().height - from[0].height;
   Promise.all(
     [name_, lead, cube, who].map((e, i) => {
       const to = e.getBoundingClientRect(),
@@ -4511,7 +4592,7 @@ function open() {
           transformOrigin: ["0 0", "0 0"],
           transform: [
             i
-              ? `translate(${was.left - to.left}px,${was.top - to.top}px) scale(${k})`
+              ? `translate(${was.left - to.left}px,${was.top - to.top + (i === 2 ? 0 : grown)}px) scale(${k})`
               : `translate(${was.left}px,${was.top}px) scale(${k * d * 0.995})`,
             own || "none",
           ],
@@ -4532,7 +4613,7 @@ function guide(s, on, dt) {
       tour.row?.p.classList.remove("hot");
       Object.assign(tour, { s: null, li: null, row: null });
     }
-    if (on) ledge.v = cl(ledge.v - dt / 0.14);
+    if (on) ledge.v = cl(ledge.v - dt / (STRIDE + LATER));
     return -1;
   }
   const { from, to } = goal.b,
@@ -4581,7 +4662,7 @@ function guide(s, on, dt) {
   }
   if (ledge.v === 1) ledge.full = true;
   const way = out && (ledge.row === row || !ledge.full) ? dt : -dt;
-  ledge.v = cl(ledge.v + way / 0.14);
+  ledge.v = cl(ledge.v + way / (STRIDE + LATER));
   return li ? name.indexOf(li.dataset.t) : -1;
 }
 // Some builds have their parts named on them: "0,1|rack|existing applications" says when, where and what.
@@ -5780,8 +5861,20 @@ $("shoot").onclick = () => {
   crew.all.forEach((m) => crew.greet(m));
   aloud("shoot");
   const i = M.tags.camera.indexOf("shutter");
-  if (S.T === goal.T && !S.leg)
-    animate(fx[i], { ...tapped_(0.8), ease: "outQuad" });
+  // It comes up, if it is not up already, and the flash goes off when it is down. Then it is again where the scroll has it.
+  if (S.T === goal.T && !S.leg) {
+    animate(trip, {
+      up: [
+        { to: 1, duration: 220, ease: "outQuad" },
+        { to: 0, duration: 10, delay: 210 },
+      ],
+      down: [
+        { to: 1, duration: 90, delay: 300, ease: "inQuad" },
+        { to: 0, duration: 380, delay: 130, ease: "inOutSine" },
+      ],
+    });
+    animate(fx[i], { ...tapped_(0.86), delay: 370, ease: "outQuad" });
+  }
   knock(0.7, 2.4);
   snap = clock + 0.4;
 };
@@ -6590,7 +6683,10 @@ document.fonts.ready.then(async () => {
   });
   for (const s of secs) for (const b of s.bits) grown.observe(b.el);
   // At the very start the blocks are still apart. "open" closes them as soon as there is something to see.
-  if (!still && live && S.T === 0 && !goal.s.i && !goal.s.apart)
+  if (!still && live && S.T === 0 && !goal.s.i && !goal.s.apart) {
+    // The first section has just asked for a closed cube, and that would win in the next picture.
+    utils.remove(apart);
     apart.all = intro.open;
+  }
   if (!live) open();
 });

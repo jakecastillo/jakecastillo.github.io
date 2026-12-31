@@ -886,7 +886,7 @@ button.way {
   margin-right: 0;
 }
 
-/* The picture a visitor takes: the flash fills the window for a moment, then the print drops in, stays a while and goes. */
+/* The picture a visitor takes: the flash fills the window for a moment, then the print slides in from below, comes to rest, stays a while and goes. */
 #print:not([hidden]) {
   position: fixed;
   z-index: 5;
@@ -921,10 +921,16 @@ button.way {
   }
 }
 @keyframes print {
-  0% {
-    transform: translateY(-14px) rotate(2deg) scale(1.06);
+  0%,
+  2.5% {
+    transform: translateY(calc(100% + 16vh)) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1);
   }
-  7%,
+  10% {
+    transform: translateY(-8px) rotate(-3.8deg);
+    animation-timing-function: ease-in-out;
+  }
+  13.5%,
   92% {
     transform: rotate(-3deg);
     opacity: 1;
