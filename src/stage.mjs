@@ -158,13 +158,15 @@ vec3 blk(vec3 p,bool n){int i=int(aMis.x+.5);p=n?p/aScl:p*aScl;if(aAn.x>2.5&&aAn
 `,
   xf = `vec3 transformed=blk(position,false);vWP=transformed;`;
 const FADE = "if(mist()>grain()*.96+.02)discard;";
+// Very bright places keep their colour instead of burning out to white, on the blocks and on every shaped piece alike.
+const BRIGHT =
+  "vec3 o_=outgoingLight;vec3 a_=mix(o_,.8+.2*(1.-exp((.8-o_)*5.)),step(.8,o_));float pk=max(o_.r,max(o_.g,o_.b));vec3 h_=o_*(max(a_.r,max(a_.g,a_.b))/max(pk,.001));outgoingLight=mix(a_,h_,.4);\n#include <opaque_fragment>";
 export const soft = (m) => {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.fragmentShader = s.fragmentShader.replace(
-      "void main() {",
-      gob + "void main() {" + FADE,
-    );
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", gob + "void main() {" + FADE)
+      .replace("#include <opaque_fragment>", BRIGHT);
   };
   return m;
 };
@@ -201,10 +203,7 @@ const inject = (m) => {
         "#include <emissivemap_fragment>",
         "totalEmissiveRadiance+=vC*vX.y;",
       )
-      .replace(
-        "#include <opaque_fragment>",
-        "vec3 o_=outgoingLight;vec3 a_=mix(o_,.8+.2*(1.-exp((.8-o_)*5.)),step(.8,o_));float pk=max(o_.r,max(o_.g,o_.b));vec3 h_=o_*(max(a_.r,max(a_.g,a_.b))/max(pk,.001));outgoingLight=mix(a_,h_,.4);\n#include <opaque_fragment>",
-      );
+      .replace("#include <opaque_fragment>", BRIGHT);
   };
   return m;
 };

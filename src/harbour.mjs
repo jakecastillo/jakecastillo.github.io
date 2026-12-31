@@ -1,66 +1,28 @@
 // The lighthouse and the ship: the shaped pieces over their blocks, the light, the drawing and the checklist.
 import * as T from "three";
 import { aship, cl, harbour, sm } from "./motion.mjs";
+import {
+  BLUE,
+  DARK,
+  GLOW,
+  GREEN,
+  OFF,
+  ON,
+  PLAN,
+  WHITE,
+  add,
+  box,
+  cyl,
+  scenery,
+  thin,
+  tick,
+} from "./kit.mjs";
 const { PI, cos, sin } = Math,
-  DARK = "#2b2b3a",
-  BLUE = "#2440e0",
-  WHITE = "#fffdf8",
-  GREEN = "#1f9a86",
-  MATS = {},
-  // Within its group everything is where it belongs, and the group grows out of its own middle.
-  part = (to, x, y, z) => {
-    const out = new T.Group(),
-      into = new T.Group();
-    out.position.set(x, y, z);
-    into.position.set(-x, -y, -z);
-    out.add(into);
-    to.add(out);
-    grow.push(out);
-    return into;
-  };
-export const root = new T.Group(),
-  grow = [],
+  { part, ...set } = scenery();
+export const { root, grow } = set,
   hides = /band|gallery|glow|roof|boat/;
 const ship = new T.Group();
 root.add(ship);
-const mat = (c, glow = 0) =>
-    (MATS[c + glow] ??= new T.MeshStandardMaterial({
-      color: c,
-      roughness: 0.75,
-      emissive: glow ? "#ffb020" : c,
-      emissiveIntensity: glow,
-    })),
-  add = (g, c, to, glow = 0) => {
-    const m = new T.Mesh(g, mat(c, glow));
-    m.castShadow = m.receiveShadow = !glow;
-    to.add(m);
-    return m;
-  },
-  box = (w, h, d, c, [x, y, z], to) => {
-    const e = Math.min(0.05, w / 4, h / 4, d / 4),
-      s = new T.Shape();
-    s.moveTo(-w / 2 + e, -h / 2 + e);
-    s.lineTo(w / 2 - e, -h / 2 + e);
-    s.lineTo(w / 2 - e, h / 2 - e);
-    s.lineTo(-w / 2 + e, h / 2 - e);
-    const m = add(
-      new T.ExtrudeGeometry(s, {
-        depth: d - 2 * e,
-        bevelSize: e,
-        bevelThickness: e,
-        bevelSegments: 2,
-      }).translate(0, 0, -d / 2 + e),
-      c,
-      to,
-    );
-    m.position.set(x, y, z);
-    return m;
-  },
-  cyl = (r0, r1, h, c, [x, y, z], to, glow, n = 28) => {
-    const m = add(new T.CylinderGeometry(r1, r0, h, n), c, to, glow);
-    m.position.set(x, y, z);
-    return m;
-  };
 // ---- The tower: rings of bricks that get narrower towards the top.
 const [X, Z] = [-4.4, -1.6],
   RINGS = 5,
@@ -279,13 +241,13 @@ cyl(0.345, 0.34, 0.24, WHITE, [-1.31, 2.82, MID], cabin);
 cyl(0.05, 0.05, 0.9, DARK, [-0.29, 3.6, MID], cabin, 0, 8);
 const own = add(new T.SphereGeometry(0.17, 14, 10), "#fff0b0", cabin);
 own.material = new T.MeshStandardMaterial({
-  color: "#8d8a99",
-  emissive: "#ffb020",
+  color: OFF,
+  emissive: GLOW,
   emissiveIntensity: 0,
 });
 own.position.set(-0.29, 4.1, MID);
-const UNLIT = new T.Color("#8d8a99"),
-  LIT = new T.Color("#ffd84d");
+const UNLIT = new T.Color(OFF),
+  LIT = new T.Color(ON);
 // ---- The rocks, right where the ship would go.
 {
   const g = new T.IcosahedronGeometry(1, 1).toNonIndexed(),
@@ -300,14 +262,6 @@ const UNLIT = new T.Color("#8d8a99"),
     m.position.set(x, 0.12, z);
   }
 }
-const thin = (c, opacity, more) =>
-  new T.MeshBasicMaterial({
-    color: c,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    ...more,
-  });
 // ---- Foam where the ship meets the water, and what it leaves behind.
 const RIBS = 16,
   foam = new T.Mesh(new T.BufferGeometry(), thin("#ffffff", 0.55)),
@@ -407,7 +361,7 @@ function shine([x, y, z], r, k) {
 }
 // ---- The drawing of the wheelhouse, made of light, right where it goes: each line is gone as soon as the real thing is there.
 const lines = [],
-  ink = thin("#fff6c4", 0.95),
+  ink = thin(PLAN, 0.95),
   line = (a, b) => {
     const m = new T.Mesh(
       new T.BoxGeometry(...[0, 1, 2].map((n) => Math.abs(b[n] - a[n]) + 0.12)),
@@ -470,12 +424,7 @@ root.add(list);
     box(0.5, 0.5, 0.06, WHITE, [-0.34, y, 0.07], list);
     box(0.46, 0.13, 0.05, "#6d6a80", [0.42, y + 0.13, 0.05], list);
     box(0.34, 0.13, 0.05, "#6d6a80", [0.36, y - 0.13, 0.05], list);
-    const t = new T.Group();
-    t.position.set(-0.3, y + 0.05, 0.13);
-    list.add(t);
-    box(0.17, 0.4, 0.09, GREEN, [-0.16, -0.08, 0], t).rotation.z = 0.75;
-    box(0.17, 0.82, 0.09, GREEN, [0.13, 0.08, 0], t).rotation.z = -0.62;
-    ticks[k] = t;
+    ticks[k] = tick(list, [-0.3, y + 0.05, 0.13]);
   }
   box(
     1.84,
@@ -560,7 +509,7 @@ export function parts({ u, held }) {
     pushes = 0.5 * (1 - back) * between(held[0], 0.7, 1),
     bye = three > 0.3,
     // Up from the front, clear of the words and of the wheelhouse.
-    by = [one < 0.82 ? -5 : -4, 3.1],
+    by = [one < 0.82 ? -4.3 : -3.6, 3.1],
     away = 0.4 * between(one, 0.86, 1) + 0.6 * between(two, 0, 0.45),
     on = (p, yaw, more) => ({
       at: aship(h.sail, p),

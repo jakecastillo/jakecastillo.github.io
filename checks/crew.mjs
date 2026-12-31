@@ -20,8 +20,6 @@ const b = await launch(),
     "lead-work",
     "history",
     "approach",
-    "away",
-    "games",
     "contact",
   ];
 // Runs in the page. each() looks at every frame, and over() hands out the faults since the last time.
@@ -453,8 +451,8 @@ const leaves = async () => {
             .flatMap((s) =>
               Array.from({ length: s.n }, (_, k) => [s.el.id, k]),
             ),
-          // Builds that tell a story stay whole, so half of the visits go to those where pairs take blocks out.
-          loose = stops.filter(([id]) => /^(away|games|contact)$/.test(id)),
+          // Builds that tell a story stay whole, so most visits go to the one where pairs still take blocks out.
+          loose = stops.filter(([id]) => /^contact$/.test(id)),
           any = (list) => list[Math.floor(Math.random() * list.length)],
           clips = [];
         let carried = 0;
@@ -474,7 +472,7 @@ const leaves = async () => {
           }
         };
         for (let n = 0; n < 60; n++) {
-          leave(...any(Math.random() < 0.5 ? loose : stops));
+          leave(...any(Math.random() < 0.6 ? loose : stops));
           const least = Math.random() * 120,
             most = 60 + Math.random() * 700;
           for (let t = 0; t < most; t++) {

@@ -158,6 +158,8 @@ export const PACE = 1.25,
 // The place on the line for a share "u" of entry "k".
 export const wayTo = (fig, k, u) =>
   k + u + PAUSES[fig].slice(0, k + 1).reduce((t, p) => t + p * PACE, 0);
+// The end of the whole story.
+export const endOf = (fig) => wayTo(fig, PAUSES[fig].length - 1, 1);
 // The same the other way round: how far each entry has come, and each pause before it.
 export const taleAt = (fig, w) => {
   const u = [],

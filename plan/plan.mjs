@@ -14,7 +14,7 @@ import {
   fallAt,
   working,
   PAUSES,
-  wayTo,
+  endOf,
   taleAt,
   story,
 } from "../src/motion.mjs";
@@ -194,7 +194,7 @@ for (const [k, f] of Object.entries(FIG)) {
 // The stories the finished builds tell, from the first moment to the last, on calm water and on the highest wave. Blocks stay 0.015 apart.
 size(0.4975);
 for (const fig of Object.keys(PAUSES)) {
-  const end = wayTo(fig, 2, 1),
+  const end = endOf(fig),
     N = Math.ceil(end * 3000);
   for (const bob of [0, 0.07, 0.14])
     for (let n = 0; n <= N; n++) {

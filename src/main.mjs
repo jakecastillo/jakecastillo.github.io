@@ -1,6 +1,6 @@
 import { menu, trouble, whereabouts } from "./page.mjs";
 import * as T from "three";
-import { animate, createTimeline, cubicBezier, stagger, utils } from "animejs";
+import { animate, cubicBezier, stagger, utils } from "animejs";
 import { getInstances } from "animejs/adapters/three";
 import {
   poseAt,
@@ -14,6 +14,7 @@ import {
   unhurried,
   PAUSES,
   wayTo,
+  endOf,
   taleAt,
   asideAt,
   MIDDLE,
@@ -2027,6 +2028,8 @@ function finish() {
     "gate",
     "lighthouse",
     "bridge",
+    "camera",
+    "arcade",
   ].includes(fig);
   crew.settle(posesFor(s), sign, fig, blocked(s));
   if (still) return;
@@ -2066,17 +2069,6 @@ function finish() {
         ],
       });
     wave([0.5, 0, 0.5], 0.42, 26);
-    if (fig === "camera")
-      show = createTimeline({ loop: true, loopDelay: 3800 }).add(
-        lamp,
-        {
-          intensity: [
-            { to: 110, duration: 70 },
-            { to: 0, duration: 620, ease: "outQuad" },
-          ],
-        },
-        900,
-      );
   }
 }
 
@@ -3067,7 +3059,7 @@ const told = (fig, i, t, bob) =>
   trail = (s) =>
     (trails[s.look] ??= (() => {
       const spots = new Map(),
-        end = wayTo(s.look, 2, 1);
+        end = endOf(s.look);
       for (let n = 0; n <= 60 * end; n++)
         for (const i of parting(s)) {
           const at = told(s.look, i, taleAt(s.look, n / 60));
@@ -3807,7 +3799,7 @@ function draw(t) {
   if (still) hand.y = 0;
   // Before the build falls, whatever has moved in its story goes home the same way.
   if (S.leg && tale.w)
-    tale.w = Math.max(0, tale.w - (dt / 0.14) * wayTo(FIGS[S.leg.A - 7], 2, 1));
+    tale.w = Math.max(0, tale.w - (dt / 0.14) * endOf(FIGS[S.leg.A - 7]));
   drive(dt);
   const l = S.leg,
     n = Math.floor(S.T),
@@ -4418,7 +4410,7 @@ function draw(t) {
   }
   mean(rest ? goal.b : null);
   if (PAUSES[fig]) mark_(fig, k, taleAt(fig, tale.w).u[k]);
-  else if (rest && MARKS[fig]?.[k]) mark_(fig, k, swing());
+  else if (rest && MARKS[fig]?.[k]) mark_(fig, k, still ? 1 : pull());
   signpost(
     !rest || stunt
       ? []

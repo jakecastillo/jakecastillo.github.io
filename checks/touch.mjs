@@ -73,7 +73,7 @@ const jobs = {
   async rush() {
     const p = await swift();
     for (const [id, after] of [
-      ["away", "security"],
+      ["contact", "security"],
       ["contact", "lead-work"],
     ])
       need(
@@ -95,7 +95,7 @@ const jobs = {
   // A robot that is clicked on while it carries a block still brings it home. They carry some when a build that was knocked over is put up again.
   async greet() {
     const p = await swift();
-    for (const id of ["delivery", "away"]) {
+    for (const id of ["delivery", "contact"]) {
       const [met, home] = await p.evaluate((id) => {
         window.reach(id);
         test.kick();
