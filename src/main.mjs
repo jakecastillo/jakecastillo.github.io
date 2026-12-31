@@ -11,14 +11,11 @@ import {
   aa,
   qm,
   PACE,
-  unhurried,
+  pace as paceOf,
   PAUSES,
   wayTo,
   endOf,
   taleAt,
-  asideAt,
-  MIDDLE,
-  ACROSS,
   story,
   seats,
   rowAt,
@@ -61,7 +58,6 @@ import { boxAt, giveWay } from "./apart.mjs";
 import { COATS, Crew } from "./crew.mjs";
 import * as garage from "./car.mjs";
 import { SETS, bare, dress, whole } from "./sets.mjs";
-import { climb, FRONT } from "./glass.mjs";
 import { unpack } from "./falls.mjs";
 import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
 import { Flank } from "./flank.mjs";
@@ -1996,13 +1992,11 @@ function finish() {
     // The steps of the stair are to scale: none may be missing.
     fig === "stairs"
       ? new Set(ids)
-      : ["cloud", "car", "laptop"].includes(fig) || PAUSES[fig]
+      : fig === "car" || PAUSES[fig]
         ? parting(s)
         : fig === "table"
           ? new Set([LETTER])
           : null;
-  // Nor one that something stands on at the beginning or the end of an entry.
-  if (PAUSES[fig]) for (const i of bearing(s)) go.add(i);
   // Nobody opens a padlock again that has just been shut.
   crew.fixed = M.work[fig] ?? ids.map((i) => +(fig === "lock" || !!go?.has(i)));
   // Nor a block that carries a sign, now or in the next step: it would be missing then.
@@ -2031,6 +2025,7 @@ function finish() {
     "camera",
     "arcade",
   ].includes(fig);
+  crew.cast = !!SETS[fig]?.parts;
   crew.settle(posesFor(s), sign, fig, blocked(s));
   if (still) return;
   if (s.apart) animate(apart, { ...openAs(s), duration: 900, ease: "outExpo" });
@@ -2610,8 +2605,8 @@ function frameFor(
     show = [
       ...(s.groups.length ? poses(0) : posesFor(s)),
       // The whole road, not only where the car starts.
-      ...((s.look === "car" && !still) || s.look === "laptop" ? swept(s) : []),
-      ...raised(s),
+      ...(s.look === "car" && !still ? swept(s) : []),
+      ...(SETS[s.look]?.seen ?? []),
     ].map(([p]) => p),
     mid = [0, 1, 2].map((a) => {
       const v = show.map((p) => p[a]);
@@ -2710,8 +2705,7 @@ function lean(s, k, v) {
   // The shackle needs the room above it.
   if (!part?.size || part.size > 48 || s.look === "lock") return v;
   const { x: lx, w: lw, base } = s.lay,
-    front = s.look === "laptop" && k === 1 ? swept(s) : raised(s),
-    all = [...posesFor(s), ...front].map(([p]) => p),
+    all = [...posesFor(s), ...(SETS[s.look]?.seen ?? [])].map(([p]) => p),
     own = all.filter((_, i) => part.has(i)),
     c = [0, 1, 2].map((a) => own.reduce((m, p) => m + p[a], 0) / own.length),
     [cx, cy, w, h] = s.view,
@@ -2889,7 +2883,6 @@ const py_ = new Float32Array(64),
   CHALK = lin("#efe9dd"),
   // How a signal runs through a part while it is meant: along a direction, as bars that go up and down, or block by block.
   RUN = {
-    cloud: [1, 0, 0],
     keys: [1, 0, 0],
     deck: [1, 0, 0],
     drive: [0, 1, 0],
@@ -2927,7 +2920,6 @@ const py_ = new Float32Array(64),
   RED = lin("#f4532e"),
   KEY = lin("#2b2b3a"),
   NIGHT = lin("#2a3a9c"),
-  SCREEN = lin("#2b2b3a"),
   LANE = ["#7cc4ec", "#f58fb3", "#ffc233"].map(lin);
 let was = 0,
   lastHit = 0,
@@ -2941,7 +2933,6 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // Where on the belt the gate begins, where its last check begins, and where it ends.
   GATE = { from: 0.415, last: 0.528, to: 0.585 },
   ROWS = [1, 2, 3].map((n) => partsOf("gate", [`@row${n}`])),
-  RESULT = M.tags.laptop.indexOf("ai"),
   KEYS = ids.filter((i) => M.tags.lock[i] === "key"),
   // The last build shows what it is made of: from the letter outwards, the tools appear on the table and its chairs.
   LETTER = M.tags.table.indexOf("letter"),
@@ -2994,37 +2985,21 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   trip = { up: 0, down: 0 },
   // How far it comes out of the front of the stair.
   OUT = 0.48;
+// How far the car goes: across the road, or a little nearer on an upright screen.
+const road = () => (stack ? 0.9 : 2);
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
-const down_ = [0, -0.7, 0],
-  // The new service comes in from the front, past the edge of the cloud.
-  in_ = [0, 0, -1.5],
-  DOCK = {
-    app1: down_,
-    app2: down_,
-    app3: down_,
-    svc: in_,
-    data: in_,
-    tab: in_,
-    vendor: [1, 0, 0],
-    prong: [1, 0, 0],
-  },
-  // How far the car goes: across the road, or a little nearer on an upright screen.
-  road = () => (stack ? 0.9 : 2);
 const moving = (s) => {
   const fig = FIGS[s.T - 7];
   return fig === "laptop"
-    ? {
-        on: /^(file|ring|handle)$/,
-        by: { file: [1.9, -1, 0.4], ring: FRONT, handle: FRONT },
-      }
+    ? { on: /data/ }
     : fig === "table"
       ? { on: /chairR/, by: [1, 0, 0] }
       : fig === "lighthouse"
         ? { on: /boat|house|load|crate/ }
         : fig === "bridge"
-          ? { on: /pier|span|swap/ }
+          ? { on: /pier|span|load/ }
           : fig === "cloud"
-            ? { on: /app|vendor|prong|svc|data|tab/, by: DOCK }
+            ? { on: /^(?!stand|post|store)/ }
             : fig === "car"
               ? { on: /./, by: [road(), 0, 0] }
               : s.el.id === "credentials"
@@ -3067,31 +3042,6 @@ const told = (fig, i, t, bob) =>
         }
       return [...spots.values()];
     })());
-// The blocks that others are set down on in a story.
-const bearing = (s) => {
-  const moves = [...parting(s)],
-    tops = [0, 1, 2, 3].flatMap((k) =>
-      moves.map(
-        (i) =>
-          told(s.look, i, taleAt(s.look, k ? wayTo(s.look, k - 1, 1) : 0))[0],
-      ),
-    );
-  return ids.filter((i) => {
-    const [[x, y, z]] = poseAt(M, s.T, i);
-    return tops.some(
-      ([a, b, c]) =>
-        Math.abs(b - y - 1) < 0.1 && Math.hypot(a - x, c - z) < 0.8,
-    );
-  });
-};
-// Beside the words the blocks that are set aside at the end of the bridge need room for the last bit of their way, right below the cards. On a phone there is enough.
-const raised = (s) =>
-  SETS[s.look]?.seen ??
-  (s.look === "bridge" && !stack
-    ? ["pierB", "pierD"].map((t) =>
-        told("bridge", M.tags.bridge.indexOf(t), taleAt("bridge", asideAt(t))),
-      )
-    : []);
 const swept = (s) => {
   // The stacks become a cube again where the cube was, so nobody stands there. Nor anywhere between them, where they step aside.
   if (s.rows)
@@ -3127,33 +3077,25 @@ const blocked = (s) => {
     ),
   ];
 };
-// The parts of the architecture come together one entry after the other, and stay together: each knows from which step on.
-const dock = { app1: 0, vendor: 0, svc: 0 },
-  WITH = {
-    app1: 0,
-    app2: 0,
-    app3: 0,
-    vendor: 1,
-    prong: 1,
-    svc: 2,
-    data: 2,
-    tab: 2,
-  };
 // Nothing drives off before the last block is in its place and nobody stands in the way.
 let clear_ = false;
 function ready(fig, since) {
-  const waits = fig === "cloud" || fig === "car" || !!PAUSES[fig];
+  const waits = fig === "car" || !!PAUSES[fig];
   if (!waits) clear_ = false;
   else
     clear_ ||=
       still ||
       (since > 0.35 &&
         ![...crew.loads.values()].some((l) => !l.crew) &&
-        // Where the parts move slowly, somebody who dawdles does not hold up the story for long.
-        ((PAUSES[fig] && since > 1.6) ||
-          crew.all.every(
-            (m) => m.hidden || m.on || !crew.solid?.[crew.cell(m.x, m.z)],
-          )));
+        (SETS[fig]?.parts
+          ? // A story begins when its pieces are there and all robots are at their marks, unless somebody has jumped ahead already. Somebody who dawdles does not hold it up for long.
+            goal.b.k > 0 ||
+            since > 2.5 ||
+            (whole(fig) && crew.all.every((m) => m.on))
+          : (PAUSES[fig] && since > 1.6) ||
+            crew.all.every(
+              (m) => m.hidden || m.on || !crew.solid?.[crew.cell(m.x, m.z)],
+            )));
   crew.hush = waits && !clear_;
   return clear_;
 }
@@ -3350,8 +3292,7 @@ function tell(fig, k, u, go, dt) {
   // Without motion every entry shows how it ends.
   tale.to = wayTo(fig, k, still ? 1 : u);
   const gap = tale.to - tale.w,
-    // Whoever has jumped ahead sees it all in short, and the last entry in full.
-    most = PACE * dt * Math.max(1, Math.abs(gap)) * unhurried(fig, tale.w);
+    most = PACE * dt * paceOf(fig, tale.w, Math.abs(gap));
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
   else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
 }
@@ -3382,37 +3323,11 @@ function perform(fig) {
     if (still) crew.pose(m, part);
     else if (m.hidden && !m.job && !m.busy) m.job = crew.emerge(m, null);
     else if (!m.job && !m.on && !m.down && !m.fly && !m.hidden && !m.load)
-      m.job = crew.play(m, part, 0.12 * m.n);
+      m.job = crew.play(m, part, 0.12 * m.n, set.cut);
   }
 }
-// The magnifying glass: 0 is behind the screen, 1 in front of it.
-let glass = 0;
-function looking(fig, k, dt) {
-  const look = fig === "laptop" && k === 1;
-  glass =
-    fig !== "laptop" ? 0 : still ? +look : cl(glass + (look ? dt : -dt) / 1.9);
-}
-// What comes to the cloud as one piece: an application, the service from outside, the new service.
-const docked = (tag) =>
-  /app/.test(tag)
-    ? "app1"
-    : /vendor|prong/.test(tag)
-      ? "vendor"
-      : /svc|data|tab/.test(tag) && "svc";
-function docking(fig, k, dt) {
-  for (const n in dock) {
-    // First the service from outside plugs in, then the new one lands.
-    const want =
-      fig === "cloud" &&
-      k >= WITH[n] &&
-      (n !== "svc" || still || dock.vendor > 0.8);
-    dock[n] =
-      fig !== "cloud"
-        ? 0
-        : still
-          ? +want
-          : cl(dock[n] + (want ? dt : -dt) / 0.7);
-  }
+// The car goes along with the scroll, or drifts when somebody has asked for it.
+function rolling(fig, dt) {
   if (stunt) {
     if (fig !== "car" || goal.s.look !== "car" || S.leg) {
       stunt.return();
@@ -3456,38 +3371,9 @@ function roll(fig, dt) {
   chase.z += (z * near - chase.z) * k;
   chase.far += (+!!stunt - chase.far) * (1 - Math.exp(-dt * 2.6));
 }
-// How far the scroll has moved the parts of the laptop. It goes back by itself when the words move on, so that nothing jumps home.
-const past = { file: 0, near: 0, stop: 0 };
-function trailing(fig, k, dt) {
-  if (fig !== "laptop") return;
-  const to = swing(),
-    soft = 1 - Math.exp(-dt * 10);
-  for (const [n, at] of [
-    ["file", 0],
-    ["stop", 2],
-  ])
-    past[n] = still
-      ? +(k === at) * to
-      : past[n] + cl((k === at ? to : 0) - past[n], -dt / 0.5, dt / 0.5);
-  if (k === 1) past.near += (to - past.near) * (still ? 1 : soft);
-}
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
-  if (tag === "file") {
-    // Data goes from the store to the application, over the edge and down, and back.
-    const u = past.file,
-      over = cl(u / 0.4),
-      down = cl((u - 0.4) / 0.6);
-    p[0] += 1.9 * over;
-    p[1] += 0.25 * Math.sin(Math.PI * over) - down;
-    p[2] += 0.4 * over;
-  } else if (tag === "ring" || tag === "handle") {
-    // In front of the part it looks at, the glass comes closer with the scroll.
-    p[2] += 0.45 * past.near * sm(cl(glass * 5 - 4));
-  } else if (tag === "stop") {
-    // Nothing goes past this key by itself.
-    p[2] += 0.35 * past.stop;
-  } else if (tag === "chairR") {
+  if (tag === "chairR") {
     // The seat for the visitor is offered.
     p[0] += cl(prog.v * 2.1) * k;
   } else if (fig === "stairs" && goal.s.el.id === "credentials") {
@@ -3547,9 +3433,13 @@ function pick(x, y) {
   let b = -1,
     bd = 1e9;
   for (let i = 0; i < 64; i++) {
-    // The blocks inside the finished car are still what is clicked.
-    const size =
-      goal.s.look === "car" && garage.car.on > 0.5 ? 1 : data[i * 4 + 3];
+    // The blocks inside the finished car, or under other shaped pieces, are still what is clicked.
+    const { look } = goal.s,
+      size =
+        (look === "car" && garage.car.on > 0.5) ||
+        bare(look, M.tags[look]?.[i]) < 0.5
+          ? 1
+          : data[i * 4 + 3];
     if (size < 0.05) continue;
     m4.compose(
       v3.set(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]),
@@ -3820,10 +3710,8 @@ function draw(t) {
   }
   if (fig === "lock") clasp();
   const go = ready(fig, since);
-  docking(fig, k, go ? dt : 0);
+  rolling(fig, go ? dt : 0);
   tell(fig, k, u_, go, dt);
-  looking(fig, k, dt);
-  trailing(fig, k, dt);
   roll(fig, dt);
   {
     const on = fig === "table",
@@ -3941,20 +3829,8 @@ function draw(t) {
           : 0;
       if (fig) twist[i] = 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
-      if ((acts[i] > 0.002 || fig === "laptop") && fig)
-        act(fig, i, pp, q, acts[i]);
-      if (fig === "cloud") {
-        const own = docked(M.tags.cloud[i]);
-        if (own)
-          for (const a of [0, 1, 2])
-            pp[a] += DOCK[M.tags.cloud[i]][a] * sm(dock[own]);
-      } else if (
-        fig === "laptop" &&
-        glass &&
-        /ring|handle/.test(M.tags.laptop[i])
-      )
-        climb(p0, glass).forEach((v, a) => (pp[a] += v));
-      else if (fig === "car") {
+      if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
+      if (fig === "car") {
         const { a } = garage.car.at;
         pp.splice(0, 3, ...garage.place(pp));
         twist[i] = Math.atan2(Math.sin(a), Math.cos(a));
@@ -4071,15 +3947,6 @@ function draw(t) {
               ? 0.2
               : 1;
       }
-      // The chart on the laptop is alive: each column has as many lit blocks as it needs.
-      if (tg.startsWith("bar") && !still && lit?.has.has(i)) {
-        const n = +tg[3],
-          top =
-            1.1 +
-            (n === 2 ? 3 : n === 3 ? 2 : 1) *
-              (0.5 + 0.5 * Math.sin(time * 0.9 + n * 1.9));
-        if ((pp[1] - 1.63) / 0.978 > top - 0.5) hue = SCREEN;
-      }
       // Notes fall down the screen of the machine, a lane for each button.
       if (fig === "arcade" && tg === "screen") {
         const lane = Math.round(pp[0]) + 1,
@@ -4089,9 +3956,6 @@ function draw(t) {
         hue = note ? LANE[lane] : NIGHT;
         g = note ? 0.9 : 0.12;
       }
-      // Behind the screen the glass is as dark as the screen, so that it does not show through the joints.
-      if (fig === "laptop" && glass < 0.12 && /ring|handle/.test(tg))
-        hue = SCREEN;
       if (tg === "key") {
         // Red as long as its padlock is still open.
         const warn = shut.on ? 0 : cl(open_(LOCK[i]) * 6),
@@ -4164,13 +4028,8 @@ function draw(t) {
         g *= 1 - dim[i];
       }
     }
-    // Refused is red. In the cloud, where services are red themselves, accepted is green.
-    const said =
-      token[i] === CROSS
-        ? RED
-        : token[i] === PASS && fig === "cloud"
-          ? MINT
-          : null;
+    // Refused is red.
+    const said = token[i] === CROSS ? RED : null;
     if (said && drawn[i] > 0.004)
       hue = said.map((v, a) => (hue?.[a] ?? v) * (1 - drawn[i]) + v * drawn[i]);
     // Light would wash the sign out.
@@ -4276,27 +4135,6 @@ function draw(t) {
       animate(fx[i], { ...tapped_(0.86), ease: "outQuad" });
     }
     pressed = down;
-  }
-  // Somebody has looked at the result long enough: it gets its tick, and loses it on the way back.
-  if (fig === "laptop" && k === 1) {
-    if (prog.v > 0.62 && glass > 0.95 && wish[RESULT] !== PASS) {
-      wish[RESULT] = PASS;
-      if (!still) {
-        flash(RESULT);
-        const glass = ids.filter((i) => M.tags.laptop[i] === "ring");
-        animate(
-          glass.map((i) => fx[i]),
-          {
-            gl: [
-              { to: 0.45, duration: 110 },
-              { to: 0, duration: 480 },
-            ],
-            delay: stagger(22),
-          },
-        );
-        knock(0.9, 1.2);
-      }
-    } else if (prog.v < 0.5 && wish[RESULT] === PASS) wish[RESULT] = SPARK;
   }
   // A repository whose padlock is shut has nothing open any more: its warning becomes a tick.
   if (fig === "lock" && k === 0)
@@ -4806,12 +4644,8 @@ const tokens = new Map(
   CROSS = signed_("x"),
   CHANGE = signed_("git-commit"),
   WARN = signed_("warning"),
-  EDIT = signed_("pencil-simple"),
-  // The middle of the ground on which all applications in the cloud stand.
-  SHARED = 20,
   APP = signed_("app-window"),
   PASS = signed_("check"),
-  SPARK = signed_("sparkle"),
   // Which sign a block has, which it should have, and how far it is there.
   token = new Int16Array(64).fill(-1),
   wish = new Int16Array(64).fill(-1),
@@ -4857,32 +4691,11 @@ const inRow = (fig, tag, a = 0) => {
       .sort((i, j) => at(i) - at(j));
   },
   MARKS = {
+    // The database refuses the request that finds its place taken.
     cloud: [
-      // One project changes and is checked, and the others do not notice. What they share has a review of its own.
-      () => [
-        ...inRow("cloud", "app1")
-          .filter((i) => wish[i] >= 0)
-          .flatMap((i) => [
-            [i, 0.25, CHANGE],
-            [i, 0.45, PASS],
-          ]),
-        [SHARED, 0.6, CHANGE, -1],
-        [SHARED, 0.85, PASS, -1],
-      ],
       () => [],
-      // Two write at once, each on its own way, and the database refuses one of them.
-      () => {
-        const [one] = inRow("cloud", "tab"),
-          [two] = inRow("cloud", "svc", 1),
-          [data_] = inRow("cloud", "data");
-        return [
-          [one, 0.25, EDIT],
-          [two, 0.25, EDIT],
-          [one, 0.6, CROSS],
-          [two, 0.6, PASS],
-          [data_, 0.6, wish[data_]],
-        ];
-      },
+      () => [],
+      () => inRow("cloud", "late").map((i) => [i, 0.52, CROSS, -1]),
     ],
     lock: [
       () => [],
@@ -4915,14 +4728,8 @@ const inRow = (fig, tag, a = 0) => {
             -1,
           ]),
     ],
-    laptop: [
-      // Data comes in every form: records, something live, something binary.
-      () =>
-        inRow("laptop", "file").flatMap((i) => [
-          [i, 0.4, signed_("broadcast")],
-          [i, 0.75, signed_("binary")],
-        ]),
-    ],
+    // The screen shows everything by itself.
+    laptop: [() => [], () => [], () => []],
     lighthouse: [
       () => [],
       // The wheelhouse is all right. The crate is not, is put right, and passes then. The third point is the lamp of the ship.
@@ -4939,25 +4746,8 @@ const inRow = (fig, tag, a = 0) => {
       },
       () => [],
     ],
-    bridge: [
-      () => {
-        const bank = inRow("bridge", "bank"),
-          at = (i) => poseAt(M, S.T, i)[0][0];
-        return [
-          // The knock runs through the real constraints, and they stand.
-          ...bank.map((i) => [i, at(i) < 0 ? 0.03 : 0.17, wish[i]]),
-          // Nothing holds the middle from below any more.
-          ...inRow("bridge", "span").map((i) => [i, 0.9, WARN, -1]),
-        ];
-      },
-      () =>
-        inRow("bridge", "span").flatMap((i) => [
-          // It gives way under the load, and it holds.
-          [i, MIDDLE, wish[i]],
-          [i, ACROSS, PASS, wish[i]],
-        ]),
-      () => [],
-    ],
+    // What happens there needs no signs.
+    bridge: [() => [], () => [], () => []],
   };
 let marked_ = { of: null, all: [] };
 function mark_(fig, k, u) {
@@ -5337,15 +5127,6 @@ const rests = (n) => {
 };
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
-  // The glass gets its name when it is there.
-  if (goal.s.look === "laptop" && goal.b.k === 1 && glass < 1)
-    now = now.filter((n) => M.tags.laptop[n.own[0]] !== "ring");
-  // Nor does a piece that is still on its way to the cloud: its name would take a place that is wrong once it is there.
-  if (goal.s.look === "cloud" && !still)
-    now = now.filter((n) => {
-      const own = docked(M.tags.cloud[n.own[0]]);
-      return !own || dock[own] > 0.98;
-    });
   if (PAUSES[goal.s.look] && !still) {
     // After a jump the story has to come to this entry first.
     const [from, to] = [0, 1].map((u) => wayTo(goal.s.look, goal.b.k, u)),
@@ -6535,6 +6316,7 @@ window.test = {
   // The sign a block carries, by the name of its icon.
   sign_: (i) => SIGNS[wish[i] - 64] ?? null,
   part: (fig, tag) => ids.filter((i) => M.tags[fig][i] === tag),
+  // How large the shaped pieces over a block of this build are.
   // How far the new colour of the floor has spread.
   spill: () => U.uSp.value.z,
   // Where the change is that does not pass the gate, from 0 to 1 along the belt.
@@ -6542,6 +6324,8 @@ window.test = {
   // How far the story of the build has come.
   tale: () => taleAt(goal.s.look, tale.w),
   // The sections in which every robot has a part.
+  // How much of a block is hidden under the shaped pieces of its build.
+  under: (fig, i) => 1 - bare(fig, M.tags[fig]?.[i]),
   cast: () => secs.filter((s) => SETS[s.look]?.parts).map((s) => s.el.id),
   failing: () => M.work.gate.findIndex((w) => w && fails(w)),
   turned: () => Math.hypot(dy, dp),
@@ -6629,8 +6413,6 @@ window.test = {
     !kicked &&
     !sliding &&
     !S.leg &&
-    // The glass is where it belongs.
-    (goal.s.look !== "laptop" || glass === +(goal.b.k === 1)) &&
     // And the story has come as far as the scroll.
     (!PAUSES[goal.s.look] || tale.w === tale.to),
   saved: () => secs[history.state?.place?.i]?.el.id,

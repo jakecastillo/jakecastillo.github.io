@@ -181,14 +181,22 @@ await Promise.all(
     await go(p, from);
     await p.waitForTimeout(500);
     const least = await p.evaluate(
-      (to) =>
+      ([from, to]) =>
         new Promise((done) => {
+          const old = document.getElementById(from).dataset.b;
           let least = 1;
-          const start = performance.now(),
+          // What is under the shaped pieces of a build is not seen before either.
+          const own = [...Array(64).keys()].filter(
+              (i) => test.data[i * 4 + 3] > 0.5,
+            ),
+            start = performance.now(),
             look = () => {
               let all = 0;
-              for (let i = 0; i < 64; i++)
-                all += Math.min(1, test.data[i * 4 + 3]) / 64;
+              // A block under a shaped piece is not gone: the piece is there instead.
+              for (const i of own)
+                all +=
+                  Math.min(1, test.data[i * 4 + 3] + test.under(old, i)) /
+                  own.length;
               least = Math.min(least, all);
               if (performance.now() - start < 130) requestAnimationFrame(look);
               else done(least);
@@ -196,7 +204,7 @@ await Promise.all(
           test.go(to, 0);
           requestAnimationFrame(look);
         }),
-      to,
+      [from, to],
     );
     if (least < 0.9)
       bad.push(

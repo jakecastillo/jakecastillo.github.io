@@ -150,10 +150,14 @@ export function working(name, m, phase) {
 export const PACE = 1.25,
   // How long the pause before each entry takes, in seconds.
   PAUSES = {
+    // A change is pushed onto one project, and all of them go down with it. Later the robot on top walks over to the other side.
+    cloud: [1.1, 0.8, 0],
     // The light turns to the empty deck and draws there what is to be built.
     lighthouse: [1.1, 0, 0],
-    // The load slides up to the gate; the first section comes out a little.
-    bridge: [0, 0.6, 0.35],
+    // The screen is cleared, and what comes next rises out of it.
+    laptop: [0, 0.75, 0.8],
+    // The weight comes to the first plank; the pages of the board turn.
+    bridge: [0, 0.9, 0.9],
   };
 // The place on the line for a share "u" of entry "k".
 export const wayTo = (fig, k, u) =>
@@ -218,46 +222,343 @@ export const harbour = ({ u, held }) => {
     lamp: over(u[1], 0.76, 0.8),
   };
 };
-// Where the blocks of the pier are set aside, and when: they are taken out to their own side, over the bridge, and in again at its left end.
-const ASIDE = {
-    pierA: [[-5.5, 2.52, 0.5], 0.2],
-    pierB: [[-5.5, 3.54, 0.5], 0.46],
-    pierC: [[-5.5, 2.52, -0.5], 0.31],
-    pierD: [[-5.5, 3.54, -0.5], 0.62],
-  },
-  // This long each: one at the front, one at the back, and again.
-  LONG = 0.26,
-  aside = (a, b, v) => {
-    const far = Math.sign(a[2]) * 2.75,
-      // Only just higher than where it goes: the words are not far above.
-      high = b[1] + 0.3;
+// The laptop. What belongs on its screen is measured on the screen: from the middle to the right, and up from its lower edge.
+const at = (u, from, long) => cl((u - from) / long),
+  ease = (u, from, long) => sm((u - from) / long),
+  // Every piece of data gets a push of its own, and flies this far in: the first one deepest.
+  PUSH = [0.05, 0.35, 0.65],
+  INSIDE = [-1, -2.02, -3.04],
+  // The four places of the answer, with a gate between every two.
+  STOPS = [-2.7, -0.9, 0.9, 2.7],
+  // The row of finished work, which piece of it is missing, and where the tool goes when it is through.
+  WORK = [0, 1, 2, 3].map((i) => -2.88 + 0.94 * i),
+  HOLE = 2,
+  END = 0.88,
+  ROW = 1.85,
+  UP = 0.94,
+  // The blade of the machine is this far away from what it would clear.
+  GAP = 0.67,
+  // The way of the arrow of the person: it waits, goes to the third gate, off it, to where it waits next, to the answer "no", and back.
+  WAYS = [
+    [0.54, 4.6, 0.45],
+    [1.98, 3.3, 0.5],
+    [2.35, 4.45, 0.5],
+    [1.55, 4.4, 0.5],
+    [0.68, 3.85, 0.4],
+    [1.55, 4.4, 0.5],
+  ],
+  // A small jump, from 0 to 1 and back.
+  hop = (u, from, long) => Math.sin(Math.PI * at(u, from, long));
+export const LAPTOP = { WORK, HOLE, ROW, GATES: [-1.8, 0, 1.8] };
+// Everything that moves there. Three pushes put three pieces of data in, and each makes a bar. An answer passes two checks, but the last gate waits for a person: that is the robot on the trackpad, and the arrow goes where it goes. Finished work is tested by a tool, which finds the hole in it and later stands in the way of the machine that would clear it all away.
+export const laptop = ({ u: [a, b, c], held }) => {
+  const [, h, g] = held,
+    // The hands meet the block at the moment of the push.
+    push = PUSH.map(
+      (s) => ease(a, s - 0.05, 0.05) * (1 - ease(a, s + 0.02, 0.07)),
+    ),
+    // Pushed once, then it slides and gets slower.
+    slid = PUSH.map((s) => 1 - (1 - at(a, s, 0.14)) ** 2),
+    // Nothing holds the ones above any more: they fall.
+    fell = PUSH.map((s) => at(a, s + 0.045, 0.045) ** 2),
+    rise = (n) => ease(h, 0.4 + 0.1 * n, 0.3) * (1 - ease(g, 0.04 * n, 0.25)),
+    opens = [0.08, 0.28, 0.7].map((s) => ease(b, s, 0.08)),
+    walk = ease(b, 0.13, 0.1) + ease(b, 0.33, 0.1) + ease(b, 0.76, 0.11),
+    from = Math.min(2, Math.floor(walk)),
+    // Over the row to the hole and down into it. The missing piece lifts it out, and it goes on to the end.
+    run = ease(c, 0.02, 0.12),
+    drop = at(c, 0.14, 0.05) ** 2,
+    lift = ease(c, 0.38, 0.06),
+    on = ease(c, 0.44, 0.07),
+    off = at(c, 0.51, 0.04) ** 2,
+    hole = WORK[HOLE],
+    // The machine comes with its blade, pushes, and gives way after the "no".
+    near =
+      GAP * ease(c, 0.59, 0.08) * (1 - ease(c, 0.83, 0.07)) +
+      0.15 * hop(c, 0.65, 0.08),
+    // From one waiting place to the next.
+    ways = [
+      ease(b, 0.44, 0.18),
+      ease(b, 0.78, 0.12),
+      ease(g, 0.2, 0.4),
+      ease(c, 0.66, 0.12),
+      ease(c, 0.83, 0.07),
+    ],
+    arrow = WAYS[0].map((from, i) =>
+      ways.reduce((v, k, n) => v + (WAYS[n + 1][i] - WAYS[n][i]) * k, from),
+    );
+  return {
+    push: Math.max(...push),
+    // When the last piece is in, whoever pushed steps aside.
+    aside: ease(a, 0.75, 0.17),
+    data: INSIDE.map((to, n) => [
+      -4.75 + (to + 4.75) * slid[n],
+      -1.02 * fell.slice(0, n).reduce((s, v) => s + v, 0),
+    ]),
+    bars: PUSH.map((s) => ease(a, s + 0.1, 0.12) * (1 - ease(h, 0, 0.32))),
+    gates: opens.map((open, n) => ({ up: rise(n + 1), open })),
+    // The first check lays the right shape over the answer, the second tries it on three known cases.
+    fits: ease(b, 0.01, 0.06),
+    cases: [0.21, 0.23, 0.25].map((s) => at(b, s, 0.01)),
+    // The answer, and later the machine that has done the work.
+    ai: {
+      up: ease(h, 0.38, 0.3) * (1 - ease(g, 0, 0.3)) + ease(g, 0.5, 0.25),
+      x:
+        // The screen is empty at this moment, so it may come back somewhere else.
+        g > 0.4
+          ? 2.95 - near
+          : STOPS[from] + (STOPS[from + 1] - STOPS[from]) * (walk - from),
+      y: g > 0.4 ? ROW : 0.92,
+      blade: ease(c, 0.55, 0.04) * (1 - ease(c, 0.87, 0.04)),
+    },
+    work: WORK.map((_, i) => ease(g, 0.42 + 0.05 * i, 0.22)),
+    // The row jolts when the tool falls in, and gives when the blade pushes.
+    jolt: 0.1 * hop(c, 0.19, 0.06),
+    shove: Math.max(0, near - GAP),
+    // The missing piece comes down out of the machine, along below the row, and up.
+    piece: {
+      up: at(c, 0.24, 0.01),
+      x: 2.95 + (hole - 2.95) * ease(c, 0.28, 0.1),
+      y: ROW - 1.35 * (ease(c, 0.24, 0.05) - lift),
+    },
+    tool: {
+      up: ease(g, 0.72, 0.22),
+      x: WORK[0] + (hole - WORK[0]) * run + (END - hole) * on,
+      y: ROW + UP - (UP + 0.41) * (drop - lift) - UP * off,
+    },
+    says: ease(g, 0.8, 0.15),
+    // Wrong from the moment the hole is found until all has been tested.
+    wrong: at(c, 0.19, 0.025) * (1 - at(c, 0.54, 0.03)),
+    asks: ease(c, 0.7, 0.04) * (1 - ease(c, 0.86, 0.04)),
+    // The robot jumps on the pad, and that is a click.
+    hop: hop(b, 0.62, 0.07) + hop(c, 0.75, 0.06),
+    clicks: [
+      ease(b, 0.68, 0.02) * (1 - ease(b, 0.73, 0.04)),
+      ease(c, 0.8, 0.02) * (1 - ease(c, 0.85, 0.03)),
+    ],
+    arrow,
+    // It is there as soon as somebody stands on the pad.
+    hand: ease(h, 0.75, 0.2),
+  };
+};
+// The same for long ways: soon at full speed, and that no higher than it has to be.
+export const glide = (u, from, to) => {
+  const k = cl((u - from) / (to - from)),
+    end = (v) => (v * v) / 0.32;
+  return k < 0.2 ? end(k) : k > 0.8 ? 1 - end(1 - k) : (k - 0.1) / 0.8;
+};
+// Everything that moves at the bridge. A robot jumps on the bank and then above the pier, and only the pier gives way. Another one pulls a weight onto the loose planks, where it gets stuck until ropes from the big cable hold them; then it goes across. The reasons are put on the board, somebody reads them and dares to jump, too.
+export const bridge = ({ u: [one, two, three], held }) => {
+  const // Without the pier the planks hang a little.
+    loose = over(one, 0.65, 0.82),
+    x =
+      4.5 -
+      4.05 * glide(held[1], 0, 1) -
+      0.85 * glide(two, 0, 0.14) -
+      4.05 * glide(two, 0.54, 0.93),
+    lift = over(two, 0.37, 0.52),
+    ropes = over(two, 0.15, 0.31),
+    // The weight comes off the deck onto the first plank, and from there it drops into the middle. A plank is never higher than what lies on it.
+    first = over(-x, -1.5, -0.7),
+    drop = over(two, 0, 0.16),
+    // How the planks give when somebody lands on them, now that they are held.
+    spring = 0.18 * Math.sin(Math.PI * cl((three - 0.66) / 0.19)) ** 2,
+    down = (rest, a, b) => (rest * loose + a * first + b * drop) * (1 - lift);
+  return {
+    load: x,
+    deep: down(0, 0.4, 0.55),
+    // How far the four planks are down, from left to right.
+    planks: [
+      down(0.08, 0.1, 0.12) + spring / 2,
+      down(0.22, 0.3, 0.43) + spring,
+      down(0.22, 0.3, 0.43) + spring,
+      down(0.08, 0.32, -0.1) + spring / 2,
+    ],
+    spring,
+    sunk: 2 * over(one, 0.62, 0.9),
+    lean: 0.34 * over(one, 0.66, 0.9),
+    // The winch lets the ropes down, stops, and then winds everything up.
+    crank: 1.5 * lift - 0.3 * ropes,
+    ropes,
+    lift,
+    pages: [0.12, 0.38, 0.62].map((from) => over(held[2], from, from + 0.22)),
+  };
+};
+// How many times the usual pace a story goes at "w" when it is "far" behind the scroll. Whoever has jumped ahead sees it all in short, and the last entry in full.
+// On the bridge they have long ways to go, so the first two entries take their time.
+export const pace = (fig, w, far) => {
+  const { u, held } = taleAt(fig, w),
+    calm = fig === "bridge" && [0, 1].some((k) => held[k] === 1 && u[k] < 1);
+  return Math.max(calm ? 0.5 : 1, far);
+};
+// ---- The cloud. Three projects share one base. As long as they are one piece with it, a change that lands on one of them tips them all.
+export const SKY = [-0.6, 5.9, -0.59],
+  TIP = 0.21,
+  // Where the first change leaves the edge.
+  LEFT = -3.85,
+  // How far the base goes down when it becomes a piece of its own.
+  DROP = 1,
+  // The slides: how far from the middle they begin and end, how high that is, and how steep.
+  SLIDE = { from: 2.2, high: 3.06, to: 1.02, low: 2.54, z: 2.3 },
+  // How far to the side and how much too high the other company waits.
+  AWAY = [0.45, 0.9],
+  STEEP = Math.atan((SLIDE.high - SLIDE.low) / (SLIDE.from - SLIDE.to));
+// A point of the cloud when all of it has tipped by "a".
+export const tipped = (a, [x, y, z]) => {
+  const [X, Y] = SKY,
+    [c, s] = [Math.cos(a), Math.sin(a)];
+  return [X + (x - X) * c - (y - Y) * s, Y + (x - X) * s + (y - Y) * c, z];
+};
+export const sky = ({ u, held }) => {
+  const [a, b, c] = u,
+    [h, g] = held;
+  return {
+    // How far each change has been pushed to the edge, and how far it has fallen from there.
+    push: [over(h, 0.04, 0.24), over(a, 0.45, 0.64)],
+    drop: [cl((h - 0.24) / 0.19), cl((a - 0.64) / 0.15)],
+    // The first one slides off and falls to the ground.
+    slip: cl((h - 0.53) / 0.15) ** 2,
+    gone: cl((h - 0.68) / 0.32),
+    tip:
+      TIP * over(h, 0.43, 0.53) * (1 - over(a, 0, 0.16)) -
+      0.03 * Math.sin(Math.PI * cl((a - 0.1) / 0.14)),
+    dark: [0, 1, 2].map(
+      (k) =>
+        over(h, 0.43, 0.46) * (1 - over(a, 0.41 + 0.03 * k, 0.44 + 0.03 * k)),
+    ),
+    // The base becomes a piece of its own, and every project gets its own spring.
+    apart: DROP * over(a, 0.14, 0.38),
+    // It has passed, and that is over before the next entry begins.
+    tick: cl((a - 0.39) / 0.06) * (1 - over(g, 0, 0.25)),
+    // Now only one of them gives way.
+    dip:
+      0.36 * over(a, 0.79, 0.83) +
+      0.16 * Math.sin(Math.PI * cl((a - 0.785) / 0.105)),
+    socket: 0.6 * over(b, 0.05, 0.22),
+    // The other company comes too high, sinks until it fits, and plugs in.
+    off: [
+      AWAY[0] * (1 - over(b, 0.66, 0.76)),
+      AWAY[1] - 0.3 * over(b, 0.14, 0.36) - 0.6 * over(b, 0.4, 0.62),
+    ],
+    linked: cl((b - 0.75) / 0.13),
+    // How the robots come and go: to the second change, over to the socket, and to the base and back.
+    back: over(h, 0.36, 0.7),
+    behind: over(a, 0.08, 0.42),
+    cross: g,
+    reach: over(h, 0.72, 1) * (1 - over(g, 0.1, 0.9)),
+    // They let go when it is down.
+    hang: over(h, 0.72, 1) * (1 - over(a, 0.42, 0.56)),
+    c,
+  };
+};
+const [X0, , ZM] = SKY,
+  // Off the edge of the middle project and onto the one beside it: it goes over the edge, turns once and lies there.
+  tumbled = ([x, y, z], push, v) => {
+    if (!v) return [[x - 0.98 * push, y, z], 0];
+    const r = (Math.PI / 2) * sm(v / 0.78),
+      edge = [X0 - 1.53, y - 0.5];
     return [
-      a[0] + (b[0] - a[0]) * sm((v - 0.4) / 0.25),
-      a[1] +
-        (high - a[1]) * sm((v - 0.2) / 0.2) +
-        (b[1] - high) * sm((v - 0.85) / 0.15),
-      a[2] + (far - a[2]) * sm(v / 0.2) + (b[2] - far) * sm((v - 0.65) / 0.2),
+      [
+        edge[0] - 0.5 * Math.sin(r) - 0.54 * sm(v),
+        edge[1] +
+          0.5 * Math.cos(r) -
+          0.52 * cl((v - 0.35) / 0.65) ** 2 +
+          0.18 * Math.sin(Math.PI * v),
+        z + (ZM - z) * sm(v),
+      ],
+      r,
+    ];
+  };
+// A request on its way, "s" from the middle: along the top, over the edge and down the slide.
+const slid = (s) => {
+  const { from, high } = SLIDE;
+  if (s >= from) return [s, high + 0.5, 0];
+  // It tips over the edge first.
+  const r = Math.min(STEEP, (from - s) * 2.4),
+    far = Math.max(0, from - s - STEEP / 2.4);
+  return [
+    from - 0.5 * Math.sin(r) - far * Math.cos(STEEP),
+    high + 0.5 * Math.cos(r) - far * Math.sin(STEEP),
+    r,
+  ];
+};
+// How far from the middle the two are pushed and slide.
+export const sent = (c) =>
+  SLIDE.from +
+  0.5 -
+  0.52 * over(c, 0.06, 0.2) -
+  1.13 * cl((c - 0.18) / 0.24) ** 1.8;
+const request = {
+  // The first one finds the free place.
+  req(c) {
+    const [s, y, r] = slid(sent(Math.min(c, 0.42))),
+      over_ = cl((c - 0.42) / 0.07),
+      fall = cl((c - 0.48) / 0.07) ** 2;
+    return [
+      [X0 - s * (1 - sm(over_)), y + (3.02 - y) * sm(over_) - fall, SLIDE.z],
+      aa(0, 0, 1, -r * (1 - sm(over_))),
     ];
   },
-  // How far the test load is across, and how far the span gives way under it.
-  loadAt = ({ u, held }) => 7 * u[1] - 5.5 + 3 * sm(held[1]),
-  sag = (x) =>
-    Math.abs(x) < 1.5 ? 0.36 * Math.cos((Math.PI * x) / 3) ** 2 : 0;
-// While one of them flies over the bridge the story goes slower.
-export const unhurried = (fig, w) =>
-  fig === "bridge" &&
-  Object.values(ASIDE).some(([, from]) => {
-    const v = (w - from) / LONG;
-    return v > 0.38 && v < 0.67;
-  })
-    ? 0.2
-    : 1;
-// When such a block is right above the place where it is set down.
-export const asideAt = (tag) => ASIDE[tag][1] + LONG * 0.85;
-// When the load is in the middle of the span, and when it is off it, as shares of its entry.
-export const MIDDLE = 2.5 / 7,
-  ACROSS = 4 / 7;
+  // The second one bumps into it, and there is no other place. It tips off the edge and lies on the ground.
+  late(c) {
+    const at = Math.max(1.12, sent(c)) + 0.12 * over(c, 0.5, 0.56),
+      [s, y, r] = slid(at),
+      v = cl((c - 0.57) / 0.24),
+      turn = (Math.PI / 2) * sm(v / 0.72),
+      hop = cl((c - 0.81) / 0.07),
+      side = 0.707 * Math.sin(turn + Math.PI / 4);
+    return [
+      [
+        X0 + s + 0.5 * sm(v),
+        y +
+          (side - 0.5) * (1 - v) -
+          (y - 0.5) * cl((v - 0.2) / 0.8) ** 2 +
+          0.1 * Math.sin(Math.PI * hop),
+        SLIDE.z + 0.5 * Math.sin(turn) + v,
+      ],
+      qm(aa(1, 0, 0, turn), aa(0, 0, 1, r * (1 - sm(v)))),
+    ];
+  },
+};
 const TALES = {
+  laptop(tag, p, q, t) {
+    const n = ["dataA", "dataB", "dataC"].indexOf(tag);
+    if (n < 0) return null;
+    const [x, down] = laptop(t).data[n];
+    return [[x, p[1] + down, p[2]], q];
+  },
+  cloud(tag, p, q, t) {
+    const h = sky(t),
+      leans = (at, turn = 0) => [
+        tipped(h.tip, at),
+        h.tip || turn ? qm(aa(0, 0, 1, h.tip + turn), q) : q,
+      ];
+    if (request[tag]) return request[tag](h.c);
+    if (tag === "changeA") {
+      const [at, turn] = tumbled(p, h.push[0], h.drop[0]);
+      at[0] += (X0 + LEFT - at[0]) * h.slip;
+      if (!h.gone) return leans(at, turn);
+      const [x, y, z] = tipped(TIP, at),
+        v = h.gone;
+      return [
+        // To the front as well, where nothing stands before it.
+        [x - 1.3 * v * (2.3 - 1.3 * v), y - (y - 0.5) * v * v, z + 1.6 * sm(v)],
+        aa(0, 0, 1, TIP + turn + (Math.PI / 2 - TIP) * sm((v - 0.32) / 0.68)),
+      ];
+    }
+    if (tag === "changeB") {
+      const [at, turn] = tumbled(p, h.push[1], h.drop[1]);
+      at[1] -= h.dip;
+      return leans(at, turn);
+    }
+    if (tag === "cloud") return leans([p[0], p[1] - h.apart, p[2]]);
+    if (/1$/.test(tag)) return leans([p[0], p[1] - h.dip, p[2]]);
+    if (/^(app|pane)/.test(tag)) return leans(p);
+    if (tag === "socket") return leans([p[0] + h.socket, p[1], p[2]]);
+    if (/vendor|plug/.test(tag))
+      return [[p[0] + h.off[0] - AWAY[0], p[1] + h.off[1] - AWAY[1], p[2]], q];
+    return null;
+  },
   lighthouse(tag, p, q, t, bob) {
     if (!/boat|house|load|crate/.test(tag)) return null;
     const { off, askew, sail, turn } = harbour(t);
@@ -274,36 +575,17 @@ const TALES = {
       tag === "crate" || turn ? aa(0, 1, 0, a) : q,
     ];
   },
-  // The assumption is pulled out from under the span, a load tests the span, and the sections come out one after the other.
-  bridge(tag, p, q, t) {
-    const { u, held } = t,
-      out = (from, long) =>
-        1.7 * Math.sin(Math.PI * cl((u[2] - from) / long)) ** 2;
-    if (tag === "span") return [[p[0], p[1] - sag(loadAt(t)), p[2]], q];
-    // It is out a little already when its entry begins.
-    if (tag === "swapA")
-      return [
-        [
-          p[0],
-          p[1],
-          p[2] + Math.max(out(0, 0.48), u[2] < 0.24 ? 0.6 * sm(held[2]) : 0),
-        ],
-        q,
-      ];
-    if (tag === "swapB") return [[p[0], p[1], p[2] + out(0.5, 0.46)], q];
-    const [to, from] = ASIDE[tag] ?? [];
-    if (!to) return null;
-    const at = aside(p, to, cl((u[0] - from) / LONG)),
-      // A knock runs through the bridge, and only this gives.
-      knock = cl(u[0] / 0.2);
-    at[0] += 0.07 * Math.sin(6 * Math.PI * knock) * Math.sin(Math.PI * knock);
-    // The two upper ones are the load.
-    if (to[1] > 3 && t.u[0] === 1) {
-      const x = loadAt(t);
-      at[0] = x;
-      at[1] -= sag(x);
-    }
-    return [at, q];
+  bridge(tag, [x, y, z], q, t) {
+    if (!/span|pier|load/.test(tag)) return null;
+    const { load, deep, planks, sunk, lean } = bridge(t);
+    if (tag === "load") return [[load, y - deep, z], q];
+    if (tag === "span")
+      return [[x, y - planks[Math.round(x / 1.02 + 1.5)], z], q];
+    // The pier goes down and leans over, about its foot.
+    return [
+      [y * Math.sin(lean), y * Math.cos(lean) - sunk, z],
+      aa(0, 0, 1, -lean),
+    ];
   },
 };
 // Where a block of the finished build is at "t" of its story, or nothing if it never moves. "bob" is how high the water lifts what floats, from 0 to 0.14.

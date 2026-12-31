@@ -117,7 +117,8 @@ const jobs = {
   async ride() {
     const p = await swift();
     const [up, free, laden] = await p.evaluate(() => {
-      window.reach("architecture");
+      // Not where all of them have a part in the story.
+      window.reach("away");
       const c = test.crew;
       // Nobody mounts where it would end up in front of the words, so the first pair that may do so is taken.
       const mount = () => {

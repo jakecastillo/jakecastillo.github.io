@@ -11,9 +11,8 @@ import {
 } from "./page.mjs";
 const b = await launch(),
   bad = [],
-  // Robots leave the first picture and the driving car alone on purpose.
+  // Robots leave the first picture and the driving car alone on purpose, and where all of them have a part in the story nobody works beside it.
   busy = [
-    "architecture",
     "ai-work",
     "delivery",
     "security",
@@ -162,7 +161,11 @@ const watch = () => {
         head = test.toPx([m.x, m.y + 0.8 * k, m.z])[1],
         half = 0.45 * (foot - head);
       // Brushing an edge while turning round (a tenth of a block at most) cannot be seen.
-      const hit = all.findIndex((c, i) => !mine.has(i) && depth(me, c) > 0.15);
+      // A block under a shaped piece has shrunk to nothing: nobody can be inside it.
+      const hit = all.findIndex(
+        (c, i) =>
+          !mine.has(i) && test.data[i * 4 + 3] > 0.05 && depth(me, c) > 0.15,
+      );
       if (still && hit >= 0)
         note(`robot ${m.n} is inside a block`, `${hit}, ${at(m)}`, 0.05);
       // Nor in front of the names beside the stacks of the toolkit.

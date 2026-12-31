@@ -41,12 +41,12 @@ export function clash(a, b) {
 }
 // Neighbours in a build all but touch.
 const TOUCH = 0.02;
-// Straight up first, then upwards and level in eight directions.
+// Straight up first, then upwards, level and a little downwards in twelve directions.
 const ROUND = [
   [0, 1, 0],
-  ...[0.7, 0].flatMap((up) =>
-    Array.from({ length: 8 }, (_, n) => {
-      const a = (n * Math.PI) / 4,
+  ...[0.7, 0.35, 0, -0.35, -0.7].flatMap((up) =>
+    Array.from({ length: 12 }, (_, n) => {
+      const a = (n * Math.PI) / 6,
         flat = Math.sqrt(1 - up * up);
       return [Math.sin(a) * flat, up, Math.cos(a) * flat];
     }),
@@ -83,9 +83,10 @@ export function giveWay(me, others) {
   // Wedged in between several: the nearest place that is free, all round and above.
   for (let far = 0.1; far < 1.3; far += 0.1)
     for (const way of ROUND) {
-      const p = from.map((v, i) => v + way[i] * far),
-        worst = deepest({ ...me, p });
-      if (!worst) return way.map((v) => v * far);
+      const p = from.map((v, i) => v + way[i] * far);
+      p[1] = Math.max(p[1], Math.min(from[1], 0.49));
+      const worst = deepest({ ...me, p });
+      if (!worst) return p.map((v, i) => v - from[i]);
       if (worst.deep < least) {
         least = worst.deep;
         best = p;

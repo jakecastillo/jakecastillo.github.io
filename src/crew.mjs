@@ -182,19 +182,13 @@ function robots(scene) {
         for (const i of names) kit[i] = k;
         f((...a) => add(k, ...a), k);
       };
-    let prop = null;
-    wear(["cloud", "lock", "gate"], (a) => {
+    wear(["cloud", "lock", "gate", "bridge"], (a) => {
       a(disc, yel, 0, 0.53, 0, 0.42, 0.05, 0.42);
       a(disc, yel, 0, 0.62, 0, 0.31, 0.17, 0.31);
       a(cube, bone, 0, 0.71, 0, 0.12, 0.05, 0.5);
     });
-    wear(["laptop"], (a, k) => {
+    wear(["laptop"], (a) => {
       a(disc, coat, 0, 0.55, 0, 0.3, 0.1, 0.3);
-      prop = new T.Group();
-      prop.position.y = 0.8;
-      k.add(prop);
-      add(prop, cube, yel, 0.17, 0, 0, 0.34, 0.03, 0.1);
-      add(prop, cube, red, -0.17, 0, 0, 0.34, 0.03, 0.1);
     });
     // A cap for the coast.
     wear(["lighthouse"], (a) => {
@@ -226,7 +220,7 @@ function robots(scene) {
       a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
     });
     fuse(hd, eyes);
-    for (const part of [...arms, aerial, prop, ...new Set(Object.values(kit))])
+    for (const part of [...arms, aerial, ...new Set(Object.values(kit))])
       fuse(part);
     // The pennant of whoever is posted at the part the words are about, in the hand that waves. It has the colour of the open card.
     const pole = new T.Group(),
@@ -252,7 +246,6 @@ function robots(scene) {
       aerial,
       hatch,
       kit,
-      prop,
       x: 0,
       y: 0,
       z: 0,
@@ -2210,7 +2203,8 @@ export class Crew {
     m.wave = 1;
   }
   // Its part in the story of a build. It goes there, and from then on it is wherever the story has it, forwards and backwards.
-  *play(m, part, after) {
+  // "cut" says that the build cuts the floor in two: who is on the wrong side takes the way below it.
+  *play(m, part, after, cut = false) {
     m.busy = true;
     m.part = part;
     yield* this.wait(after);
@@ -2218,10 +2212,20 @@ export class Crew {
       { at, by } = part(),
       // Where something is in the way it comes from the open side.
       near = this.spot(m, ...(by ?? [at[0], at[2]]), 0.35);
-    if (near && Math.hypot(near[0] - m.x, near[1] - m.z) > (by ? 0.8 : 2.2))
+    if (near && part().soon) {
+      // Whoever begins the story jumps from where it stands, and walks only until that does not lead across the words.
+      const w = this.walk(m, ...near, { pace: 6, easy: true });
+      let dt = 0.016;
+      while (this.crosses(m, seat()) && !w.next(dt).done) dt = yield;
+      m.path = m.dest = null;
+    } else if (near && cut && near[0] * m.x < 0) yield* this.hide(m, near);
+    else if (
+      near &&
+      Math.hypot(near[0] - m.x, near[1] - m.z) > (by ? 0.8 : 2.2)
+    )
       yield* this.walk(m, ...near, { pace: 6, easy: true });
     const high = this.lowest([m.x, m.y, m.z], seat(), "on", () => 0);
-    yield* this.leap(m, seat, high, 0.55, false, "on");
+    yield* this.leap(m, seat, high, this.airtime(m, seat()), false, "on");
     m.on = seat;
     let [a, b] = part().foot;
     for (;;) {
@@ -2233,6 +2237,28 @@ export class Crew {
       if (m.tread < 0.05) m.tread = 0;
       [a, b] = [c, d];
     }
+  }
+  // A long jump takes longer.
+  airtime(m, [x, , z]) {
+    return 0.55 + 0.04 * Math.max(0, Math.hypot(m.x - x, m.z - z) - 3);
+  }
+  // Would a jump up to there be seen in front of the words?
+  crosses(m, to) {
+    const secs = this.airtime(m, to),
+      high = this.lowest([m.x, m.y, m.z], to, "on", () => 0);
+    for (let t = 0.05; t < 1; t += 0.1) {
+      const [k, up] = this.arc(t, false, "on");
+      if (
+        this.inked(
+          this.later(t * secs),
+          m.x + (to[0] - m.x) * k,
+          m.y + (to[1] - m.y) * up + 4 * high * t * (1 - t),
+          m.z + (to[2] - m.z) * k,
+        )
+      )
+        return true;
+    }
+    return false;
   }
   acts(m, part) {
     const p = part();
@@ -2637,6 +2663,8 @@ export class Crew {
     // Not on every heading, or it is no surprise any more.
     if (
       sign?.live &&
+      // Nor where every robot has a part in the story: it would be missing there.
+      !this.cast &&
       this.sign &&
       (this.posts = (this.posts ?? 0) + 1) % 3 === 1
     ) {
@@ -3034,7 +3062,6 @@ export class Crew {
     m.pole.scale.setScalar(Math.max(0.01, m.flown));
     // The pennant itself is always seen from its broad side, and stirs a little.
     m.pole.rotation.y = this.viewer - m.yaw + Math.sin(time * 2.6 + m.n) * 0.16;
-    if (m.prop && !this.still) m.prop.rotation.y = time * 14 + m.n;
     // Spread over the time between two blinks, so that no two of them blink together.
     const blink = !this.still && (time + m.n * 0.93) % 3.7 < 0.11,
       lid = m.joy > 0 ? 0.045 : blink ? 0.015 : 0.12;

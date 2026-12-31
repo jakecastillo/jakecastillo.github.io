@@ -216,9 +216,7 @@
     <section
       id="architecture"
       data-b="cloud"
-      data-tools="cloud:AWS,Terraform,Kubernetes"
-      data-notes="0|cloud|cloud infrastructure;0|app2|applications;1|vendor|third-party service;2|svc|new service;2|data|data model"
-      data-signs="0|app1 app2 app3|app-window,app-window,app-window,app-window,app-window;1|vendor|handshake;1|prong|plug|all;1|app1|app-window,app-window;2|svc|gear-six;2|data|database|all;2|tab|link|all;2|app3|app-window,app-window"
+      data-tools="stand:AWS,Terraform,Kubernetes"
     >
       <span class="was" id="platforms"></span
       ><span class="was" id="architecture-detail"></span
@@ -234,7 +232,7 @@
                 class="bit"
                 data-at="1"
                 data-only
-                data-lit="cloud app1 app2 app3"
+                data-lit="cloud app1 app2 app3 pane1 pane2 pane3 changeA changeB socket plug vendor req late stand post store"
               >
                 A change to one project shouldn’t break another, so shared
                 infrastructure gets its own Terraform modules and its own
@@ -243,14 +241,24 @@
             </li>
             <li class="fact" data-at="1" data-paint="cloud vendor">
               <h3>Third-party integrations</h3>
-              <p class="bit" data-at="2" data-only data-lit="vendor prong app1">
+              <p
+                class="bit"
+                data-at="2"
+                data-only
+                data-lit="cloud app1 app2 app3 pane1 pane2 pane3 changeA changeB socket plug vendor req late stand post store"
+              >
                 Write the API specs for third-party services and work through
                 the integration with their vendors.
               </p>
             </li>
             <li class="fact" data-at="1" data-paint="cloud svc">
               <h3>Services and data models</h3>
-              <p class="bit" data-at="3" data-only data-lit="svc data tab app3">
+              <p
+                class="bit"
+                data-at="3"
+                data-only
+                data-lit="cloud app1 app2 app3 pane1 pane2 pane3 changeA changeB socket plug vendor req late stand post store"
+              >
                 Two requests can try to change the same data at once. I design
                 the schema so the database itself refuses the bad write,
                 whichever API it came through.
@@ -263,9 +271,8 @@
     <section
       id="ai-work"
       data-b="laptop"
-      data-tools="screen:React,Next.js;drive:Node.js,PostgreSQL"
-      data-notes="0|bar3|UI;0|file|data;0|drive|API and database;1|ai|AI output;1|ring|review;2|stop|asks first"
-      data-signs="0|file|table,broadcast,binary|all;0,1|ai|sparkle|all;2|deck|robot,code,test-tube,seal-check,arrow-right,arrow-right|line;2|stop|hand-palm|all"
+      data-tools="drive:Node.js,PostgreSQL,React"
+      data-signs="0|dataA dataB dataC|binary,broadcast,table|all"
     >
       <span class="was" id="ai"></span><span class="was" id="applied-ai"></span
       ><span class="was" id="trust-record"></span
@@ -277,28 +284,28 @@
             {icon:app-window}With Node.js, PostgreSQL and React
           </p>
           <ul>
-            <li class="fact" data-at="1" data-paint="laptop bar2">
+            <li class="fact" data-at="1" data-paint="laptop dataA">
               <h3>Data and APIs</h3>
               <p
                 class="bit"
                 data-at="1"
                 data-only
-                data-lit="screen bar1 bar2 bar3 drive file"
+                data-lit="dataA dataB dataC drive"
               >
                 Build APIs for everything from ordinary records to live streams
                 and binary protocols.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="laptop ring">
+            <li class="fact" data-at="1" data-paint="laptop door">
               <h3>AI with human review</h3>
-              <p class="bit" data-at="2" data-only data-lit="ring handle ai">
+              <p class="bit" data-at="2" data-only data-lit="screen drive">
                 Treat model output like user input: check it against a schema,
                 test it on known cases and have a person approve it.
               </p>
             </li>
-            <li class="fact" data-at="1" data-paint="laptop stop">
+            <li class="fact" data-at="1" data-paint="laptop tool">
               <h3>Open-source side projects</h3>
-              <p class="bit" data-at="3" data-only data-lit="deck stop keys">
+              <p class="bit" data-at="3" data-only data-lit="screen drive">
                 I don’t take an AI agent’s word that the work is done. Some of
                 my tools check it, and ask before doing anything destructive.
                 <a class="one" href="https://github.com/jakecastillo"
@@ -687,12 +694,7 @@
         </div>
       </div>
     </section>
-    <section
-      id="approach"
-      data-b="bridge"
-      data-notes="0|bank|the constraints;0|pierA pierB|an assumption;1|pierB pierD|the test;1|span|the riskiest part;2|swapA|decision record"
-      data-signs="0|bank|lock-key,lock-key;0|pierA pierB pierC pierD|question|all;1,2|pierB pierD|barbell|all;1|span|warning,warning,flask,flask,flask,flask,warning,warning|all;2|swapA swapB|file-text|all"
-    >
+    <section id="approach" data-b="bridge">
       <span class="was" id="person"></span>
       <div class="in">
         <h2><span>How I work</span></h2>
@@ -700,26 +702,21 @@
           <p class="label">{icon:compass}How I make decisions</p>
           <div class="fact" data-at="1" data-paint="bridge bank">
             <h3>Know the constraints</h3>
-            <p
-              class="bit"
-              data-at="1"
-              data-only
-              data-lit="bank pierA pierB pierC pierD"
-            >
+            <p class="bit" data-at="1" data-only data-lit="bank pier">
               Separate the hard constraints from the assumptions, then compare
               the options.
             </p>
           </div>
           <div class="fact" data-at="1" data-paint="bridge span">
             <h3>Prototype the risky part</h3>
-            <p class="bit" data-at="2" data-only data-lit="span pierB pierD">
+            <p class="bit" data-at="2" data-only data-lit="span load">
               Build a proof of concept for the riskiest piece first. If it
               doesn’t hold up, change the design.
             </p>
           </div>
-          <div class="fact" data-at="1" data-paint="bridge swapA">
+          <div class="fact" data-at="1" data-paint="bridge board">
             <h3>Write down the why</h3>
-            <p class="bit" data-at="3" data-only data-lit="swapA swapB">
+            <p class="bit" data-at="3" data-only data-lit="board">
               Write up the options, the trade-offs and what’s still untested, so
               the next engineer knows why it was built that way.
             </p>

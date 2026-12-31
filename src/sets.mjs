@@ -1,8 +1,11 @@
 // Builds with shaped pieces of their own. As with the car, the blocks come first: once they stand the pieces snap on over them, and before they fall the pieces are gone again.
 import { cl, sm } from "./motion.mjs";
 import { scene, soft } from "./stage.mjs";
+import * as laptop from "./desk.mjs";
 import * as lighthouse from "./harbour.mjs";
-export const SETS = { lighthouse };
+import * as bridge from "./bridge.mjs";
+import * as cloud from "./sky.mjs";
+export const SETS = { cloud, laptop, lighthouse, bridge };
 const on = {},
   snap = (t) => 1 + 2.3 * (t - 1) ** 3 + 1.3 * (t - 1) ** 2;
 for (const [name, { root }] of Object.entries(SETS)) {

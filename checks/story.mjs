@@ -133,17 +133,18 @@ const tale = (from, id, seen) => async () => {
 await run(
   "story",
   {
-    bridge: tale("history", "approach", () =>
-      ["pierA", "pierB", "pierC", "pierD"].some((t) => {
-        const [i] = test.part("bridge", t);
-        return (
-          Math.abs(test.data[i * 4 + 2]) > 1.5 ||
-          (t === "pierB" &&
-            Math.abs(test.data[i * 4]) < 3 &&
-            test.data[i * 4 + 1] > 3)
-        );
-      }),
-    ),
+    // The weight on its way over the bridge.
+    bridge: tale("history", "approach", () => {
+      const [i] = test.part("bridge", "load"),
+        x = test.data[i * 4];
+      return x < 3 && x > -3;
+    }),
+    // The other company sinks until its plug fits.
+    cloud: tale("work", "architecture", () => {
+      const [i] = test.part("cloud", "plug"),
+        y = test.data[i * 4 + 1];
+      return y > 7.7 && y < 8.5;
+    }),
     // The wheelhouse on its way from the quay to the ship.
     boat: tale("security", "lead-work", () => {
       const x = Math.min(
@@ -184,11 +185,10 @@ await run(
           const ids = test.ids();
           test.go(ids[ids.indexOf(id) - 1]);
           skip(420, () => {});
-          return {
-            away,
-            far,
-            high: all.filter((m) => m.y > 0.05 && !m.on && !m.fly).length,
-          };
+          // Somebody may just be jumping there, so only who never lands within a second counts.
+          let up = all.filter((m) => !m.on && !m.fly);
+          skip(60, () => (up = up.filter((m) => m.y > 0.05)));
+          return { away, far, high: up.length };
         }, id);
         if (away.length)
           say(`${id}: robots miss their part at moments ${away}`);
@@ -197,29 +197,34 @@ await run(
         if (high) say(`${id}: ${high} robots stay in the air afterwards`);
       }
     },
-    // The data on the laptop goes home along the way it came when the words move on.
+    // The last entry, with the hole that is found and the arrow that says no.
+    laptop: tale("security", "ai-work", () => {
+      const [, , c] = test.tale().u;
+      return c > 0.1 && c < 0.9;
+    }),
+    // Every piece of data goes into the laptop, one after the other, and comes out again on the way back.
     async data() {
       const say = (t) => bad.push(`ai-work: ${t}`),
-        p = await open(say);
-      await stand(p, "ai-work", 0, 0.98);
-      const { most, way } = await p.evaluate(() => {
-        const [i] = test.part("laptop", "file"),
-          at = () => [...test.data.slice(i * 4, i * 4 + 3)],
-          far = (a, b) => Math.hypot(...a.map((v, n) => v - b[n])),
-          q = test.secs.find((s) => s.el.id === "ai-work").steps[1],
-          from = at();
-        let was = from,
-          most = 0;
-        scrollTo(0, q.from + (q.to - q.from) * 0.1);
-        skip(120, () => {
-          const now = at();
-          most = Math.max(most, far(now, was));
-          was = now;
-        });
-        return { most, way: far(was, from) };
-      });
-      if (way < 1.5) say("the data does not go home");
-      if (most > 0.4) say(`the data jumps ${most.toFixed(2)} in one picture`);
+        p = await open(say),
+        inside = () =>
+          p.evaluate(() =>
+            ["dataA", "dataB", "dataC"].map((tag) => {
+              const [i] = test.part("laptop", tag);
+              return test.data[i * 4] > -3.2;
+            }),
+          );
+      for (const [part, want] of [
+        [0.01, 0],
+        [0.3, 1],
+        [0.6, 2],
+        [0.95, 3],
+        [0.3, 1],
+      ]) {
+        await stand(p, "ai-work", 0, part);
+        const now = await inside();
+        if (now.some((v, n) => v !== n < want))
+          say(`at ${part} of its entry the data inside is ${now}`);
+      }
     },
     async gate() {
       const say = (t) => bad.push(`delivery: ${t}`),
