@@ -3106,8 +3106,15 @@ const held = {};
 function press(id, on) {
   if (held[id] === !!on) return;
   held[id] = !!on;
-  if (on) $(id).setAttribute("aria-disabled", "true");
-  else $(id).removeAttribute("aria-disabled");
+  if (on) {
+    $(id).setAttribute("aria-disabled", "true");
+    aloud(id);
+  } else $(id).removeAttribute("aria-disabled");
+}
+// Whoever cannot see the scene hears what the words beside the button say.
+function aloud(id) {
+  $("say").classList.remove("on");
+  $("say").textContent = $(id).nextElementSibling.textContent;
 }
 // The engine and the rear tyres, for whoever has the sound on: they sound as fast as the wheels turn and as loud as they slide. Returns what makes it stop.
 function engine() {
@@ -5606,6 +5613,8 @@ addEventListener("keydown", (e) => {
   else if (to) jump({ i: to.s.i, k: to.k });
   else scrollTo(0, 0);
 });
+// On a phone the words in the bar lead on, like the topics there do later.
+$("cue").onclick = () => jump({ i: 1, k: 0 });
 $("push").onclick = () => {
   if (kicked || kick()) return;
   // Not up yet: the letters nod, and it falls as soon as it stands.
@@ -5624,6 +5633,7 @@ $("shoot").onclick = () => {
   if (snap || still) return;
   print.hidden = true;
   crew.all.forEach((m) => crew.greet(m));
+  aloud("shoot");
   const i = M.tags.camera.indexOf("shutter");
   if (S.T === goal.T && !S.leg)
     animate(fx[i], { gl: [0.9, 0], sq: [0.8, 1], duration: 420 });
@@ -6039,6 +6049,9 @@ function settleDown() {
   // Nobody goes on driving, nor making noise, where the scene is not seen.
   stunt?.return();
   stunt = revved = null;
+  // The picture goes with it, instead of lying over the text page.
+  print.hidden = true;
+  snap = 0;
   // No tool stays underlined on the text page or on paper.
   guide(goal.s, false, 0);
   run?.pause();
@@ -6117,11 +6130,11 @@ function* layOut() {
     /* As above. */
   }
   // After a failure the same button brings the scene back.
-  $("plain").hidden = !ok && !plain && !broken;
+  $("plain").hidden = forced.matches || (!ok && !plain && !broken);
   // It says what it does, not what is on.
   $("plain").textContent = plain || broken ? "Back to 3D" : "Text only";
   // On the text page it keeps its place, so that the menu does not move away under the pointer.
-  $("snd").hidden = !ok && !plain;
+  $("snd").hidden = forced.matches || (!ok && !plain);
   if (!ok) {
     root.classList.remove("live");
     root.style.removeProperty("--g");

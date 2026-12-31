@@ -154,6 +154,9 @@ html:not(.live):not(.boot) {
     background: var(--ink);
     color: var(--cream);
   }
+  .go .main:focus-visible {
+    outline-color: var(--cream);
+  }
 
   /* One ground for each chapter, as in the scene: build.mjs puts them here. */
   @grounds;

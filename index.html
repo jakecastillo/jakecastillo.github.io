@@ -63,7 +63,7 @@
             { once: true },
           );
         };
-        setTimeout(window.late, 15000);
+        setTimeout(window.late, 8000);
       }
     }
   </script>
@@ -104,6 +104,20 @@
     </div>
     <nav id="marks" aria-label="In this chapter" hidden></nav>
   </header>
+  <script>
+    // The menu opens before the file with the scene is there. After that src/page.mjs takes care of it.
+    {
+      const button = document.getElementById("menu"),
+        panel = document.getElementById("panel"),
+        menu = (open) => {
+          button.setAttribute("aria-expanded", open);
+          panel.classList.toggle("open", open);
+        };
+      button.onclick = () =>
+        menu(button.getAttribute("aria-expanded") !== "true");
+      panel.onclick = (e) => e.target.tagName === "A" && menu(false);
+    }
+  </script>
   <div id="safe" aria-hidden="true"></div>
   <canvas id="c" aria-hidden="true"></canvas>
   <div id="print" aria-hidden="true" hidden>
@@ -287,7 +301,7 @@
               <p class="bit" data-at="3" data-only data-lit="deck stop keys">
                 I don’t take an AI agent’s word that the work is done. Some of
                 my tools check it, and ask before doing anything destructive.
-                <a href="https://github.com/jakecastillo"
+                <a class="one" href="https://github.com/jakecastillo"
                   >{icon:github}See them on GitHub</a
                 >
               </p>

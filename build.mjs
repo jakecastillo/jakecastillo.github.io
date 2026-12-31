@@ -76,7 +76,7 @@ const shelf =
     (k) =>
       `<button type="button" class="g${k}" data-shelf="${k}" aria-pressed="false">${escape(motion.names[k].name)}</button>`,
   ).join(" ") +
-  `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${SHELVES.map((k) => `<span data-of="${k}">${motion.names[k].items.map(escape).join(", ")}</span>`).join("")}</p>`;
+  `<p aria-live="polite"><span data-of="-1">Pick a group to read its names, or <span class="mouse">point at</span><span class="finger">tap</span> a block.</span>${SHELVES.map((k) => `<span data-of="${k}">${motion.names[k].items.map((t) => escape(t).replace(" / ", "\u00a0/\u00a0")).join(", ")}</span>`).join("")}</p>`;
 const face = async (path, weight) =>
   `@font-face{font-family:"Blocks Sans";src:url(${await inline(path, "font/woff2")}) format("woff2");font-weight:${weight};font-display:block}`;
 // The pictures of the page without the scene.

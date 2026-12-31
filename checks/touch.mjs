@@ -9,6 +9,7 @@ import {
   rulers,
   run,
   screens,
+  url,
   visit,
 } from "./page.mjs";
 const { desktop, phone } = screens,
@@ -273,6 +274,74 @@ const jobs = {
       await comes(p, () => test.garage.car.at.a > 1, null, 9000),
       "the car does not go when it is tapped on a phone",
     );
+  },
+  // On the smallest phone the bar leads on from every chapter, a card opens wherever it is tapped, and the picture goes when the phone is turned.
+  async small() {
+    const p = await open({ ...phone, viewport: { width: 360, height: 640 } });
+    await p.tap("#cue");
+    need(
+      await comes(p, () => test.goal.s.el.id === "work"),
+      "the words in the bar lead nowhere",
+    );
+    await go(p, "work");
+    // The cards fade in.
+    await p.waitForTimeout(500);
+    const card = await p.locator("#work .fact").last().boundingBox();
+    await p.touchscreen.tap(card.x + card.width - 14, card.y + card.height - 9);
+    need(
+      await comes(p, () => test.goal.s.el.id === "lead-work"),
+      "a card opens only at its title",
+    );
+    const missing = await p.evaluate(async () => {
+      const out = [],
+        edge = document.getElementById("menu").getBoundingClientRect().left;
+      for (const s of test.secs) {
+        test.go(s.el.id);
+        dispatchEvent(new Event("scroll"));
+        await new Promise((done) => setTimeout(done, 200));
+        const next = document
+          .querySelector("#marks a[aria-current] + a")
+          ?.getBoundingClientRect();
+        if (next && (next.top > innerHeight - 20 || next.right > edge))
+          out.push(s.el.id);
+      }
+      return out;
+    });
+    need(!missing.length, `the bar does not lead on from ${missing}`);
+    await go(p, "away");
+    await p.tap("#shoot");
+    const shown = () => !document.getElementById("print").hidden;
+    need(await comes(p, shown), "no picture on a phone");
+    need(await p.textContent("#say"), "nobody says that a picture is taken");
+    await p.setViewportSize({ width: 640, height: 360 });
+    need(
+      await comes(p, () => document.getElementById("print").hidden, null, 2000),
+      "the picture lies over the text page",
+    );
+  },
+  // Before the scene has arrived the heading fits, and the menu opens.
+  async early() {
+    const p = await b.newPage(phone);
+    await p.route(/scene\.\w+\.js/, () => {});
+    await p.goto(url);
+    for (const width of [360, 393, 430]) {
+      await p.setViewportSize({ width, height: 850 });
+      const right = await p.evaluate(() => {
+        const r = document.createRange();
+        r.selectNodeContents(document.querySelector("#first b"));
+        return Math.max(...[...r.getClientRects()].map((q) => q.right));
+      });
+      need(
+        right <= width - 8,
+        `the first heading ends at ${right} of ${width}`,
+      );
+    }
+    await p.tap("#menu");
+    need(
+      await p.locator('#panel a[href="#contact"]').isVisible(),
+      "the menu waits for the scene",
+    );
+    await p.close();
   },
   // One press, one fall, also if it comes before the build stands.
   async push() {
