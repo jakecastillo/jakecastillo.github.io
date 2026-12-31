@@ -296,6 +296,7 @@ header [aria-expanded="true"] {
   text-underline-offset: 7px;
 }
 #panel,
+#prefs,
 nav {
   display: flex;
   gap: clamp(14px, 1.9vw, 28px);
@@ -417,7 +418,7 @@ header #marks .then i::before {
   }
 }
 /* But on the text page the way back has to be easy to find. */
-html:not(.live) #plain {
+html:not(.live, .boot) #plain {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.3em;
@@ -582,24 +583,14 @@ h3 {
   gap: 16px;
   align-items: center;
 }
-#copy {
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  padding: 8px 0;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
 .when {
   font-weight: 600;
 }
 .go {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  align-items: center;
+  gap: 8px 12px;
   font-weight: 700;
 }
 .go a,
@@ -607,7 +598,7 @@ h3 {
   padding: 9px 0;
 }
 /* Links inside a sentence: more room for a finger, without moving the lines. */
-.copy p:not(.go, .mail) a {
+.copy p:not(.go, .mail) a:not(.way) {
   padding: 6px 0;
 }
 .go button {
@@ -817,16 +808,59 @@ html:not(.live) .shelf,
 .still .hint.tap {
   display: none;
 }
-.hint button {
-  padding: 6px 0;
+/* What makes something happen is a block to push down. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px 8px 13px;
+  border: 2px solid #14141a;
+  border-bottom-width: 6px;
+  background: #ffc531;
+  color: #14141a;
+  font: inherit;
+  font-size: 1.12em;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.act:hover {
+  background: #ffdc7d;
+}
+.act:active,
+.act[aria-disabled] {
+  transform: translateY(4px);
+  border-bottom-width: 2px;
+  margin-bottom: 4px;
+}
+button.way {
   border: 0;
   background: none;
+  color: inherit;
   font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 0.09em;
   cursor: pointer;
+}
+/* What leads somewhere has an outline. A link in the middle of a sentence is only underlined. */
+.copy .way {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 700;
+  text-decoration: none;
+}
+.copy .way:hover {
+  background: #14141a;
+  color: #f8f1e3;
+}
+.act[aria-disabled] {
+  cursor: default;
+}
+.way .to {
+  margin-left: 0.45em;
+}
+.way .to svg {
+  margin-right: 0;
 }
 
 /* The picture a visitor takes: the flash fills the window for a moment, then the print drops in, stays a while and goes. */
@@ -1094,6 +1128,12 @@ html.live {
   display: block;
   font-size: 0.86em;
   font-weight: 500;
+}
+.live:not(.still) .hint.tap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
 }
 .live #cue {
   display: block;
@@ -1380,12 +1420,10 @@ html.live {
     top: 100%;
     max-height: calc(100vh - 100%);
     max-height: calc(100dvh - 100%);
-    overflow-y: auto;
-    overscroll-behavior: contain;
     flex-direction: column;
     gap: 0;
     min-width: 200px;
-    padding: 8px 20px 12px;
+    padding: 0 20px;
     background: #14141a;
     color: #fff;
     text-align: left;
@@ -1418,11 +1456,29 @@ html.live {
   .js #panel .subs a {
     padding: 9px 0;
   }
+  /* Only the list scrolls. The settings below it are always in sight, and a glow above them says that there is more. */
   .js #panel nav {
     flex-direction: column;
     gap: 0;
+    min-height: 0;
+    margin: 0 -20px;
+    padding: 8px 20px 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background:
+      linear-gradient(#14141a00, #14141a 75%) 0 100% / 100% 44px no-repeat local,
+      linear-gradient(#ffffff00, #ffffff38) 0 100% / 100% 18px no-repeat;
+  }
+  .js #prefs {
+    flex: none;
+    gap: 0 24px;
+    margin: 0 -20px;
+    padding: 3px 20px;
+    border-top: 2px solid #ffffff55;
   }
   #panel button {
+    padding-left: 0;
+    background: none;
     text-align: left;
   }
 }
@@ -1433,11 +1489,24 @@ html.live {
     margin: 0 5px 5px 0;
   }
   .live .go {
-    gap: 0 14px;
+    gap: 8px 10px;
     font-size: 0.93em;
   }
-  .live :is(.go a, .go button, .hint button) {
+  .live :is(.go a, .go button) {
     padding: 12px 0;
+  }
+  .live .copy .way {
+    padding: 11px 12px;
+  }
+  /* Three in one row on the first screen. */
+  .live #top .way svg {
+    display: none;
+  }
+  .live #top .way .to {
+    margin: 0;
+  }
+  .act {
+    min-height: 46px;
   }
   .live .go .main {
     padding: 12px 16px;
@@ -1600,10 +1669,17 @@ html.live {
   .live #panel nav a {
     align-self: flex-start;
   }
-  #plain {
-    padding-left: 0;
-    margin-top: 8px;
-    background: none;
+}
+/* On a short screen the list moves together, so that all of it can be seen. */
+@media (max-width: 760px) and (max-height: 780px) {
+  .js #panel nav > a {
+    padding-block: 7px;
+  }
+  .js #panel .subs {
+    margin: -3px 0 3px;
+  }
+  .js #panel .subs a {
+    padding-block: 6px;
   }
 }
 /* The sheet of symbols takes no room. */

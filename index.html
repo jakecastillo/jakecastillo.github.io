@@ -97,8 +97,10 @@
         ><a href="#skills">Toolkit</a><a href="#approach">About me</a
         ><a href="#contact">Contact</a>
       </nav>
-      <button id="plain" type="button" hidden>Text only</button>
-      <button id="snd" type="button" hidden>Turn sound on</button>
+      <div id="prefs">
+        <button id="plain" type="button" hidden>Text only</button>
+        <button id="snd" type="button" hidden>Turn sound on</button>
+      </div>
     </div>
     <nav id="marks" aria-label="In this chapter" hidden></nav>
   </header>
@@ -142,8 +144,12 @@
           </p>
           <p class="go">
             <a class="main" href="#work">See what I do</a>
-            <a href="#history">Career</a>
-            <a href="mailto:jakecast@hawaii.edu">Email me</a>
+            <a class="way" href="#history"
+              >Career<span class="to">{icon:arrow-right}</span></a
+            >
+            <a class="way" href="mailto:jakecast@hawaii.edu"
+              >{icon:envelope-simple}Email me</a
+            >
           </p>
         </div>
       </div>
@@ -281,7 +287,9 @@
               <p class="bit" data-at="3" data-only data-lit="deck stop keys">
                 I don’t take an AI agent’s word that the work is done. Some of
                 my tools check it, and ask before doing anything destructive.
-                <a href="https://github.com/jakecastillo">See them on GitHub</a>
+                <a href="https://github.com/jakecastillo"
+                  >{icon:github}See them on GitHub</a
+                >
               </p>
             </li>
           </ul>
@@ -364,7 +372,9 @@
             </li>
           </ul>
           <p class="go" data-at="2">
-            <a href="#current">See my current job</a>
+            <a class="way" href="#current"
+              >See my current job<span class="to">{icon:arrow-right}</span></a
+            >
           </p>
         </div>
       </div>
@@ -428,7 +438,7 @@
       id="history"
       data-b="stairs"
       data-notes="0,1,2,3|s3|Since October 2025;0,1,2,3|s2|2021 to 2025;0,1,2,3|s1|Summer 2020;0,1,2,3|s0|Spring 2020"
-      data-signs="0|s3|shield-check,gear-six,rocket-launch,shield-check;1|s2|compass-tool,users-three,cloud,code,git-pull-request;2|s1|rocket-launch,bug,app-window;3|s0|code,browser,code"
+      data-signs="0|s3|shield-check,gear-six,rocket-launch,database;1|s2|compass-tool,users-three,cloud,code,git-pull-request;2|s1|desktop-tower,bug,app-window;3|s0|code,browser,desktop-tower"
     >
       <span class="was" id="exp"></span>
       <div class="in">
@@ -565,7 +575,11 @@
             </p>
           </div>
           <p class="also rest">
-            <a href="#toolkit">More in the whole toolkit</a>
+            <a class="way" href="#toolkit"
+              >More in the whole toolkit<span class="to"
+                >{icon:arrow-right}</span
+              ></a
+            >
           </p>
         </div>
       </div>
@@ -609,7 +623,11 @@
             </p>
           </div>
           <p class="also rest">
-            <a href="#toolkit">More in the whole toolkit</a>
+            <a class="way" href="#toolkit"
+              >More in the whole toolkit<span class="to"
+                >{icon:arrow-right}</span
+              ></a
+            >
           </p>
         </div>
       </div>
@@ -720,8 +738,10 @@
             closer means walking.
           </p>
           <p class="hint tap">
-            <button id="shoot" type="button">Take a picture.</button> The crew
-            will pose.
+            <button id="shoot" class="act" type="button">
+              {icon:camera}Take a picture
+            </button>
+            <span>The crew will pose.</span>
           </p>
         </div>
       </div>
@@ -745,8 +765,10 @@
           </p>
 
           <p class="hint tap">
-            <button id="push" type="button">Knock the build over.</button> The
-            crew will fix it.
+            <button id="push" class="act" type="button">
+              {icon:hammer}Knock it all over
+            </button>
+            <span>The crew will fix it.</span>
           </p>
         </div>
       </div>
@@ -763,8 +785,10 @@
             through the steering wheel.
           </p>
           <p class="hint tap">
-            <button id="rev" type="button">Send it sideways.</button> The crew
-            is riding along.
+            <button id="rev" class="act" type="button">
+              {icon:steering-wheel}Send it sideways
+            </button>
+            <span>The crew is riding along.</span>
           </p>
         </div>
       </div>
@@ -794,15 +818,16 @@
             <p class="mail">
               <a href="mailto:jakecast@hawaii.edu">jakecast@hawaii.edu</a>
             </p>
-            <button id="copy" type="button" hidden>
+            <button id="copy" class="way" type="button" hidden>
               {icon:copy}Copy email
             </button>
           </div>
           <p class="go">
-            <a rel="me" href="https://github.com/jakecastillo"
+            <a class="way" rel="me" href="https://github.com/jakecastillo"
               >{icon:github}GitHub</a
             >
             <a
+              class="way"
               rel="me"
               href="https://www.linkedin.com/in/jake-castillo-00567819b/"
               >{icon:linkedin}LinkedIn</a

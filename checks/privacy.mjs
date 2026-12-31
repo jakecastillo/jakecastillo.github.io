@@ -5,7 +5,7 @@ import { join } from "node:path";
 // Everything in this repository is public, and so is its history. Private source documents,
 // planning records, credentials and generated bundles never belong in Git.
 const forbiddenPath =
-  /(^|\/)(\.env[^/]*|\.beads|\.codex|\.agents|private|confidential|out|node_modules)(\/|$)|(^|\/)(?:resume|cv|curriculum[-_ ]?vitae)(?:[_. -]|$)|\.(?:pdf|docx?|odt|rtf|pem|key|map)$/i;
+  /(^|\/)(\.env[^/]*|\.beads|\.codex|\.agents|private|confidential|out|node_modules)(\/|$)|^(?:PRODUCT|DESIGN)\.md$|(^|\/)(?:resume|cv|curriculum[-_ ]?vitae)(?:[_. -]|$)|\.(?:pdf|docx?|odt|rtf|pem|key|map)$/i;
 const secrets = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /gh[pousr]_[A-Za-z0-9]{30,}/,

@@ -206,6 +206,18 @@ const jobs = {
       const safe =
         !test.garage.car.drift &&
         window.until(() => crew.every((m) => m.y < 0.05 || m.on), 4);
+      // Asked for before the car stands, it goes as soon as it does. The text page ends it.
+      const rev = document.getElementById("rev");
+      test.go("cars");
+      window.until(() => test.goal.s.el.id === "cars", 5);
+      const rising = test.S.T !== test.goal.T || test.busy();
+      rev.click();
+      const waits = rising && !test.crew.aboard,
+        later = window.until(() => car.at.a > 3, 20),
+        down = rev.hasAttribute("aria-disabled");
+      document.getElementById("plain").click();
+      const ended = !test.crew.aboard && !car.drift;
+      document.getElementById("plain").click();
       return {
         early,
         taken,
@@ -215,6 +227,10 @@ const jobs = {
         sideways,
         out,
         safe,
+        waits,
+        later,
+        down,
+        ended,
         seen,
       };
     });

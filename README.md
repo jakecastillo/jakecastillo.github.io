@@ -23,7 +23,7 @@ npm start        # builds the site into out/ and opens it
 
 A push to `master` checks the site, builds it and puts it on GitHub Pages (`.github/workflows/deploy.yml`). Other branches are only checked. To go back, put the older files on `master` again.
 
-What search engines and link previews see is written by `build.mjs`: title, description, facts about the page, and the site map. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
+The title and the description are in the head of `index.html`. `build.mjs` copies them into the link preview and the facts for search engines, and writes the site map. `npm run brand` draws the icons and the share picture again after a change to `public/icon.svg` or to the opening.
 
 Everything in this repository is public, and so is its history. `npm run check:privacy` looks for private documents and secrets, but it cannot judge what a text gives away.
 
@@ -85,7 +85,7 @@ node checks/all.mjs load story    # only these
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `checks/site.mjs`  | The built site as visitors, search engines and link previews get it. The only one that CI runs                                                                                                                                                                                  |
 | `checks/load.mjs`  | The first moments: a picture of the scene at once, never the unfinished page, and a smooth way into the scene                                                                                                                                                                   |
-| `checks/story.mjs` | What the scenes say: a failed change does not ship, the first break is the loudest, the table is the same 64 tools                                                                                                                                                              |
+| `checks/story.mjs` | What the scenes say: a failed change does not ship, no block jumps between two entries, and the letter reaches the seat of the visitor                                                                                                                                          |
 | `checks/fast.mjs`  | However fast you scroll, no build is cut short or skipped, the words are up at once, and the page settles when the scrolling stops                                                                                                                                              |
 | `checks/touch.mjs` | Mouse, touch, keyboard, deep links, "Text only", reduced motion, no JavaScript, no WebGL                                                                                                                                                                                        |
 | `checks/life.mjs`  | Starting in any section, links to phrases and old sections, reloading, rotating, printing, settings, lost graphics                                                                                                                                                              |

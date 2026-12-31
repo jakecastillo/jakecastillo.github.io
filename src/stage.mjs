@@ -137,8 +137,6 @@ export const data = new Float32Array(64 * 4 * 4),
   U = {
     uD: { value: tex },
     uT: { value: 0 },
-    // The wheels of the car: how far they have turned, and whether they are there.
-    uW: { value: new T.Vector2() },
     uM: { value: Array.from({ length: 12 }, () => new T.Vector4()) },
     uMa: { value: Array(12).fill(0) },
     uMs: { value: 30 },
@@ -154,9 +152,9 @@ export const data = new Float32Array(64 * 4 * 4),
 const gob = `uniform vec4 uM[12];uniform float uMa[12];uniform float uMs;float mist(){float m=0.;for(int i=0;i<12;i++){vec2 d=abs(gl_FragCoord.xy-uM[i].xy)-uM[i].zw;m=max(m,uMa[i]*(1.-smoothstep(0.,uMs,length(max(d,0.)))));}return m;}
 float grain(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}
 `,
-  head = `attribute vec3 aPos,aScl;attribute vec4 aFQ,aCol,aAn;attribute vec4 aMis;uniform highp sampler2D uD;uniform float uT;uniform vec2 uW;varying vec3 vC;varying vec3 vX;varying vec3 vWP;
+  head = `attribute vec3 aPos,aScl;attribute vec4 aFQ,aCol,aAn;attribute vec4 aMis;uniform highp sampler2D uD;uniform float uT;varying vec3 vC;varying vec3 vX;varying vec3 vWP;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}vec3 ty(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}
-vec3 blk(vec3 p,bool n){int i=int(aMis.x+.5);p=n?p/aScl:p*aScl;if(aAn.x>2.5&&aAn.x<3.5&&!n)p.x=(p.x+.5*aScl.x)*(.3+.7*abs(sin(uT*aAn.y+aAn.w)))-.5*aScl.x;p=ty(p,aMis.y);if(!n){p+=aPos;if(aAn.x>1.5&&aAn.x<2.5)p.y-=aAn.z*pow(max(0.,sin(uT*aAn.y+aAn.w)),12.);}if(aAn.x>.5&&aAn.x<1.5)p=ty(p,uT*aAn.y);if(aAn.x>3.5){p=ty(p,uW.x);if(!n)p*=uW.y;}vec4 d=texelFetch(uD,ivec2(i,0),0);if(!n){vX.z=p.y;if(aFQ.w<1.5)p.y+=.35;}if(aFQ.w<1.5)p=qr(aFQ,p);p=qr(texelFetch(uD,ivec2(i,1),0),p);return n?normalize(p):p*d.w+d.xyz;}
+vec3 blk(vec3 p,bool n){int i=int(aMis.x+.5);p=n?p/aScl:p*aScl;if(aAn.x>2.5&&aAn.x<3.5&&!n)p.x=(p.x+.5*aScl.x)*(.3+.7*abs(sin(uT*aAn.y+aAn.w)))-.5*aScl.x;p=ty(p,aMis.y);if(!n){p+=aPos;if(aAn.x>1.5&&aAn.x<2.5)p.y-=aAn.z*pow(max(0.,sin(uT*aAn.y+aAn.w)),12.);}if(aAn.x>.5&&aAn.x<1.5)p=ty(p,uT*aAn.y);vec4 d=texelFetch(uD,ivec2(i,0),0);if(!n){vX.z=p.y;if(aFQ.w<1.5)p.y+=.35;}if(aFQ.w<1.5)p=qr(aFQ,p);p=qr(texelFetch(uD,ivec2(i,1),0),p);return n?normalize(p):p*d.w+d.xyz;}
 `,
   xf = `vec3 transformed=blk(position,false);vWP=transformed;`;
 const FADE = "if(mist()>grain()*.96+.02)discard;";

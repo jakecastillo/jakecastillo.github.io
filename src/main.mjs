@@ -962,8 +962,16 @@ $("snd").onclick = () => {
   ac ||= new AudioContext();
   ac.resume();
   $("snd").textContent = sound ? "Turn sound off" : "Turn sound on";
-  if (sound) knock(1);
+  if (sound) return knock(1);
+  // The car goes quiet at once, too.
+  roar?.();
+  roar = null;
 };
+// Nobody listens to a tab in the background, where the picture stands still as well.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) ac?.suspend();
+  else ac?.resume();
+});
 function knock(v = 1, p = 1) {
   if (!sound) return;
   const t = ac.currentTime;
@@ -1126,6 +1134,8 @@ const LEG = 2400,
 let kicked = false,
   // The section whose build should fall as soon as it stands.
   asked = null,
+  // And where a ride is asked for before the car stands.
+  revved = null,
   show = null,
   clock = 0,
   goalAt = 0,
@@ -1787,7 +1797,8 @@ function travel(t) {
 }
 // Click a finished build: the robots stomp, it falls over for real, and they help it back up.
 function kick() {
-  if (still || S.leg || sliding || S.T !== goal.T || S.T < 7) return false;
+  if (still || stunt || S.leg || sliding || S.T !== goal.T || S.T < 7)
+    return false;
   kicked = true;
   asked = null;
   show?.pause();
@@ -1960,6 +1971,10 @@ function finish() {
     return;
   }
   if (asked === s && kick()) return;
+  if (revved === s) {
+    revved = null;
+    stunt ??= sideways();
+  }
   const w = weight(t),
     big = loud.on;
   loud.on = false;
@@ -2005,7 +2020,7 @@ function enter(s, k = 0) {
     dur = still ? 1 : 1100;
   goal.s = s;
   crew.sign = null;
-  asked = null;
+  asked = revved = null;
   tapped.until = 0;
   // A mouse that merely lies there does not point at anything in the new picture.
   mx = -1;
@@ -2862,7 +2877,7 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // The machines in the blocks are for the falls and flights. In a finished build covers lie over them, so its shape is calm and only signs speak. Only the lens of the camera is never covered.
   covers = new Float32Array(64),
   tagged = new Float32Array(64),
-  BARE = new Set(["lens", "wheel"]),
+  BARE = new Set(["lens"]),
   acts = new Float32Array(64),
   prog = { v: 0 },
   // Parts move with the scroll, and hardly at all by themselves.
@@ -3087,6 +3102,13 @@ const SEATS = [
   chase = { x: 0, z: 0, far: 0 };
 let stunt = null,
   roar = null;
+const held = {};
+function press(id, on) {
+  if (held[id] === !!on) return;
+  held[id] = !!on;
+  if (on) $(id).setAttribute("aria-disabled", "true");
+  else $(id).removeAttribute("aria-disabled");
+}
 // The engine and the rear tyres, for whoever has the sound on: they sound as fast as the wheels turn and as loud as they slide. Returns what makes it stop.
 function engine() {
   if (!sound) return null;
@@ -3270,6 +3292,9 @@ function docking(fig, k, dt) {
       stunt = null;
     } else if (stunt.next(dt).done) stunt = null;
   }
+  // A button stays down until what it has started is over.
+  press("rev", stunt || revved);
+  press("push", kicked || asked);
   const ahead = stunt ? 0 : road() * swing();
   driven =
     fig !== "car" || still
@@ -3379,7 +3404,9 @@ function pick(x, y) {
   let b = -1,
     bd = 1e9;
   for (let i = 0; i < 64; i++) {
-    const size = data[i * 4 + 3];
+    // The blocks inside the finished car are still what is clicked.
+    const size =
+      goal.s.look === "car" && garage.car.on > 0.5 ? 1 : data[i * 4 + 3];
     if (size < 0.05) continue;
     m4.compose(
       v3.set(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]),
@@ -5682,8 +5709,14 @@ function develop() {
   knock(0.9, 1.6);
 }
 $("rev").onclick = () => {
-  if (stunt || still || S.leg || S.T !== goal.T) return;
-  stunt = sideways();
+  if (stunt || still) return;
+  if (!S.leg && S.T === goal.T) {
+    stunt = sideways();
+    return;
+  }
+  // Not up yet: the letters nod, and it goes as soon as it stands.
+  revved = goal.s;
+  sign.rows.forEach((_, row) => sign.bump(row, 0.5));
 };
 $("c").onpointerdown = (e) => {
   // Two fingers zoom the page.
@@ -6003,6 +6036,9 @@ function place() {
   return { i: scrollY > 40 ? reading() : 0, k: 0 };
 }
 function settleDown() {
+  // Nobody goes on driving, nor making noise, where the scene is not seen.
+  stunt?.return();
+  stunt = revved = null;
   // No tool stays underlined on the text page or on paper.
   guide(goal.s, false, 0);
   run?.pause();

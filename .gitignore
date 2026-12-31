@@ -5,6 +5,8 @@
 npm-debug.log*
 
 # Private inputs and local tools: never publish source documents or credentials.
+/PRODUCT.md
+/DESIGN.md
 .env*
 *.pdf
 *.doc

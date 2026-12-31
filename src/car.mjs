@@ -119,9 +119,9 @@ export const go = () => {
   car.drift = drift();
   car.t = 0;
 };
+// It goes back to its place in update(), so that nobody sees it jump there when the build goes in the middle of a drift.
 export const stop = () => {
   car.drift = null;
-  car.at = REST;
 };
 // Smoke in blocks like everything else, and the lines the tyres draw on the floor.
 const SMOKE = 170,
@@ -210,8 +210,8 @@ function tyres(dt) {
     one.updateMatrix();
     smoke.setMatrixAt(i, one.matrix);
   });
+  if (smoke.count || clouds.length) smoke.instanceMatrix.needsUpdate = true;
   smoke.count = clouds.length;
-  smoke.instanceMatrix.needsUpdate = true;
 }
 // Once a frame. "there" says whether the car stands, "driven" how far it has rolled forward by itself.
 export function update(dt, there, driven, still) {
@@ -228,6 +228,7 @@ export function update(dt, there, driven, still) {
     );
     if (f === all.length - 1) stop();
   }
+  if (!car.drift && (there || !car.on)) car.at = REST;
   tyres(dt);
   root.visible = car.on > 0;
   if (!root.visible) return;
