@@ -46,6 +46,7 @@ import {
 import {
   r,
   scene,
+  shade,
   cam,
   sun,
   data,
@@ -2074,6 +2075,7 @@ function enter(s, k = 0) {
   if (old?.c !== c) {
     animate(sun, { color: c.l[0], intensity: c.l[1], duration: dur });
     animate(scene, { environmentIntensity: c.l[2], duration: dur });
+    animate(shade.material, { opacity: c.sh ?? 0.3, duration: dur });
     for (const [u, h] of [
       [U.uFl, c.f],
       [U.uBg, c.g],
@@ -3247,6 +3249,9 @@ function* sideways() {
       m.busy = true;
       jobs[m.n] = m.job = crew.board(m, () => garage.place(at), ride, {
         ...how,
+        // The car gives way under whoever lands on it.
+        thud: () => garage.thud(0.5),
+        height: garage.height,
         after: 0.15 + i * 0.16,
       });
     });
@@ -3265,7 +3270,8 @@ function* sideways() {
     garage.go();
     while (garage.car.drift) yield;
     for (const m of all)
-      if (m.job === jobs[m.n]) jobs[m.n] = m.job = crew.leave(m, m.n * 0.1);
+      if (m.job === jobs[m.n])
+        jobs[m.n] = m.job = crew.leave(m, m.n * 0.1, garage.height);
     for (t = 0; t < 1.1;) t += yield;
   } finally {
     roar?.();

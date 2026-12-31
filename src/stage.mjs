@@ -191,7 +191,7 @@ const inject = (m) => {
       .replace(
         "#include <color_fragment>",
         FADE +
-          "if(vWP.y<0.002)discard;diffuseColor.rgb=vC*mix(.62,1.,smoothstep(0.,.075,vX.z));",
+          "if(vWP.y<0.002)discard;diffuseColor.rgb=vC*mix(.62,1.,smoothstep(0.,.075,vX.z))*mix(.8,1.,smoothstep(0.,.45,vWP.y));",
       )
       .replace(
         "#include <roughnessmap_fragment>",
@@ -200,17 +200,25 @@ const inject = (m) => {
       .replace(
         "#include <emissivemap_fragment>",
         "totalEmissiveRadiance+=vC*vX.y;",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        "vec3 o_=outgoingLight;vec3 a_=mix(o_,.8+.2*(1.-exp((.8-o_)*5.)),step(.8,o_));float pk=max(o_.r,max(o_.g,o_.b));vec3 h_=o_*(max(a_.r,max(a_.g,a_.b))/max(pk,.001));outgoingLight=mix(a_,h_,.4);\n#include <opaque_fragment>",
       );
   };
   return m;
 };
 const mat = inject(new T.MeshStandardMaterial({ metalness: 0 })),
+  // The shadow of a block is that of a full cube: its core, as large as the whole block. Between core and frame light would fall through.
   dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
 dep.onBeforeCompile = (s) => {
   Object.assign(s.uniforms, U);
   s.vertexShader = s.vertexShader
     .replace("#include <common>", "#include <common>\n" + head)
-    .replace("#include <begin_vertex>", xf);
+    .replace(
+      "#include <begin_vertex>",
+      xf.replace("blk(position,false)", "blk(position*1.394,false)"),
+    );
 };
 // Where a turned shape touches its axis, one of the two triangles of each piece has no area. The graphics chip need not see those.
 const solid = (g) => {
@@ -377,8 +385,9 @@ for (const k in parts) {
   g.instanceCount = L.length;
   const m = new T.Mesh(g, mat);
   m.frustumCulled = false;
-  m.castShadow = m.receiveShadow = true;
-  m.customDepthMaterial = dep;
+  m.receiveShadow = true;
+  m.castShadow = k === "core";
+  if (m.castShadow) m.customDepthMaterial = dep;
   scene.add(m);
 }
 // Every block is a tool: a plate with its logo can come forward on five of its sides. The fourth row of the data says how far.
@@ -478,7 +487,7 @@ const CELL = 256,
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
-const shade = new T.Mesh(
+export const shade = new T.Mesh(
   new T.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
   (() => {
     const m = new T.ShadowMaterial({ color: "#0a0a24", opacity: 0.3 });

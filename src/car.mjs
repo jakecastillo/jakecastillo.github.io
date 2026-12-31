@@ -86,6 +86,7 @@ export const car = {
   at: REST,
   drift: null,
   t: 0,
+  dip: 0,
 };
 // A point of the car, wherever it is and however it leans.
 export function place([x, y, z]) {
@@ -94,7 +95,7 @@ export function place([x, y, z]) {
     s = Math.sin(at.a),
     l = x - MID;
   z += (y - HIP) * at.roll;
-  y += l * at.pitch - z * at.roll;
+  y += l * at.pitch - z * at.roll + car.dip;
   return [MID + driven + at.x + c * l + s * z, y, at.z - s * l + c * z];
 }
 // How hard the car pulls at whoever rides on it, against their weight: forwards, and to the side.
@@ -124,70 +125,83 @@ export const stop = () => {
   car.drift = null;
 };
 // Smoke in blocks like everything else, and the lines the tyres draw on the floor.
-const SMOKE = 170,
-  LINES = 420,
+const SMOKE = 200,
+  LINES = 840,
   smoke = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
     soft(new T.MeshStandardMaterial({ color: "#fdfcf8", roughness: 1 })),
     SMOKE,
   ),
-  lines = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  band = new T.BufferGeometry(),
+  edges = new Float32Array(LINES * 12),
+  lines = new T.Mesh(
+    band,
     new T.MeshBasicMaterial({
       color: "#14141f",
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      side: T.DoubleSide,
     }),
-    LINES,
   ),
   clouds = [],
   one = new T.Object3D();
+band.setAttribute("position", new T.BufferAttribute(edges, 3));
+band.setIndex(
+  Array.from({ length: LINES }, (_, i) =>
+    [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k),
+  ).flat(),
+);
+band.setDrawRange(0, 0);
+smoke.count = 0;
 for (const mesh of [smoke, lines]) {
   mesh.frustumCulled = false;
-  mesh.count = 0;
   scene.add(mesh);
 }
 let drawn = 0,
   last = null,
-  due = 0;
+  due = 0,
+  side = 0;
 function tyres(dt) {
   const { at } = car,
     slip = car.drift ? at.slip : 0;
   if (slip > 4) {
     // Only the rear tyres slide, so only they smoke and leave rubber.
-    const under = [1.87, -1.87].map((z) => place([REAR + MID, 0, z]));
-    if (last)
-      under.forEach(([x, , z], i) => {
-        const [a, , b] = last[i],
-          long = Math.hypot(x - a, z - b);
-        one.position.set((x + a) / 2, 0.012, (z + b) / 2);
-        one.rotation.set(0, Math.atan2(x - a, z - b), 0);
-        one.scale.set(0.2 + 0.4 * cl(slip / 26), 1, long + 0.05);
-        one.updateMatrix();
-        lines.setMatrixAt(drawn++ % LINES, one.matrix);
-      });
-    last = under;
-    lines.count = Math.min(LINES, drawn);
-    lines.instanceMatrix.needsUpdate = true;
+    const wide = 0.32 * cl((slip - 4) / 18),
+      under = [1.87, -1.87].map((z) => place([REAR + MID, 0, z]));
+    last = under.map(([x, , z], i) => {
+      const was = last?.[i];
+      if (!was) return { x, z, a: [x, 0.012, z], b: [x, 0.012, z] };
+      const long = Math.hypot(x - was.x, z - was.z) || 1,
+        n = ((z - was.z) / long) * wide,
+        m = ((x - was.x) / long) * wide,
+        a = [x + n, 0.012, z - m],
+        b = [x - n, 0.012, z + m];
+      // Every piece begins on the very edge the last one ended on.
+      edges.set([...was.a, ...was.b, ...a, ...b], (drawn++ % LINES) * 12);
+      return { x, z, a, b };
+    });
+    band.setDrawRange(0, Math.min(LINES, drawn) * 6);
+    band.attributes.position.needsUpdate = true;
     lines.material.opacity = 0.34;
-    due += dt * slip * 2.3;
+    due += dt * slip * 3;
     const c = Math.cos(at.a),
       s = Math.sin(at.a);
     for (; due > 1; due--) {
-      const [x, , z] = under[Math.random() < 0.5 ? 0 : 1];
+      const { x, z } = last[(side ^= 1)];
       if (clouds.length >= SMOKE) continue;
       // The spinning tyre throws it backwards, and it keeps a little of the speed of the car.
       const back = 1.5 + Math.random() * 2.5;
       clouds.push({
         t: 0,
-        p: [x, 0.25, z],
+        life: 1 + Math.random() * 0.8,
+        p: [x, 0.18, z],
         v: [
-          at.vx * 0.16 - c * back + Math.random() - 0.5,
-          at.vz * 0.16 + s * back + Math.random() - 0.5,
+          at.vx * 0.16 - c * back + (Math.random() - 0.5) * 2.4,
+          at.vz * 0.16 + s * back + (Math.random() - 0.5) * 2.4,
         ],
         turn: Math.random() * 6,
-        big: 0.35 + Math.random() * 0.65,
+        big: 0.3 + Math.random() * 0.5,
       });
     }
   } else {
@@ -195,17 +209,21 @@ function tyres(dt) {
     due = 0;
     // The lines stay for a while, and then nobody was ever here.
     lines.material.opacity = Math.max(0, lines.material.opacity - dt * 0.07);
-    if (!lines.material.opacity) lines.count = drawn = 0;
+    if (!lines.material.opacity) band.setDrawRange(0, (drawn = 0));
   }
   for (let i = clouds.length; i--;)
-    if ((clouds[i].t += dt / 1.5) >= 1) clouds.splice(i, 1);
+    if ((clouds[i].t += dt / clouds[i].life) >= 1) clouds.splice(i, 1);
   clouds.forEach(({ t, p, v, turn, big }, i) => {
-    // It slows down, rises and spreads.
+    // It lies on the floor first, then it slows down, swells and rises.
     const way = 1.1 * (1 - Math.exp(-2.2 * t));
-    one.position.set(p[0] + v[0] * way, p[1] + t * 1.9, p[2] + v[1] * way);
-    one.rotation.set(turn * t, turn + t, turn * 0.6 * t);
+    one.position.set(
+      p[0] + v[0] * way,
+      p[1] + 1.9 * t ** 1.4,
+      p[2] + v[1] * way,
+    );
+    one.rotation.set(turn * 2 + t * 0.9, turn, turn * 3 - t * 0.7);
     one.scale.setScalar(
-      big * (0.45 + 0.75 * t) * sm(cl(t * 7)) * sm(cl((1 - t) * 1.6)),
+      big * (0.3 + 1.1 * t * (2 - t)) * cl(t * 12) * sm(cl((1 - t) * 1.5)),
     );
     one.updateMatrix();
     smoke.setMatrixAt(i, one.matrix);
@@ -213,9 +231,13 @@ function tyres(dt) {
   if (smoke.count || clouds.length) smoke.instanceMatrix.needsUpdate = true;
   smoke.count = clouds.length;
 }
+// The body on its springs when something lands on it.
+let dipping = 0;
+export const thud = (v) => (dipping -= v);
 // Once a frame. "there" says whether the car stands, "driven" how far it has rolled forward by itself.
 export function update(dt, there, driven, still) {
   if (there) car.driven = driven;
+  const was = car.on;
   car.on = still ? +there : cl(car.on + (there ? dt / 1.15 : -dt / 0.22));
   if (car.drift) {
     const { all, step } = car.drift;
@@ -229,6 +251,13 @@ export function update(dt, there, driven, still) {
     if (f === all.length - 1) stop();
   }
   if (!car.drift && (there || !car.on)) car.at = REST;
+  if (!still && there && was < 0.93 && car.on >= 0.93) thud(1);
+  for (let k = 0; k < 4; k++) {
+    dipping += ((-190 * car.dip - 13 * dipping) * dt) / 4;
+    car.dip += (dipping * dt) / 4;
+  }
+  if (!car.on) car.dip = dipping = 0;
+  body.position.y = HIP + car.dip;
   tyres(dt);
   root.visible = car.on > 0;
   if (!root.visible) return;
@@ -260,5 +289,20 @@ export const ground = [
     [0, 0, 0, 1],
   ]),
 );
+// How high it is, every half block from its tail to its nose: along the middle, and at its sides, which begin 1.5 from there.
+const TOP = [
+    2.29, 2.7, 2.77, 2.8, 2.97, 3.14, 3.29, 3.44, 3.48, 3.53, 3.49, 3.42, 3.19,
+    2.91, 2.63, 2.52, 2.49, 2.45, 2.38, 2.29, 2.11, 1.85, 1.43,
+  ],
+  SIDE = [
+    0, 2.46, 2.54, 2.62, 2.65, 2.71, 2.79, 2.84, 2.86, 2.86, 2.86, 2.86, 2.86,
+    2.83, 2.64, 2.52, 2.49, 2.45, 2.38, 2.26, 2.07, 1.67, 0,
+  ];
+// The same for a point on the floor of the scene, while the car stands where it was built.
+export const height = (x, z) => {
+  const i = Math.round((x - car.driven + 5.5) * 2),
+    w = Math.abs(z);
+  return w > 2.4 ? 0 : ((w < 1.5 ? TOP : SIDE)[i] ?? 0);
+};
 // How much of the blocks is still to be seen under it.
-export const bare = () => 1 - sm(cl((car.on - 0.55) / 0.4));
+export const bare = () => 1 - sm(cl((car.on - 0.48) / 0.3));

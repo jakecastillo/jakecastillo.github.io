@@ -1052,7 +1052,7 @@ export class Crew {
       }
       v +=
         (Math.min(pace, 1.1 + Math.max(0, left) * 3.2) - v) *
-        Math.min(1, dt * 9);
+        Math.min(1, dt * (pace > 6 ? 20 : 9));
       let go = v * dt;
       left -= go;
       while (go > 0 && i < p.length - 1) {
@@ -1196,6 +1196,30 @@ export class Crew {
     while (Math.abs(wrap(m.want - m.yaw)) > 0.12) yield;
   }
   // A leap along an arc. "to" is asked every step, because signs and shoulders move. "way" bends it, to clear the edge of something large: "on" goes up first and then over, "off" the other way round.
+  // How far a leap has come at a share of its time: across, and up.
+  arc(t, rise, way) {
+    // Going up behind a sign it climbs first and only then comes forward.
+    const soon = 1 - (1 - t) ** 2;
+    return [
+      rise ? t ** 5 : way === "on" ? t * t : way === "off" ? soon : t,
+      rise || way === "on" ? soon : way === "off" ? t * t : t,
+    ];
+  }
+  // The lowest leap that touches nothing on its way. "height" says how high things are at a place.
+  lowest(a, b, way, height) {
+    for (let high = 0.4; high < 2.2; high += 0.1) {
+      let free = true;
+      for (let t = 0.05; t < 1 && free; t += 0.05) {
+        const [k, up] = this.arc(t, false, way),
+          x = a[0] + (b[0] - a[0]) * k,
+          z = a[2] + (b[2] - a[2]) * k,
+          y = a[1] + (b[1] - a[1]) * up + 4 * high * t * (1 - t);
+        free = [-0.3, 0, 0.3].every((d) => height(x + d, z) < y + 0.1);
+      }
+      if (free) return high;
+    }
+    return 2.2;
+  }
   *leap(m, to, high = 1, secs = 0.5, rise = false, way = "") {
     m.on = null;
     for (let t = 0; t < 0.13; t += yield) m.squash = 1 - (t / 0.13) * 0.3;
@@ -1203,10 +1227,7 @@ export class Crew {
     m.fly = true;
     for (let t = 0; t < 1;) {
       const b = to();
-      // Going up behind a sign it climbs first and only then comes forward.
-      const soon = 1 - (1 - t) ** 2,
-        k = rise ? t ** 5 : way === "on" ? t * t : way === "off" ? soon : t,
-        up = rise || way === "on" ? soon : way === "off" ? t * t : t;
+      const [k, up] = this.arc(t, rise, way);
       m.x = a[0] + (b[0] - a[0]) * k;
       m.z = a[2] + (b[2] - a[2]) * k;
       m.y = a[1] + (b[1] - a[1]) * up + 4 * high * t * (1 - t);
@@ -1669,9 +1690,11 @@ export class Crew {
     return [
       m.x,
       m.y +
-        0.62 +
-        0.98 * this.big +
-        Math.abs(Math.sin(m.stride)) * 0.05 * (m.gait || 0),
+        0.5 +
+        this.big * m.squash +
+        Math.abs(Math.sin(m.stride)) *
+          0.055 *
+          Math.max(m.gait || 0, 0.7 * (m.pat || 0)),
       m.z,
     ];
   }
@@ -2115,9 +2138,12 @@ export class Crew {
     m.busy = false;
   }
   // Up onto something that moves, and there it rides: it tilts with what it stands on and leans against the pull, a little late like everybody. "ride" says how that moves, "pose" what the arms do.
-  *board(m, seat, ride, { after, pose, bow = 0 }) {
+  *board(m, seat, ride, { after, pose, bow = 0, thud, height }) {
     yield* this.wait(after);
-    yield* this.leap(m, seat, 1.5, 0.72, false, "on");
+    // As low as it can, so that nobody jumps in front of the words.
+    const high = this.lowest([m.x, m.y, m.z], seat(), "on", height);
+    yield* this.leap(m, seat, high, 0.72, false, "on");
+    thud?.();
     m.on = seat;
     let [far, wide] = [bow, 0];
     for (;;) {
@@ -2133,11 +2159,13 @@ export class Crew {
       m.tilt = [far - pitch, wide + roll];
     }
   }
-  *leave(m, after) {
+  *leave(m, after, height) {
     m.reach = 0;
     yield* this.wait(after);
-    const to = (m.dest = this.home(m));
-    yield* this.leap(m, () => [to[0], 0, to[1]], 1.8, 0.7, false, "off");
+    const [x, z] = (m.dest = this.home(m)),
+      to = [x, 0, z],
+      high = this.lowest([m.x, m.y, m.z], to, "off", height);
+    yield* this.leap(m, () => to, high, 0.7, false, "off");
     m.dest = null;
     m.busy = false;
     m.joy = 1.4;
@@ -2509,7 +2537,9 @@ export class Crew {
       if (this.veil[c] > 0.5 || this.solid[c] || back) {
         const s = this.home(m);
         m.dest = s;
-        m.job = light(this.walk(m, ...s, { pace: 4 }));
+        // Out of the way of the words it runs.
+        const pace = this.veil[c] > 4 ? 7 : 4;
+        m.job = light(this.walk(m, ...s, { pace }));
       }
     }
     // Not on every heading, or it is no surprise any more.
@@ -2813,7 +2843,24 @@ export class Crew {
           m.want = viewer + (m.n - 1.5) * 0.28;
         else m.want = Math.atan2(-m.x, -m.z);
       }
-      m.yaw += wrap(m.want - m.yaw) * (this.still ? 1 : 1 - Math.exp(-dt * 10));
+      {
+        // Critically damped: it gets going and comes to rest, in the time it took before.
+        const e = wrap(m.yaw - m.want),
+          j = ((m.whirl || 0) + 16 * e) * dt,
+          k = Math.exp(-16 * dt),
+          to = this.still ? 0 : (e + j) * k;
+        m.whirl = this.still || m.on ? 0 : ((m.whirl || 0) - 16 * j) * k;
+        // Its feet go along.
+        const by = Math.abs(to - e);
+        m.yaw = m.want + to;
+        m.pat =
+          (m.pat || 0) +
+          ((afoot ? Math.min(1, by / Math.max(dt, 0.001) / 5) : 0) -
+            (m.pat || 0)) *
+            Math.min(1, dt * 14);
+        if (afoot)
+          m.stride += Math.max(0, by * 2.6 - Math.min(moved, 0.5) * 5.4);
+      }
       m.joy = Math.max(0, m.joy - dt);
       m.wave = Math.max(0, (m.wave || 0) - dt);
       this.draw(m, time, dt);
@@ -2830,7 +2877,7 @@ export class Crew {
   }
   draw(m, time, dt) {
     const s = Math.sin(m.stride),
-      g = m.gait;
+      g = Math.max(m.gait, 0.7 * (m.pat || 0));
     m.g.position.set(m.x, m.y + Math.abs(s) * 0.055 * g, m.z);
     // Off the ride it stands straight again, with the arms down.
     if (!m.on) {
@@ -2851,6 +2898,7 @@ export class Crew {
     const up = -2.9 * m.arm;
     m.flown = Math.max(0, Math.min(1, m.flown + (m.flag ? dt : -dt) / 0.15));
     m.arms.forEach((a, i) => {
+      a.position.y = 0.32 + 0.16 * m.arm;
       const waves = i && m.wave > 0,
         side = i ? 1 : -1,
         holds = side === m.side ? m.flown : 0;

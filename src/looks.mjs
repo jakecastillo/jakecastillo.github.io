@@ -2,8 +2,10 @@
 // Every setting: ground, stage colour and radius, build size [width, height, centre], camera turn and tilt, light, lamp, side of the words, board and text colour
 export const WHITE = "#fffdf8",
   CREAM = "#f8f1e3",
+  // "sh" is how dark a shadow is. On dark ground it has to be stronger to be seen.
   LOOK = {
     hero: {
+      sh: 0.42,
       g: "#2440e0",
       f: "#3350ef",
       R: 8.4,
@@ -13,6 +15,7 @@ export const WHITE = "#fffdf8",
       tall: 0.62,
     },
     cube: {
+      sh: 0.42,
       g: "#2440e0",
       f: "#3350ef",
       R: 8.4,
@@ -22,6 +25,7 @@ export const WHITE = "#fffdf8",
     },
     // The four floors of the cube, one for each kind of work.
     floors: {
+      sh: 0.42,
       g: "#2440e0",
       f: "#3350ef",
       R: 8.4,
@@ -59,6 +63,7 @@ export const WHITE = "#fffdf8",
       right: true,
     },
     lock: {
+      sh: 0.42,
       g: "#0e4d40",
       f: "#166152",
       R: 9,
@@ -132,6 +137,7 @@ export const WHITE = "#fffdf8",
       near: 1.02,
     },
     arcade: {
+      sh: 0.55,
       g: "#1d1544",
       f: "#2a1f60",
       R: 8,
@@ -154,6 +160,7 @@ export const WHITE = "#fffdf8",
       close: 1.06,
     },
     table: {
+      sh: 0.42,
       g: "#2440e0",
       f: "#3350ef",
       R: 8.8,
