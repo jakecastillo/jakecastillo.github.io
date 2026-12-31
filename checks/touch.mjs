@@ -256,6 +256,24 @@ const jobs = {
     );
     for (const k in rest) need(rest[k], `the picture or the drift: not ${k}`);
   },
+  // On a phone, too, the car goes when it is tapped, and the pressed button does not move the page.
+  async tapped() {
+    const p = await open(phone);
+    await go(p, "cars");
+    await p.waitForTimeout(1500);
+    const tall = () =>
+        p.evaluate(
+          () => document.getElementById("rev").parentElement.offsetHeight,
+        ),
+      before = await tall();
+    await p.tap("#rev");
+    await p.waitForTimeout(300);
+    need((await tall()) === before, "a pressed button moves the words");
+    need(
+      await comes(p, () => test.garage.car.at.a > 1, null, 9000),
+      "the car does not go when it is tapped on a phone",
+    );
+  },
   // One press, one fall, also if it comes before the build stands.
   async push() {
     const p = await swift();
