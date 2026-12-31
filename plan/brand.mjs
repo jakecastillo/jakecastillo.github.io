@@ -72,9 +72,9 @@ await card.setContent(`<style>
 ${await font("text", "440 750")}${await font("sign", "850")}
 body{margin:0;height:630px;position:relative;overflow:hidden;background:#2440e0;font-family:Blocks}
 img{position:absolute;right:-70px;top:62px;width:860px;-webkit-mask:linear-gradient(90deg,#0000 2%,#000 17%)}
-h1{position:absolute;left:64px;top:150px;margin:0;font:850 92px/1.04 Blocks;color:#fffaf0;text-shadow:4px 5px #14249a}
+h1{position:absolute;left:64px;top:150px;margin:0;font:850 88px/1.04 Blocks;color:#fffaf0;text-shadow:4px 5px #14249a}
 p{position:absolute;left:64px;top:470px;margin:0;padding:16px 26px;background:#ffc233;color:#14141a;font:700 34px/1.2 Blocks}
-</style><img src="data:image/png;base64,${cube}"><h1>Why is it<br>built this<br>way?</h1><p>Jake Castillo, software engineer</p>`);
+</style><img src="data:image/png;base64,${cube}"><h1>So, what’s<br>the actual<br>problem?</h1><p>Jake Castillo, software engineer</p>`);
 await card.evaluate(() => document.fonts.ready);
 await card.screenshot({ path: at("og.png").pathname });
 await b.close();

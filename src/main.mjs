@@ -2146,9 +2146,9 @@ function fade(to, hex, duration) {
 const TOPICS = {
   work: [
     ["Overview", "work"],
-    ["Architecture", "architecture"],
-    ["Applications & AI", "ai-work", "Apps & AI"],
-    ["Delivery", "delivery"],
+    ["Solution design", "architecture", "Design"],
+    ["Software & AI", "ai-work", "Code & AI"],
+    ["Deployment", "delivery"],
     ["Security", "security"],
     ["Technical leadership", "lead-work", "Leadership"],
   ],
@@ -3132,7 +3132,7 @@ function roll(fig, dt) {
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (tag === "file") {
-    // A file goes from the store to the application, over the edge and down, and back.
+    // Data goes from the store to the application, over the edge and down, and back.
     const u = swing(),
       over = cl(u / 0.4),
       down = cl((u - 0.4) / 0.6);
@@ -3811,8 +3811,8 @@ function draw(t) {
     if (fig === "gate" && M.tags.gate[i] === "light")
       wish[i] = alarmed ? CROSS : PASS;
     if (fig === "table" && i === LETTER && sent.on) wish[i] = PASS;
-    // A sign goes before the next one comes to the same block.
-    if (token[i] !== wish[i] && drawn[i] < 0.02) token[i] = wish[i];
+    // A sign goes before the next one comes to the same block. Without movement nothing goes: they change at once.
+    if (token[i] !== wish[i] && (still || drawn[i] < 0.02)) token[i] = wish[i];
     drawn[i] = still
       ? +(wish[i] >= 0)
       : cl(
@@ -4003,6 +4003,7 @@ function draw(t) {
   }
   mean(rest ? goal.b : null);
   if (PAUSES[fig]) mark_(fig, k, taleAt(fig, tale.w).u[k]);
+  else if (rest && MARKS[fig]?.[k]) mark_(fig, k, swing());
   signpost(
     !rest
       ? []
@@ -4180,7 +4181,8 @@ function open() {
   Object.assign(lead.style, {
     left: `${o.left}px`,
     top: `${o.top}px`,
-    width: `${o.width + 1}px`,
+    // Only as much more as rounding may take: a whole pixel can move a word to another line.
+    width: `${o.width + 0.02}px`,
     fontSize: getComputedStyle(own).fontSize,
     lineHeight: getComputedStyle(own).lineHeight,
   });
@@ -4439,6 +4441,14 @@ const inRow = (fig, tag, a = 0) => {
       .sort((i, j) => at(i) - at(j));
   },
   MARKS = {
+    laptop: [
+      // Data comes in every form: a table, a picture, something live.
+      () =>
+        inRow("laptop", "file").flatMap((i) => [
+          [i, 0.5, signed_("image")],
+          [i, 0.75, signed_("broadcast")],
+        ]),
+    ],
     lighthouse: [
       () => [],
       () => {

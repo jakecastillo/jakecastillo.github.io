@@ -2,7 +2,7 @@
 
 The source of [jakecastillo.github.io](https://jakecastillo.github.io): a page where the tools I work with are blocks, and four robots build with them what I talk about.
 
-![Why is it built this way? A cube of blocks with the logos of tools, and robots beside it](public/og.png)
+![So, what’s the actual problem? A cube of blocks with the logos of tools, and robots beside it](public/og.png)
 
 The 64 toolkit items on the site are 64 blocks. They sit in seven interlocking pieces, one per toolkit group, that form a 4×4×4 cube. Each topic knocks the current build down and rebuilds the same blocks into something else. Four robots do the work: they get out of the way of the rubble, carry blocks, look after the finished build in pairs, and climb the headings.
 

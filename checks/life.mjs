@@ -59,12 +59,12 @@ const jobs = {
     const p = await open(desktop);
     for (const words of [
       "Fujifilm",
-      "with their vendors",
+      "integration with their vendors",
       "Kubernetes",
       "GR86",
       "Sound Voltex",
       "Python",
-      "in different languages",
+      "live streams and binary protocols",
       "Multi-agent",
     ]) {
       const [found, shown] = await p.evaluate(async (words) => {
@@ -221,7 +221,7 @@ const jobs = {
       ["work:~:text=Fujifilm", "away", 0],
       [":~:text=Cars", "cars", 0],
       [":~:text=Prisma", "skills", 0],
-      [":~:text=evaluation%20tools", "ai-work", 1],
+      [":~:text=known%20cases", "ai-work", 1],
       ["exp", "history", 0],
       ["engineer", "history", 1],
       ["beginning", "history", 2],

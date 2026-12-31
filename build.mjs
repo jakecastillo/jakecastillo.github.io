@@ -190,7 +190,7 @@ const meta = (html) => {
       "og:image:width": 1200,
       "og:image:height": 630,
       "og:image:alt":
-        "Why is it built this way? Jake Castillo, software engineer. A cube of toy blocks with small robots.",
+        "So, what’s the actual problem? Jake Castillo, software engineer. A cube of toy blocks with small robots.",
     };
   return [
     `<link rel="canonical" href="${home}">`,
