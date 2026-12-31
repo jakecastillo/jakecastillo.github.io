@@ -11,6 +11,7 @@ import {
   aa,
   qm,
   PACE,
+  unhurried,
   PAUSES,
   wayTo,
   taleAt,
@@ -990,6 +991,17 @@ function knock(v = 1, p = 1) {
 }
 
 // ---- Small effects
+// A tap on a block: down in four pictures, and slowly up again.
+const tapped_ = (sq) => ({
+  gl: [
+    { to: 0.9, duration: 70 },
+    { to: 0, duration: 430 },
+  ],
+  sq: [
+    { to: sq, duration: 70 },
+    { to: 1, duration: 430 },
+  ],
+});
 // A wave through the build itself. Anime.js reads each block's live 3D position, so it spreads outward from wherever it starts.
 function wave(from, g = 0.5, ms = 30) {
   if (still) return;
@@ -1087,7 +1099,7 @@ const crew = new Crew({
     knock,
     jolt,
     time: () => time,
-    glow: (i) => animate(fx[i], { gl: [0.9, 0], sq: [0.88, 1], duration: 520 }),
+    glow: (i) => animate(fx[i], { ...tapped_(0.88), ease: "outQuad" }),
     tap: (p) => wave(nearest(p), 0.4, 26),
     // Where a block is now, which may not be its place in the build.
     now: (i) => [...data.slice(i * 4, i * 4 + 3)],
@@ -1128,6 +1140,11 @@ const LEG = 2400,
       TOPICS[c].some((t) => t.indexOf(id) > 0),
     );
   },
+  // Without it the blocks would hesitate on their way up and then race across.
+  evener = (g) =>
+    1 +
+    0.5 * Math.exp(-(((g - 0.2) / 0.1) ** 2)) -
+    0.25 * Math.exp(-(((g - 0.47) / 0.1) ** 2)),
   haste = (l) =>
     !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 2.3 : 1.75,
   mv = { amt: 1, phase: 0, crank: 0 };
@@ -1387,7 +1404,7 @@ function next() {
   S.leg = {
     A: a,
     B: dest(a),
-    rate: RISE,
+    rate: 0.2,
     wait: Math.max(hold / 1000, 0.1),
     ...route(a, dest(a)),
   };
@@ -1451,8 +1468,9 @@ function drive(dt) {
   } /* still scrolling past sections: the rubble waits */
   else {
     l.rate +=
-      ((B === l.B ? RISE * haste(l) : 2.6) - l.rate) * (1 - Math.exp(-dt * 8));
-    S.f += q * l.rate;
+      ((B === l.B ? 1.06 * RISE * haste(l) : 2.6) - l.rate) *
+      (1 - Math.exp(-dt * 12));
+    S.f += q * l.rate * evener((S.f - FALL) / (1 - FALL));
     if (S.f >= 1) {
       S.T = l.B;
       S.f = 0;
@@ -1878,7 +1896,8 @@ function clasp() {
     lift.v = shut.on ? 0 : 1.05;
     return;
   }
-  const want = 1.05 * (1 - cl((scrollY - a.from) / (b.from - a.from)));
+  // The last one is shut before the entry ends, for whoever stops right there.
+  const want = 1.05 * (1 - cl((scrollY - a.from) / (0.85 * (b.from - a.from))));
   lift.v += (want - lift.v) * 0.3;
   const closed = goal.b.k === last && lift.v < 0.06;
   if (closed && !shut.on) {
@@ -1888,7 +1907,13 @@ function clasp() {
     jolt(0.24);
     ring(0, 0, 1, 20);
     wave([0.5, 0.35, 1], 0.7, 34);
-    animate(lamp, { intensity: [70, 7], duration: 900, ease: "outQuad" });
+    animate(lamp, {
+      intensity: [
+        { to: 70, duration: 110 },
+        { to: 7, duration: 790 },
+      ],
+      ease: "outQuad",
+    });
     animate(shut, { v: 1, duration: 260 });
   } else if (!closed && shut.on && goal.b.k < last) {
     shut.on = false;
@@ -1994,9 +2019,10 @@ function finish() {
   } else {
     if (!crew.loads.size)
       animate(drop, {
-        v: [0.22 * (0.4 + 0.6 * w), 0],
-        duration: 520,
-        ease: "outBounce",
+        v: [
+          { from: 0, to: 0.06 * w, duration: 80, ease: "outQuad" },
+          { to: 0, duration: 90, ease: "inQuad" },
+        ],
       });
     wave([0.5, 0, 0.5], 0.42, 26);
     if (fig === "camera")
@@ -2464,8 +2490,7 @@ const cast = (x, y) => {
   ray.setFromCamera(ndc, cam);
 };
 // A block lights up for a moment, as if somebody had touched it.
-const flash = (i) =>
-  animate(fx[i], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+const flash = (i) => animate(fx[i], { ...tapped_(0.9), ease: "outQuad" });
 // Finds the place in the scene whose picture is exactly where the layout wants the sign. Beside the build it stands on the floor; above the build it hangs on posts just behind it.
 function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
   cast(l.x, l.foot);
@@ -2849,6 +2874,8 @@ let was = 0,
   lastHit = 0,
   alarmed = 0,
   fromList = -1;
+// How much each block of the toolkit is lit because somebody points at it.
+const lit_ = new Float32Array(64);
 const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   // One change in four does not pass.
   fails = (wk) => wk.k === 1,
@@ -3256,7 +3283,7 @@ function tell(fig, k, u, go, dt) {
   tale.to = wayTo(fig, k, u);
   const gap = tale.to - tale.w,
     // Whoever has jumped ahead sees it all in short, and the last entry in full.
-    most = PACE * dt * Math.max(1, Math.abs(gap));
+    most = PACE * dt * Math.max(1, Math.abs(gap)) * unhurried(fig, tale.w);
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
   else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
 }
@@ -3336,22 +3363,37 @@ function roll(fig, dt) {
   chase.z += (z * near - chase.z) * k;
   chase.far += (+!!stunt - chase.far) * (1 - Math.exp(-dt * 2.6));
 }
+// How far the scroll has moved the parts of the laptop. It goes back by itself when the words move on, so that nothing jumps home.
+const past = { file: 0, near: 0, stop: 0 };
+function trailing(fig, k, dt) {
+  if (fig !== "laptop") return;
+  const to = swing(),
+    soft = 1 - Math.exp(-dt * 10);
+  for (const [n, at] of [
+    ["file", 0],
+    ["stop", 2],
+  ])
+    past[n] = still
+      ? +(k === at) * to
+      : past[n] + cl((k === at ? to : 0) - past[n], -dt / 0.5, dt / 0.5);
+  if (k === 1) past.near += (to - past.near) * (still ? 1 : soft);
+}
 function act(fig, i, p, q, k) {
   const tag = M.tags[fig]?.[i];
   if (tag === "file") {
     // Data goes from the store to the application, over the edge and down, and back.
-    const u = swing(),
+    const u = past.file,
       over = cl(u / 0.4),
       down = cl((u - 0.4) / 0.6);
-    p[0] += 1.9 * over * k;
-    p[1] += (0.25 * Math.sin(Math.PI * over) - down) * k;
-    p[2] += 0.4 * over * k;
+    p[0] += 1.9 * over;
+    p[1] += 0.25 * Math.sin(Math.PI * over) - down;
+    p[2] += 0.4 * over;
   } else if (tag === "ring" || tag === "handle") {
     // In front of the part it looks at, the glass comes closer with the scroll.
-    p[2] += 0.45 * swing() * k * sm(cl(glass * 5 - 4));
+    p[2] += 0.45 * past.near * sm(cl(glass * 5 - 4));
   } else if (tag === "stop") {
     // Nothing goes past this key by itself.
-    p[2] += 0.35 * swing() * k;
+    p[2] += 0.35 * past.stop;
   } else if (tag === "chairR") {
     // The seat for the visitor is offered.
     p[0] += cl(prog.v * 2.1) * k;
@@ -3687,6 +3729,7 @@ function draw(t) {
   docking(fig, k, go ? dt : 0);
   tell(fig, k, u_, go, dt);
   looking(fig, k, dt);
+  trailing(fig, k, dt);
   roll(fig, dt);
   {
     const on = fig === "table",
@@ -3741,7 +3784,15 @@ function draw(t) {
   // Stories go on until their build really falls.
   const tale_ = PAUSES[stood] && taleAt(stood, tale.w),
     bob = 0.07 * (1 + Math.sin(time * 1.7));
-  const falling = flying && f < FALL && f > was;
+  const falling = flying && f < FALL && f > was,
+    again_ = !!l?.kick && f < was;
+  // The build comes in a little high and sets down with the last of its speed, so that dust and shake come when it touches the ground.
+  if (l && !l.kick && f > 0.62 && l.B > 6)
+    l.high ??= crew.loads.size ? 0 : 0.22 * (0.4 + 0.6 * weight(l.B));
+  const hang =
+    l && l.high
+      ? l.high * sm((f - 0.62) / 0.24) * (1 - cl((f - 0.9) / 0.1) ** 2)
+      : 0;
   if (crew.loads.size) crew.trips(dt);
   was = f;
   // Under the pieces of the car no blocks are left.
@@ -3781,7 +3832,8 @@ function draw(t) {
           : 0;
       if (fig) twist[i] = 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
-      if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
+      if ((acts[i] > 0.002 || fig === "laptop") && fig)
+        act(fig, i, pp, q, acts[i]);
       if (fig === "cloud") {
         const own = docked(M.tags.cloud[i]);
         if (own)
@@ -3832,8 +3884,8 @@ function draw(t) {
       pp[2] = w.p[2];
       data[o + 3] = w.s * mv.amt * x.sq;
       wu = w.u;
-      // The change that fails the check does not ship: it is still red when it leaves the gate, and is gone before the end of the belt.
-      if (fails(wk)) data[o + 3] *= 1 - sm(cl((wu - 0.64) / 0.07));
+      // The change that fails the check does not ship: it turns red inside the gate, and is gone right behind it.
+      if (fails(wk)) data[o + 3] *= 1 - sm(cl((wu - GATE.to) / 0.05));
     } else {
       // In the toolkit a piece is only there from the step on that needs it.
       const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
@@ -3871,7 +3923,8 @@ function draw(t) {
         data[o + 3] *= 1 - sign.show * (1 - cl((gap - e_ * 0.35) / (e_ * 1.5)));
       }
     }
-    if (stood && !M.work[stood]) pp[1] += drop.v;
+    if (l) pp[1] += hang;
+    else if (stood && !M.work[stood]) pp[1] += drop.v;
     if (stood === "lock" && M.tags.lock[i] === "shackle")
       pp[1] += 1.05 * open_(LOCK[i]);
     data[o] = pp[0];
@@ -3931,9 +3984,8 @@ function draw(t) {
         hue = SCREEN;
       if (tg === "key") {
         // Red as long as its padlock is still open.
-        const warn =
-            goal.b.k === s.n - 2 && !shut.on ? cl(open_(LOCK[i]) * 6) : 0,
-          safe_ = goal.b.k === s.n - 2 && !shut.on ? 1 - warn : shut.v;
+        const warn = shut.on ? 0 : cl(open_(LOCK[i]) * 6),
+          safe_ = 1 - warn;
         hue = KEY.map(
           (v, a) =>
             v +
@@ -4002,8 +4054,15 @@ function draw(t) {
         g *= 1 - dim[i];
       }
     }
-    if (token[i] === CROSS && drawn[i] > 0.004)
-      hue = RED.map((v, a) => (hue?.[a] ?? v) * (1 - drawn[i]) + v * drawn[i]);
+    // Refused is red. In the cloud, where services are red themselves, accepted is green.
+    const said =
+      token[i] === CROSS
+        ? RED
+        : token[i] === PASS && fig === "cloud"
+          ? MINT
+          : null;
+    if (said && drawn[i] > 0.004)
+      hue = said.map((v, a) => (hue?.[a] ?? v) * (1 - drawn[i]) + v * drawn[i]);
     // Light would wash the sign out.
     if (fig && token[i] >= 0) g *= 1 - 0.8 * drawn[i];
     // A tool stands there in the colour it has in the toolkit.
@@ -4012,7 +4071,10 @@ function draw(t) {
       hue = c.map((v, a) => (hue?.[a] ?? v) * (1 - tagged[i]) + v * tagged[i]);
       g *= 1 - tagged[i];
     }
-    if (i === hot || i === fromList) g += 0.55;
+    lit_[i] +=
+      (+(i === hot || i === fromList) - lit_[i]) *
+      (still ? 1 : 1 - Math.exp(-dt * 16));
+    if (lit_[i] > 0.004) g += 0.55 * lit_[i];
     // A tool of this row that has no room to step out.
     else if (ledge.v && ledge.row.out.get(i) === null) g += 0.3 * ledge.v;
     for (let a = 0; a < 3; a++)
@@ -4039,7 +4101,11 @@ function draw(t) {
     // The logos of the tools, one block after the other.
     const logo = out(cl(plates.v * 1.6 - (i % 9) * 0.075)),
       // The covers close on the last bit of the way, so that a build is finished when it stands.
-      last_ = l ? l.inv && f > 0.84 && FIGS[l.B - 7] : fig,
+      last_ = !l
+        ? fig
+        : !S.f || again_
+          ? (!S.f || f < 0.16) && FIGS[l.A - 7]
+          : f > 0.74 && FIGS[l.B - 7],
       cover = +!!(last_ && !BARE.has(M.tags[last_][i]));
     const signed = +(wish[i] >= 0 && !l),
       pinned = +(badges.s === s && badge[i] >= 0 && !!fig && !l && !signed);
@@ -4048,7 +4114,7 @@ function draw(t) {
       : cl(tagged[i] + (pinned ? dt / 0.3 : -dt / 0.12), 0, 1);
     covers[i] +=
       (Math.max(cover, pinned, signed) - covers[i]) *
-      (still ? 1 : 1 - Math.exp(-dt * (l ? 14 : 9)));
+      (still ? 1 : 1 - Math.exp(-dt * (l ? 18 : 9)));
     // The whole number says which logo, the rest how strong it is.
     data[769 + o] =
       own_ > 0.01 && wish[i] < 0
@@ -4097,7 +4163,7 @@ function draw(t) {
     if (down !== pressed && down && !still) {
       show?.seek(890);
       const i = M.tags.camera.indexOf("shutter");
-      animate(fx[i], { gl: [0.9, 0], sq: [0.86, 1], duration: 420 });
+      animate(fx[i], { ...tapped_(0.86), ease: "outQuad" });
     }
     pressed = down;
   }
@@ -4612,6 +4678,10 @@ const tokens = new Map(
   CROSS = signed_("x"),
   CHANGE = signed_("git-commit"),
   WARN = signed_("warning"),
+  EDIT = signed_("pencil-simple"),
+  SPEC = signed_("note-pencil"),
+  // The middle of the ground on which all applications in the cloud stand.
+  SHARED = 20,
   APP = signed_("app-window"),
   PASS = signed_("check"),
   SPARK = signed_("sparkle"),
@@ -4660,16 +4730,80 @@ const inRow = (fig, tag, a = 0) => {
       .sort((i, j) => at(i) - at(j));
   },
   MARKS = {
+    cloud: [
+      // One project changes and is checked, and the others do not notice. What they share has a review of its own.
+      () => [
+        ...inRow("cloud", "app1")
+          .filter((i) => wish[i] >= 0)
+          .flatMap((i) => [
+            [i, 0.25, CHANGE],
+            [i, 0.45, PASS],
+          ]),
+        [SHARED, 0.6, CHANGE, -1],
+        [SHARED, 0.85, PASS, -1],
+      ],
+      () => [],
+      // Two write at once, each on its own way, and the database refuses one of them.
+      () => {
+        const [one] = inRow("cloud", "tab"),
+          [two] = inRow("cloud", "svc", 1),
+          [data_] = inRow("cloud", "data");
+        return [
+          [one, 0.25, EDIT],
+          [two, 0.25, EDIT],
+          [one, 0.6, CROSS],
+          [two, 0.6, PASS],
+          [data_, 0.6, wish[data_]],
+        ];
+      },
+    ],
+    lock: [
+      () => [],
+      // Every pull request is scanned, and only the one with something new in it has to wait.
+      () => {
+        const [a, b, c] = inRow("lock", "key");
+        return [
+          [a, 0.25, PASS],
+          [c, 0.35, PASS],
+          // Its old issue below stays, and holds up nobody.
+          [b, 0.45, CROSS],
+          [b, 0.78, PASS],
+        ];
+      },
+    ],
+    gate: [
+      () => [],
+      // An alert, a load test, and then the cost.
+      () =>
+        ids
+          .filter(
+            (i) => ["desk", "monitor"].includes(M.tags.gate[i]) && wish[i] >= 0,
+          )
+          .map((i) => [
+            i,
+            { "bell-ringing": 0.08, gauge: 0.36, coins: 0.68 }[
+              SIGNS[wish[i] - 64]
+            ],
+            wish[i],
+            -1,
+          ]),
+    ],
     laptop: [
-      // Data comes in every form: a table, a picture, something live.
+      // Data comes in every form: records, something live, something binary.
       () =>
         inRow("laptop", "file").flatMap((i) => [
-          [i, 0.5, signed_("image")],
-          [i, 0.75, signed_("broadcast")],
+          [i, 0.4, signed_("broadcast")],
+          [i, 0.75, signed_("binary")],
         ]),
     ],
     lighthouse: [
-      () => [],
+      // What was a requirement arrives as a spec.
+      () =>
+        [0.38, 0.64, 0.92].map((at, n) => [
+          inRow("lighthouse", `need${n + 1}`)[0],
+          at,
+          SPEC,
+        ]),
       () => {
         const sail = inRow("lighthouse", "sail"),
           [one, two, three] = [1, 2, 3].map(
@@ -4738,7 +4872,7 @@ function mark_(fig, k, u) {
     // On the way back it goes a little later, so that a resting hand does not flip it.
     const on = u >= m.at - (m.on ? 0.04 : 0);
     if (on && !m.on && !fresh && !still) {
-      animate(fx[m.i], { gl: [0.9, 0], sq: [0.9, 1], duration: 520 });
+      animate(fx[m.i], { ...tapped_(0.9), ease: "outQuad" });
       knock(0.8, m.sign === CROSS ? 0.6 : 1.2);
     }
     m.on = on;
@@ -4805,6 +4939,7 @@ const flank = new Flank({
   slot = ids.map((i) => shelves.findIndex((b) => +b.dataset.shelf === grid[i])),
   // How far each stack has stepped aside, in blocks.
   steps = new Float32Array(7),
+  halfway = new Float32Array(7),
   // It is back in its place before the blocks start to slide into the cube.
   aside = (i, u) => steps[slot[i]] * sm((u - 0.65) / 0.35),
   spot = (x, y, z) => toPx(v3.set(x, y, z)),
@@ -4917,7 +5052,9 @@ function leafing(s, up, dt) {
   let gap = 0;
   steps.forEach((v, j) => {
     const to = leaf.want?.[j] ?? 0;
-    steps[j] = still ? to : v + (to - v) * (1 - Math.exp(-dt / 0.09));
+    const k = still ? 1 : 1 - Math.exp(-dt / 0.055);
+    halfway[j] += (to - halfway[j]) * k;
+    steps[j] = v + (halfway[j] - v) * k;
     gap = Math.max(gap, Math.abs(to - steps[j]));
   });
   const there = g >= 0 && g === next_ && calm_ && gap < 0.1;
@@ -5090,7 +5227,7 @@ const rests = (n) => {
   }
   n.was = at;
   n.look = time;
-  return time > n.stir + 0.25;
+  return time > n.stir + 0.4;
 };
 // Names stand at their parts: those of the seven pieces, or what this step has to say about the build.
 function signpost(now) {
@@ -5539,7 +5676,9 @@ function place_(now, ahead) {
     // Hidden altogether for a moment: no line rather than a wrong one.
     p.n.a.classList.toggle("loose", !p.n.end);
     // Nor a name while its part is still on its way.
-    if (!p.n.end && time < p.n.since + 1.5) p.n.a.classList.remove("on");
+    if (p.n.end) p.n.met = crew.zone;
+    else if (p.n.met !== crew.zone && time < p.n.since + 1.5)
+      p.n.a.classList.remove("on");
     const tip = p.n.end ? sideAt(...p.n.end) : [x + w / 2, y + h / 2],
       to = [tip[0] - x - w / 2, tip[1] - y - h / 2],
       span = Math.hypot(...to),
@@ -5636,7 +5775,7 @@ $("shoot").onclick = () => {
   aloud("shoot");
   const i = M.tags.camera.indexOf("shutter");
   if (S.T === goal.T && !S.leg)
-    animate(fx[i], { gl: [0.9, 0], sq: [0.8, 1], duration: 420 });
+    animate(fx[i], { ...tapped_(0.8), ease: "outQuad" });
   knock(0.7, 2.4);
   snap = clock + 0.4;
 };

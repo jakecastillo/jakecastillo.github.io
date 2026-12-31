@@ -5,9 +5,10 @@ export { M };
 const grid = M.grid,
   ids = [...Array(64).keys()];
 // How much of each block can be seen, measured on both screens where its piece of the toolkit is shown.
+// Blocks 7 and 23 count for more than was measured, so that Helm and GitHub Actions stand where they are seen.
 const SEEN = [
-    0, 0, 0, 262, 26, 195, 15, 277, 14, 600, 617, 915, 200, 794, 835, 1095, 0,
-    0, 0, 274, 22, 194, 216, 508, 795, 0, 253, 437, 1004, 209, 470, 680, 1, 15,
+    0, 0, 0, 262, 26, 195, 15, 700, 14, 600, 617, 915, 200, 794, 835, 1095, 0,
+    0, 0, 274, 22, 194, 216, 690, 795, 0, 253, 437, 1004, 209, 470, 680, 1, 15,
     0, 271, 231, 742, 221, 723, 0, 390, 300, 468, 214, 873, 1169, 734, 849,
     1091, 814, 973, 1245, 735, 1082, 1504, 723, 749, 1398, 1408, 949, 1029,
     1127, 1697,
@@ -20,7 +21,16 @@ const SEEN = [
   );
 // Signs that parts of a build carry while the words are about them. They share a sheet with the logos and come after them.
 // Those the scene puts up by itself, whatever the page says.
-export const OWN = ["x", "check", "sparkle", "git-commit", "app-window"];
+export const OWN = [
+  "x",
+  "check",
+  "sparkle",
+  "git-commit",
+  "app-window",
+  "pencil-simple",
+  "note-pencil",
+  "warning",
+];
 export const SIGNS = [
   ...new Set([
     ...OWN,
@@ -88,12 +98,14 @@ export const paint = {
     keys: ["#2b2b3a", 0],
     stop: ["#f4532e", 0.25],
     screen: ["#2b2b3a", 0],
-    bar1: ["#7cc4ec", 0.2],
+    // One chart, so one colour, and a lighter shade beside it.
+    bar1: ["#ffe08a", 0.2],
     bar2: ["#ffc233", 0.2],
-    bar3: ["#f4532e", 0.2],
+    bar3: ["#ffe08a", 0.2],
     ring: ["#2440e0", 0],
     handle: ["#f2ece0", 0],
-    ai: ["#ffd84d", 0.25],
+    // Pink, like everything about AI in the toolkit.
+    ai: ["#f58fb3", 0.25],
     drive: ["#1f9a86", 0],
     file: ["#f2ece0", 0],
   },
@@ -243,6 +255,16 @@ export const partsOf = (build, names) =>
           const [, y, z] = poseAt(M, 7 + FIGS.indexOf(build), i)[0];
           return (
             M.tags[build][i] === "post" && z > 0 && Math.floor(y) === +n[4]
+          );
+        }
+        // "key#1" is the second of them from the left.
+        if (n.includes("#")) {
+          const [tag, nth] = n.split("#"),
+            across = (j) => poseAt(M, 7 + FIGS.indexOf(build), j)[0][0];
+          return (
+            M.tags[build][i] === tag &&
+            ids.filter((j) => M.tags[build][j] === tag && across(j) < across(i))
+              .length === +nth
           );
         }
         if (n[0] !== "@") return String(M.tags[build][i]) === n;

@@ -23,7 +23,7 @@ export const stops = tint;
 // ---- The 64 machines. Each face is a tray holding one of sixteen kinds of hardware.
 let sd = 7;
 const R = () => (sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296,
-  parts = { box: [], cyl: [], ring: [], core: [] },
+  parts = { box: [], cyl: [], ring: [], core: [], frame: [] },
   FQ = [
     aa(0, 0, 1, -Math.PI / 2),
     aa(0, 0, 1, Math.PI / 2),
@@ -280,16 +280,7 @@ let deck = [];
 for (cb = 0; cb < 64; cb++) {
   cf = 9;
   put("core", 0, -0.5 * 0.7, 0, 0.7, 0.7, 0.7, B(0.5));
-  for (const a of [-1, 1])
-    for (const b of [-1, 1]) {
-      const e = 0.444;
-      for (const [x, y, z, s] of [
-        [0, a * e, b * e, [0.976, 0.088, 0.088]],
-        [a * e, 0, b * e, [0.088, 0.8, 0.088]],
-        [a * e, b * e, 0, [0.088, 0.088, 0.8]],
-      ])
-        put("box", x, y - s[1] / 2, z, ...s, B(1));
-    }
+  put("frame", 0, -0.5, 0, 1, 1, 1, B(1));
   for (cf = 0; cf < 6; cf++) {
     let k = wants[cb][cf];
     if (k === undefined) {

@@ -215,6 +215,15 @@ const ASIDE = {
   loadAt = ({ u, held }) => 7 * u[1] - 5.5 + 3 * sm(held[1]),
   sag = (x) =>
     Math.abs(x) < 1.5 ? 0.36 * Math.cos((Math.PI * x) / 3) ** 2 : 0;
+// While one of them flies over the bridge the story goes slower.
+export const unhurried = (fig, w) =>
+  fig === "bridge" &&
+  Object.values(ASIDE).some(([, from]) => {
+    const v = (w - from) / LONG;
+    return v > 0.38 && v < 0.67;
+  })
+    ? 0.2
+    : 1;
 // When such a block is right above the place where it is set down.
 export const asideAt = (tag) => ASIDE[tag][1] + LONG * 0.85;
 // When the load is in the middle of the span, and when it is off it, as shares of its entry.
@@ -341,9 +350,9 @@ export const rowAt = (i, u, [X, Y]) => {
     lane = 0.25 + laneOf(i) * LANE,
     [a, b, c, d] = [
       [0, 0.25],
-      [0.25, 0.35],
-      [0.6, 0.25],
-      [0.85, 0.15],
+      [0.18, 0.42],
+      [0.5, 0.35],
+      [0.77, 0.23],
     ].map(([from, long]) => sm((u - from) / long));
   return [
     x + (X - x) * b,

@@ -150,6 +150,30 @@ await run(
         return test.data[i * 4 + 1] > 2.9 && test.data[i * 4] < 0.9;
       }),
     ),
+    // The data on the laptop goes home along the way it came when the words move on.
+    async data() {
+      const say = (t) => bad.push(`ai-work: ${t}`),
+        p = await open(say);
+      await stand(p, "ai-work", 0, 0.98);
+      const { most, way } = await p.evaluate(() => {
+        const [i] = test.part("laptop", "file"),
+          at = () => [...test.data.slice(i * 4, i * 4 + 3)],
+          far = (a, b) => Math.hypot(...a.map((v, n) => v - b[n])),
+          q = test.secs.find((s) => s.el.id === "ai-work").steps[1],
+          from = at();
+        let was = from,
+          most = 0;
+        scrollTo(0, q.from + (q.to - q.from) * 0.1);
+        skip(120, () => {
+          const now = at();
+          most = Math.max(most, far(now, was));
+          was = now;
+        });
+        return { most, way: far(was, from) };
+      });
+      if (way < 1.5) say("the data does not go home");
+      if (most > 0.4) say(`the data jumps ${most.toFixed(2)} in one picture`);
+    },
     async gate() {
       const say = (t) => bad.push(`delivery: ${t}`),
         p = await open(say),

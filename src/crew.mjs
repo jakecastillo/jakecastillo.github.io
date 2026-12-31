@@ -2,7 +2,11 @@
 // Block movement is known in advance, so while blocks are falling or flying the robots plan a path through space and time that dodges all of them. In between they work through small jobs, each written as a generator that runs one step per frame.
 import * as T from "three";
 import { animate } from "animejs";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import {
+  mergeGeometries,
+  mergeVertices,
+} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { boxAt, clash } from "./apart.mjs";
 import { aa, slerp, sm } from "./motion.mjs";
 
@@ -96,6 +100,12 @@ function robots(scene) {
       group.add(one);
     },
     cube = new T.BoxGeometry(1, 1, 1),
+    // Round at the edges, like the blocks.
+    round = (r, ...size) =>
+      mergeVertices(new RoundedBoxGeometry(...size, 2, r)),
+    torso = round(0.055, 0.66, 0.5, 0.54),
+    hand = round(0.025, 0.12, 0.1, 0.15),
+    tip = round(0.03, 0.12, 0.12, 0.12),
     disc = new T.CylinderGeometry(1, 1, 1, 20),
     cloth = new T.ExtrudeGeometry(
       new T.Shape([
@@ -127,7 +137,7 @@ function robots(scene) {
     });
     hd.position.y = 0.18;
     g.add(hd);
-    add(hd, cube, coat, 0, 0.25, 0, 0.66, 0.5, 0.54);
+    add(hd, torso, coat, 0, 0.25, 0, 1, 1, 1);
     add(hd, cube, ink, 0, 0.27, -0.29, 0.36, 0.26, 0.06);
     add(hd, cube, bone, 0, 0.33, -0.325, 0.22, 0.035, 0.03);
     add(hd, cube, bone, 0, 0.23, -0.325, 0.22, 0.035, 0.03);
@@ -140,13 +150,13 @@ function robots(scene) {
       a.position.set(s * 0.39, 0.32, 0);
       hd.add(a);
       add(a, cube, ink, 0, -0.13, 0, 0.09, 0.3, 0.12);
-      add(a, cube, bone, 0, -0.29, 0.02, 0.12, 0.1, 0.15);
+      add(a, hand, bone, 0, -0.29, 0.02, 1, 1, 1);
       return a;
     });
     const aerial = new T.Group();
     hd.add(aerial);
     add(aerial, cube, ink, 0, 0.57, 0, 0.035, 0.15, 0.035);
-    add(aerial, cube, bone, 0, 0.68, 0, 0.12, 0.12, 0.12);
+    add(aerial, tip, bone, 0, 0.68, 0, 1, 1, 1);
     const hatch = new T.Mesh(
       disc,
       new T.MeshBasicMaterial({ color: "#0c0c1c" }),

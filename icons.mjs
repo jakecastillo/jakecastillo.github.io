@@ -83,6 +83,9 @@ const WORDS = {
   linkedin: "p:linkedin-logo",
   // On blocks a plain tick reads better than one in a box.
   check: "b:check",
+  // Filled it could be anything soft.
+  cloud: "b:cloud",
+  "pencil-simple": "b:pencil-simple",
   x: "b:x",
   "radio-button": "b:radio-button",
 };

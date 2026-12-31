@@ -154,7 +154,7 @@ float grain(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.
 `,
   head = `attribute vec3 aPos,aScl;attribute vec4 aFQ,aCol,aAn;attribute vec4 aMis;uniform highp sampler2D uD;uniform float uT;varying vec3 vC;varying vec3 vX;varying vec3 vWP;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}vec3 ty(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}
-vec3 blk(vec3 p,bool n){int i=int(aMis.x+.5);p=n?p/aScl:p*aScl;if(aAn.x>2.5&&aAn.x<3.5&&!n)p.x=(p.x+.5*aScl.x)*(.3+.7*abs(sin(uT*aAn.y+aAn.w)))-.5*aScl.x;p=ty(p,aMis.y);if(!n){p+=aPos;if(aAn.x>1.5&&aAn.x<2.5)p.y-=aAn.z*pow(max(0.,sin(uT*aAn.y+aAn.w)),12.);}if(aAn.x>.5&&aAn.x<1.5)p=ty(p,uT*aAn.y);vec4 d=texelFetch(uD,ivec2(i,0),0);if(!n){vX.z=p.y;if(aFQ.w<1.5)p.y+=.35;}if(aFQ.w<1.5)p=qr(aFQ,p);p=qr(texelFetch(uD,ivec2(i,1),0),p);return n?normalize(p):p*d.w+d.xyz;}
+vec3 blk(vec3 p,bool n){int i=int(aMis.x+.5);p=n?p/aScl:p*aScl;if(aAn.x>2.5&&aAn.x<3.5&&!n)p.x=(p.x+.5*aScl.x)*(.3+.7*abs(sin(uT*aAn.y+aAn.w)))-.5*aScl.x;p=ty(p,aMis.y);if(!n){p+=aPos;if(aAn.x>1.5&&aAn.x<2.5)p.y-=aAn.z*pow(max(0.,sin(uT*aAn.y+aAn.w)),12.);}if(aAn.x>.5&&aAn.x<1.5)p=ty(p,uT*aAn.y);vec4 d=texelFetch(uD,ivec2(i,0),0);if(!n){vX.z=p.y;if(aFQ.w<1.5)p.y=p.y*.86+.35;}if(aFQ.w<1.5)p=qr(aFQ,p);p=qr(texelFetch(uD,ivec2(i,1),0),p);return n?normalize(p):p*d.w+d.xyz;}
 `,
   xf = `vec3 transformed=blk(position,false);vWP=transformed;`;
 const FADE = "if(mist()>grain()*.96+.02)discard;";
@@ -227,6 +227,107 @@ const solid = (g) => {
     new T.Float32BufferAttribute(keep, 3),
   );
 };
+// The frame of a block, open on all six sides. Its edges and corners are round, like those of a toy, and catch the light.
+function frame() {
+  const HALF = 0.488,
+    OPEN = 0.4,
+    ROUND = 0.05,
+    RIM = 0.022,
+    STEPS = 3,
+    FLAT = HALF - ROUND,
+    at = [],
+    normal = [],
+    // Four corners, each with a normal of its own, seen from outside.
+    face = (p, n) => {
+      const [a, b, c] = p.map((v) => new T.Vector3(...v)),
+        out =
+          b
+            .sub(a)
+            .cross(c.sub(a))
+            .dot(new T.Vector3(...n[0])) > 0;
+      for (const i of out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+        at.push(...p[i]);
+        normal.push(...n[i]);
+      }
+    };
+  for (let a = 0; a < 3; a++) {
+    // The same for all three directions: "to" puts what lies along one of them, and across it, into place.
+    const to = (x, y, z) => {
+      const v = [];
+      v[a] = x;
+      v[(a + 1) % 3] = y;
+      v[(a + 2) % 3] = z;
+      return v;
+    };
+    for (const s of [-1, 1]) {
+      for (const [c, d] of [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ]) {
+        // One side of the opening: "far" from its middle, "deep" along the way in.
+        const line = (far, deep) =>
+            [-1, 1].map((e) =>
+              to(s * deep, c * far + d * e * far, d * far + c * e * far),
+            ),
+          strip = (p, q, n) => {
+            const [k, l] = line(...p),
+              [m, o] = line(...q);
+            face([k, l, o, m], Array(4).fill(n));
+          };
+        strip([FLAT, HALF], [OPEN + RIM, HALF], to(s, 0, 0));
+        strip(
+          [OPEN + RIM, HALF],
+          [OPEN, HALF - RIM],
+          to(s * Math.SQRT1_2, -c * Math.SQRT1_2, -d * Math.SQRT1_2),
+        );
+        strip([OPEN, HALF - RIM], [OPEN, OPEN], to(0, -c, -d));
+      }
+      for (const u of [-1, 1]) {
+        const turn = (k) => (k / STEPS) * (Math.PI / 2),
+          // The edge along this direction, and the corner at its end.
+          edge = (k) => [0, u * Math.cos(turn(k)), s * Math.sin(turn(k))],
+          tip = (k, l, e) => [
+            e * Math.sin(turn(l)),
+            u * Math.cos(turn(l)) * Math.cos(turn(k)),
+            s * Math.cos(turn(l)) * Math.sin(turn(k)),
+          ],
+          on = (n, e) =>
+            to(
+              e * FLAT + n[0] * ROUND,
+              u * FLAT + n[1] * ROUND,
+              s * FLAT + n[2] * ROUND,
+            );
+        for (let k = 0; k < STEPS; k++) {
+          const n = [edge(k), edge(k + 1)];
+          face(
+            [on(n[0], -1), on(n[0], 1), on(n[1], 1), on(n[1], -1)],
+            [n[0], n[0], n[1], n[1]].map((v) => to(...v)),
+          );
+          // All eight corners once.
+          if (!a)
+            for (const e of [-1, 1])
+              for (let l = 0; l < STEPS; l++) {
+                const all = [
+                  tip(k, l, e),
+                  tip(k + 1, l, e),
+                  tip(k + 1, l + 1, e),
+                  tip(k, l + 1, e),
+                ];
+                face(
+                  all.map((v) => on(v, e)),
+                  all.map((v) => to(...v)),
+                );
+              }
+        }
+      }
+    }
+  }
+  return new T.BufferGeometry()
+    .setAttribute("position", new T.Float32BufferAttribute(at, 3))
+    .setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+}
 const lathe = new T.LatheGeometry(
     [
       [0, -0.5],
@@ -248,6 +349,7 @@ const lathe = new T.LatheGeometry(
     26,
   ),
   shapes = {
+    frame: frame(),
     box: new T.BoxGeometry(1, 1, 1),
     core: new T.BoxGeometry(1, 1, 1),
     cyl: solid(lathe.toNonIndexed()),
@@ -323,8 +425,9 @@ const CELL = 256,
   g.index = box.index;
   g.setAttribute("position", box.attributes.position);
   g.setAttribute("normal", box.attributes.normal);
-  A("aPos", 3, () => [0, 0.07, 0]);
-  A("aScl", 3, () => [0.8, 0.13, 0.8]);
+  A("aPos", 3, () => [0, 0.0835, 0]);
+  // A little wider than its opening: two sides in the same place would flicker.
+  A("aScl", 3, () => [0.828, 0.13, 0.828]);
   A("aFQ", 4, ({ f }) => FQ[f]);
   // The colour of the block, a little lighter than its frame.
   A("aCol", 4, () => [1.12, 0, 0, 0]);
