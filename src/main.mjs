@@ -6083,7 +6083,7 @@ function* layOut() {
   // After a failure the same button brings the scene back.
   $("plain").hidden = !ok && !plain && !broken;
   // It says what it does, not what is on.
-  $("plain").textContent = plain || broken ? "Show the build" : "Text only";
+  $("plain").textContent = plain || broken ? "Back to 3D" : "Text only";
   // On the text page it keeps its place, so that the menu does not move away under the pointer.
   $("snd").hidden = !ok && !plain;
   if (!ok) {

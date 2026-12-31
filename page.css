@@ -416,6 +416,12 @@ header #marks .then i::before {
     font-weight: 400;
   }
 }
+/* But on the text page the way back has to be easy to find. */
+html:not(.live) #plain {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
 /* Where the row stands under the chapters, the present topic is a tab like its chapter, and the others are lighter. */
 @media (min-width: 1101px) {
   .live header #marks a:not(.then) {
