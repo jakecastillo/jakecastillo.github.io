@@ -53,7 +53,21 @@ await together(
     for (const [id, n] of stops) {
       await go(p, id, n);
       // On narrow screens a name that repeats the open entry is left out, and then there may be none.
-      if (!(await comes(p, () => test.names().length, null, 1500))) {
+      const named = () => comes(p, () => test.names().length, null, 1500);
+      let there = await named();
+      // In a story a part may get its name only once something has happened to it.
+      if (!there && options.hasTouch) {
+        await p.evaluate(
+          ([id, n]) => {
+            const b = test.secs.find((s) => s.el.id === id).steps[n];
+            scrollTo(0, b.from + (b.to - b.from) * 0.9);
+          },
+          [id, n],
+        );
+        await comes(p, () => test.settled());
+        there = await named();
+      }
+      if (!there) {
         none[screen] = (none[screen] ?? 0) + 1;
         if (!options.hasTouch || none[screen] > 2)
           bad.push(`${screen} ${id}, step ${n}: no names at all`);

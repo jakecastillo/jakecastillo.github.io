@@ -3,7 +3,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { readFileSync } from "node:fs";
 import { save } from "./save.mjs";
-import { H, assign, clash, deepest, hit, size } from "./solid.mjs";
+import { assign, clash, deepest, hit, size } from "./solid.mjs";
 import {
   FALL,
   aa,
@@ -12,7 +12,6 @@ import {
   poseAt,
   legAt,
   fallAt,
-  working,
   PAUSES,
   endOf,
   taleAt,
@@ -46,8 +45,12 @@ const row = (n, f) => [...Array(n).keys()].map(f),
       q: I,
       t,
     }));
-// The underside of every block is a plain cover. Turning it outwards gives a build calm, solid surfaces.
-const FRONT = aa(1, 0, 0, -PI / 2);
+// The same with a little air between the blocks, from the middle of the first one.
+const wall = ([x, y, z], w, h, d, t) =>
+  box(0, 0, 0, w, h, d, t).map((b) => ({
+    ...b,
+    p: [x + 1.02 * b.p[0], y + 1.02 * (b.p[1] - 0.5), z + 1.02 * b.p[2]],
+  }));
 // Figures that were drawn block by block: place, turn (axis and degrees) and part of each.
 const DRAWN = JSON.parse(
     readFileSync(new URL("figures.json", import.meta.url)),
@@ -63,39 +66,8 @@ export const FIG = {
   cloud: drawn("cloud"),
   laptop: drawn("laptop"),
   // Three repositories on one base of shared checks, each with a padlock of its own.
-  lock: [
-    ...box(-5, 0, -0.5, 11, 1, 2, "base"),
-    ...["A", "B", "C"].flatMap((n, k) => {
-      const x = 4 * (k - 1);
-      return [
-        ...box(x - 1, 1, 0, 3, 3, 1, "body" + n).map((b) =>
-          b.p[0] === x && b.p[1] === 2.5 ? { ...b, t: "key" } : b,
-        ),
-        ...[
-          [-1, 4.5],
-          [1, 4.5],
-          [-1, 5.5],
-          [0, 5.5],
-          [1, 5.5],
-        ].map(([dx, y]) => ({ p: [x + dx, y, 0], q: I, t: "shackle" })),
-      ];
-    }),
-  ],
-  gate: [
-    ...box(-6.5, 0, -0.5, 14, 1, 2, "belt"),
-    ...[-1.56, 1.56].flatMap((z) => box(-0.5, 0, z, 2, 4, 1, "post")),
-    ...[-1.56, -0.51, 0.51, 1.56].flatMap((z) =>
-      box(-0.5, 4.05, z, 2, 1, 1, "beam"),
-    ),
-    ...box(-0.5, 5.1, 0, 2, 1, 1, "light"),
-    ...box(3.2, 0, -2.6, 2, 3, 1, "desk"),
-    ...row(4, (k) => ({
-      p: working("gate", { k }, 0).p,
-      q: I,
-      t: "item",
-      m: { k },
-    })),
-  ].map((b) => (b.t === "desk" && b.p[1] > 1 ? { ...b, t: "monitor" } : b)),
+  lock: drawn("lock"),
+  gate: drawn("gate"),
   lighthouse: drawn("lighthouse"),
   // A straight climb from the first job to the present one: sixteen steps, two blocks deep and two high.
   stairs: row(16, (n) =>
@@ -107,36 +79,34 @@ export const FIG = {
       })),
     ),
   ).flat(),
+  // A long low body with a silver plate on top, a round lens, and the button.
   camera: [
-    ...box(-2.5, 0, -0.5, 6, 4, 2, "body"),
-    ...row(7, (n) => {
-      const a = PI / 2 + (n / 7) * PI * 2;
+    ...wall([-3.06, 0.5, -0.51], 7, 3, 2, "body"),
+    ...wall([-3.06, 3.56, -0.51], 7, 1, 2, "top"),
+    ...row(6, (n) => {
+      const a = ((n + 0.5) / 6) * PI * 2 + PI / 2;
       return {
-        p: [Math.cos(a) * 1.57, 2.14 + Math.sin(a) * 1.57, 1.52],
+        p: [Math.cos(a) * 1.42, 2.02 + Math.sin(a) * 1.42, 1.53],
         q: aa(0, 0, 1, a),
         t: "barrel",
       };
     }),
-    { p: [0, 2.14, 1.52], q: I, t: "lens" },
-    ...box(-0.5, 4, -0.5, 2, 1, 2, "finder"),
-    ...box(-2.5, 4, 0, 1, 1, 1, "dial"),
-    ...box(2.5, 4, 0, 1, 1, 1, "shutter"),
-    ...box(2.6, 0, 1.52, 1, 2, 1, "grip"),
-  ].map((b) =>
-    b.t === "body" && (b.p[1] === 3.5 || b.p[1] === 0.5)
-      ? { ...b, t: "top", q: b.p[2] > 0 ? FRONT : I }
-      : b.t === "body" && b.p[2] > 0
-        ? { ...b, q: FRONT }
-        : b,
-  ),
+    { p: [0, 2.02, 1.53], q: I, t: "lens" },
+    { p: [-2.04, 4.58, 0.51], q: I, t: "shutter" },
+  ],
+  // The cabinet: a base, a desk with a knob and three buttons, the screen, and four lamps on top, one for each note.
   arcade: [
-    ...box(-1, 0, -1.5, 3, 3, 3, "body"),
-    ...box(-1, 3, -1.5, 3, 1, 3, "deck"),
-    ...box(-1, 3, 1.5, 3, 1, 1, "button"),
-    ...box(-1, 4, -1.5, 3, 3, 1, "body"),
-    ...box(-1, 4, -0.5, 3, 3, 1, "screen"),
-    ...box(-1, 7, -1.5, 3, 1, 2, "sign"),
-    { p: [-1, 4.55, 1], q: aa(0, 0, 1, 0.12), t: "stick" },
+    ...wall([-1.53, 0.5, -1.02], 4, 2, 3, "body"),
+    ...wall([-1.53, 2.54, -1.02], 4, 1, 1, "body"),
+    ...wall([-1.53, 2.54, 0], 4, 1, 2, "deck"),
+    ...wall([-1.53, 3.56, -1.02], 4, 4, 1, "body").map((b) =>
+      Math.abs(b.p[0]) < 1 ? { ...b, t: "screen" } : b,
+    ),
+    ...wall([-1.53, 7.64, -1.02], 4, 1, 1, "body"),
+    ...wall([-1.53, 7.64, 0], 4, 1, 1, "sign"),
+    ...wall([-1.53, 3.56, 1.02], 4, 1, 1, "button").map((b, n) =>
+      n ? b : { ...b, t: "knob" },
+    ),
   ],
   car: drawn("car"),
 };
@@ -167,14 +137,18 @@ for (const [k, f] of Object.entries(FIG)) {
     throw Error(`${k}: blocks overlap: ${which.slice(0, 5).join(", ")}`);
   }
 }
-// The stories the finished builds tell, from the first moment to the last, on calm water and on the highest wave. Blocks stay 0.015 apart.
+// The stories the finished builds tell, from the first moment to the last, on calm water and on the highest wave, and with the robots as large as on a phone, which carry things higher. Blocks stay 0.015 apart.
 size(0.4975);
 for (const fig of Object.keys(PAUSES)) {
   const end = endOf(fig),
     N = Math.ceil(end * 3000);
-  for (const bob of [0, 0.07, 0.14])
+  for (const [bob, big] of [
+    [0, 1],
+    [0.07, 1.28],
+    [0.14, 1],
+  ])
     for (let n = 0; n <= N; n++) {
-      const t = taleAt(fig, (end * n) / N),
+      const t = { ...taleAt(fig, (end * n) / N), big },
         c = clash((i) => {
           const { p, q, t: tag } = FIG[fig][i];
           return story(fig, tag, [p, q], t, bob) ?? [p, q];
@@ -387,8 +361,6 @@ for (const [name, f] of Object.entries(FIG)) {
             ok = L;
             ok.note = fallBad;
             M.tags[name] = as.map((j) => f[j].t);
-            if (f.some((b) => b.m))
-              (M.work ||= {})[name] = as.map((j) => f[j].m || 0);
             break search;
           }
         }
@@ -406,34 +378,6 @@ for (const [name, f] of Object.entries(FIG)) {
   });
   M.legs.push(ok);
   cur = [...Array(64).keys()].map((i) => legAt(ok, i, 1));
-}
-// The moving parts of finished builds, checked through a full cycle.
-size(0.488);
-for (const n of Object.keys(M.work)) {
-  const L = M.legs[Object.keys(FIG).indexOf(n)];
-  let c = 0;
-  for (let f = 0; f < 1400; f++) {
-    const st = ids64
-      .map((i) => {
-        const m = M.work[n][i];
-        if (!m) return [...legAt(L, i, 1), 1];
-        const w = working(n, m, f / 100);
-        return [w.p, I, w.s];
-      })
-      .filter((x) => x[2] > 0.02);
-    for (let i = 0; i < st.length; i++)
-      for (let j = i + 1; j < st.length; j++)
-        if (
-          Math.max(
-            ...[0, 1, 2].map(
-              (a) =>
-                Math.abs(st[i][0][a] - st[j][0][a]) - H * (st[i][2] + st[j][2]),
-            ),
-          ) < 0
-        )
-          c++;
-  }
-  if (c) throw Error(`${n}: ${c} overlaps while it works`);
 }
 console.log("plans done", (Date.now() - t0) / 1000);
 // Independent pass over the whole journey, finer than any search step.

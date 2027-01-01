@@ -12,15 +12,7 @@ import {
 const b = await launch(),
   bad = [],
   // Robots leave the first picture and the driving car alone on purpose, and where all of them have a part in the story nobody works beside it.
-  busy = [
-    "ai-work",
-    "delivery",
-    "security",
-    "lead-work",
-    "history",
-    "approach",
-    "contact",
-  ];
+  busy = ["ai-work", "security", "lead-work", "history", "approach", "contact"];
 // Runs in the page. each() looks at every frame, and over() hands out the faults since the last time.
 const watch = () => {
   const { crew } = test,
@@ -222,7 +214,11 @@ const watch = () => {
 const look = () => {
   const { crew, goal, data, V } = test,
     card = goal.s.boards.find((b) => b.entry?.at === goal.b.k);
-  // Where all of them have a part in the story nobody is posted.
+  // Where all of them have a part in the story nobody is posted, and everybody is at the place the story has for them.
+  if (test.cast().includes(goal.s.el.id)) {
+    const off = crew.all.filter((m) => !m.on).map((m) => m.n);
+    return { late: off.length && `robots ${off} are not at their places` };
+  }
   if (!crew.hue || !crew.topic || !card || crew.aboard) return null;
   const m = crew.all.find((m) => m.keeps === crew.zone);
   // Where a pennant would cover something wherever it is, nobody is posted.
@@ -402,18 +398,15 @@ const walk = async () => {
       console.log(
         `${screen}: ${looks} looks, late ${late.length}, no room ${full}`,
       );
-      // On phones there are no pennants.
-      if (screen !== "phone") {
-        // Somebody can still be on the way or be pushed aside just then, but it should be the exception.
-        if (!looks || late.length > looks / 5)
-          bad.push(
-            ...late,
-            `${screen}: nobody in place in ${late.length} of ${looks}`,
-          );
-        // The narrower the window, the less floor there is beside the words.
-        if (full > looks / (screen === "desktop" ? 10 : 4))
-          bad.push(`${screen}: no room for a pennant in ${full} of ${looks}`);
-      }
+      // Somebody can still be on the way or be pushed aside just then, but it should be the exception.
+      if (!looks || late.length > looks / 5)
+        bad.push(
+          ...late,
+          `${screen}: nobody in place in ${late.length} of ${looks}`,
+        );
+      // The narrower the window, the less floor there is beside the words.
+      if (full > looks / (screen === "desktop" ? 10 : 4))
+        bad.push(`${screen}: no room for a pennant in ${full} of ${looks}`);
       await p.close();
     }),
   );

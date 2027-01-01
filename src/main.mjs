@@ -6,7 +6,10 @@ import {
   poseAt,
   legAt,
   directLeg,
-  working,
+  BELT,
+  belt,
+  itemOf,
+  locks,
   FALL,
   aa,
   qm,
@@ -57,7 +60,8 @@ import { Sign, LEAD, fit, headHeight, park, places, warm } from "./words.mjs";
 import { boxAt, giveWay } from "./apart.mjs";
 import { COATS, Crew } from "./crew.mjs";
 import * as garage from "./car.mjs";
-import { SETS, bare, dress, whole } from "./sets.mjs";
+import { SETS, bare, dress, tint as hued, whole } from "./sets.mjs";
+import { LOOKS, dark, develop as onSheet, flare } from "./camera.mjs";
 import { unpack } from "./falls.mjs";
 import { CREAM, LOOK, WHITE, lookOf } from "./looks.mjs";
 import { Flank } from "./flank.mjs";
@@ -356,7 +360,7 @@ const turnsOf = (s) => {
 const clearOf = (s, v, turns, cards, k = 0.6, whole = false) =>
   turns.every((turn) => {
     pose(v, turn);
-    return posesFor(s).every(([p]) => {
+    return [...posesFor(s), ...(SETS[s.look]?.seen ?? [])].every(([p]) => {
       const [x, y, r] = seenAt(p, k),
         e = r + 14;
       return (
@@ -389,7 +393,7 @@ function part(s, side) {
       for (const turn of turns) {
         pose(v, turn);
         for (const [i, [p]] of posesFor(s).entries())
-          if (!["belt", "desk", "monitor", "item"].includes(M.tags.gate[i])) {
+          if (/post|beam|light/.test(M.tags.gate[i])) {
             const [x, , e] = seenAt(p, 0.6);
             x0 = Math.max(x0, x + e);
           }
@@ -417,10 +421,10 @@ function part(s, side) {
     one = lay(0);
   let done = null;
   // As large as possible, and then as far to the left as the first card allows.
-  for (let n = 0; n < 98 && !done; n++) {
-    const size = 1 - 0.015 * Math.floor(n / 7);
+  for (let n = 0; n < 196 && !done; n++) {
+    const size = 1 - 0.015 * Math.floor(n / 14);
     s.view = [
-      0.55 + 0.008 * (n % 7),
+      0.55 + 0.008 * (n % 14),
       (safe - 8 - (safe - 200) * 0.5 * size) / H,
       0.84 * size,
       ((safe - 200) / H) * size,
@@ -1078,9 +1082,7 @@ function puff(x, z, n = 6, p = 1) {
   });
 }
 const shake = { v: 0 },
-  lift = { v: 0 },
   drop = { v: 0 },
-  shut = { v: 0 },
   lamp = new T.PointLight("#ffffff", 0, 18, 1.6);
 scene.add(lamp);
 const jolt = (p) =>
@@ -1146,8 +1148,7 @@ const LEG = 2400,
     0.5 * Math.exp(-(((g - 0.2) / 0.1) ** 2)) -
     0.25 * Math.exp(-(((g - 0.47) / 0.1) ** 2)),
   haste = (l) =>
-    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 2.3 : 1.75,
-  mv = { amt: 1, phase: 0, crank: 0 };
+    !l.kick && chapterAt(l.A) && chapterAt(l.A) === chapterAt(l.B) ? 2.3 : 1.75;
 let kicked = false,
   // The section whose build should fall as soon as it stands.
   asked = null,
@@ -1161,23 +1162,10 @@ let kicked = false,
 function stand() {
   let ms = 0;
   crew.ready = false;
-  if (mv.phase > 0) {
-    ms = 230;
-    animate(mv, {
-      amt: 0,
-      duration: 110,
-      ease: "inQuad",
-      onComplete: () => {
-        mv.phase = mv.crank = 0;
-        animate(mv, { amt: 1, duration: 110, ease: "outQuad" });
-      },
-    });
-  }
   // What has moved in a story goes home the way it came. draw() takes it there, which needs a little less than this.
   if (tale.w > 0) ms = Math.max(ms, 150);
-  // The padlock shuts, and the yellow piece goes back into the cube.
+  // The yellow piece goes back into the cube.
   for (const [v, t] of [
-    [lift, 200],
     [drop, 120],
     [pop, 230],
     [ledge, 120],
@@ -1599,7 +1587,7 @@ const square = ([x, y, z, w]) =>
   );
 function choose(l, rubble, fate, early = false) {
   if (still || (!l.kick && l.B < 7)) return [];
-  const work = M.work[FIGS[(l.kick ? l.A : l.B) - 7]] || [],
+  const tags = M.tags[FIGS[(l.kick ? l.A : l.B) - 7]] || [],
     out = [],
     eye = [Math.sin(goalV.y), 0.3, Math.cos(goalV.y)],
     { high } = crew,
@@ -1626,7 +1614,7 @@ function choose(l, rubble, fate, early = false) {
     const id = l.inv ? l.inv.indexOf(j) : j,
       [home, turn] = fate[j],
       [p, q] = rubble[j];
-    if (work[id] || p[1] > 1.05) continue;
+    if (tags[id] === "item" || p[1] > 1.05) continue;
     // Somewhere to stand beside it, with nothing in the way of lifting it overhead.
     let beside = null,
       near = 40;
@@ -1910,45 +1898,7 @@ function light(s, k) {
   );
 }
 // Which of the three padlocks a block belongs to, from the left.
-const LOCK = poses(9).map(([p]) => Math.round(p[0] / 4) + 1),
-  // How far this one still has to go: they shut one after the other.
-  open_ = (n) => sm(cl((lift.v / 1.05 - 0.29 * (2 - n)) / 0.42));
-// The visitor closes the padlocks: they come down while the first entry is read, and are shut with the second.
-function clasp() {
-  const last = goal.s.n - 1,
-    b = goal.s.steps[last],
-    a = goal.s.steps[last - 1];
-  if (!a) return;
-  if (still) {
-    shut.on = goal.b.k === last;
-    shut.v = +shut.on;
-    lift.v = shut.on ? 0 : 1.05;
-    return;
-  }
-  // The last one is shut before the entry ends, for whoever stops right there.
-  const want = 1.05 * (1 - cl((scrollY - a.from) / (0.85 * (b.from - a.from))));
-  lift.v += (want - lift.v) * 0.3;
-  const closed = goal.b.k === last && lift.v < 0.06;
-  if (closed && !shut.on) {
-    shut.on = true;
-    lift.v = 0;
-    knock(1.4, 0.55);
-    jolt(0.24);
-    ring(0, 0, 1, 20);
-    wave([0.5, 0.35, 1], 0.7, 34);
-    animate(lamp, {
-      intensity: [
-        { to: 70, duration: 110 },
-        { to: 7, duration: 790 },
-      ],
-      ease: "outQuad",
-    });
-    animate(shut, { v: 1, duration: 260 });
-  } else if (!closed && shut.on && goal.b.k < last) {
-    shut.on = false;
-    animate(shut, { v: 0, duration: 200 });
-  }
-}
+const LOCK = poses(9).map(([p]) => Math.round(p[0] / 4) + 1);
 // Not everything lands equally hard. The work is what counts, the hobbies are lighter, and the table is set down without a sound.
 const WEIGHT = { stairs: 0.5, camera: 0.5, car: 0.5, arcade: 0.6, table: 0 },
   weight = (T_) => WEIGHT[FIGS[T_ - 7]] ?? 1,
@@ -1980,7 +1930,7 @@ function spill(x, z) {
 }
 function finish() {
   settled = time;
-  tale.w = 0;
+  tale.w = tale.to = begins(goal.b);
   const t = Math.round(S.T),
     s = goal.s,
     c = s.c,
@@ -1997,8 +1947,7 @@ function finish() {
         : fig === "table"
           ? new Set([LETTER])
           : null;
-  // Nobody opens a padlock again that has just been shut.
-  crew.fixed = M.work[fig] ?? ids.map((i) => +(fig === "lock" || !!go?.has(i)));
+  crew.fixed = ids.map((i) => +!!go?.has(i));
   // Nor a block that carries a sign, now or in the next step: it would be missing then.
   const due = new Map();
   for (const { when, all, line, own, list } of tokens.get(s) || [])
@@ -2024,6 +1973,7 @@ function finish() {
     "bridge",
     "camera",
     "arcade",
+    "stairs",
   ].includes(fig);
   crew.cast = !!SETS[fig]?.parts;
   crew.settle(posesFor(s), sign, fig, blocked(s));
@@ -2052,19 +2002,14 @@ function finish() {
     jolt(big ? 0.32 : 0.16 * w);
     knock(w, 0.7);
   } else knock(0.4, 0.5);
-  if (fig === "lock") {
-    shut.v = 0;
-    shut.on = false;
-  } else {
-    if (!crew.loads.size)
-      animate(drop, {
-        v: [
-          { from: 0, to: 0.06 * w, duration: 80, ease: "outQuad" },
-          { to: 0, duration: 90, ease: "inQuad" },
-        ],
-      });
-    wave([0.5, 0, 0.5], 0.42, 26);
-  }
+  if (!crew.loads.size)
+    animate(drop, {
+      v: [
+        { from: 0, to: 0.06 * w, duration: 80, ease: "outQuad" },
+        { to: 0, duration: 90, ease: "inQuad" },
+      ],
+    });
+  wave([0.5, 0, 0.5], 0.42, 26);
 }
 
 // ---- A new message
@@ -2075,6 +2020,7 @@ function enter(s, k = 0) {
   goal.s = s;
   crew.sign = null;
   asked = revved = null;
+  untake();
   tapped.until = 0;
   // A mouse that merely lies there does not point at anything in the new picture.
   mx = -1;
@@ -2444,7 +2390,6 @@ function progress() {
   document.querySelector("header").style.setProperty("--far", all);
 }
 // Under the open entry a line grows with the scroll: every notch shows, and when it is full the next one opens.
-let pressed = false;
 let filled = "",
   onto = "";
 function fill({ s, k, from, to }) {
@@ -2518,8 +2463,6 @@ const cast = (x, y) => {
   ndc.set((x / W) * 2 - 1, 1 - (y / H) * 2);
   ray.setFromCamera(ndc, cam);
 };
-// A block lights up for a moment, as if somebody had touched it.
-const flash = (i) => animate(fx[i], { ...tapped_(0.9), ease: "outQuad" });
 // Finds the place in the scene whose picture is exactly where the layout wants the sign. Beside the build it stands on the floor; above the build it hangs on posts just behind it.
 function placeSign(sg, v, turn = 0, tip = 0, l = sg.lay) {
   cast(l.x, l.foot);
@@ -2646,8 +2589,6 @@ function frameFor(
       t = Math.min(t, q - e);
       b = Math.max(b, q + e);
     }
-    // The shackle rises before the lock shuts.
-    if (s.look === "lock") t -= (0.95 * H) / (FOV * v.d);
     // Room for the name of a tool above the pieces.
     if (s.groups.length) t -= small ? 44 : 72;
     // Or for the names of the groups on their stacks.
@@ -2918,9 +2859,7 @@ const py_ = new Float32Array(64),
   ),
   MINT = lin("#6df0b2"),
   RED = lin("#f4532e"),
-  KEY = lin("#2b2b3a"),
-  NIGHT = lin("#2a3a9c"),
-  LANE = ["#7cc4ec", "#f58fb3", "#ffc233"].map(lin);
+  IDLE = lin("#8d8a99");
 let was = 0,
   lastHit = 0,
   alarmed = 0,
@@ -2928,10 +2867,12 @@ let was = 0,
 // How much each block of the toolkit is lit because somebody points at it.
 const lit_ = new Float32Array(64);
 const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
-  // One change in four does not pass.
-  fails = (wk) => wk.k === 1,
-  // Where on the belt the gate begins, where its last check begins, and where it ends.
-  GATE = { from: 0.415, last: 0.528, to: 0.585 },
+  // The changes on the belt, by the block each of them is.
+  ITEMS = new Map(
+    ids
+      .filter((i) => M.tags.gate[i] === "item")
+      .map((i) => [i, itemOf(poseAt(M, 10, i)[0])]),
+  ),
   ROWS = [1, 2, 3].map((n) => partsOf("gate", [`@row${n}`])),
   KEYS = ids.filter((i) => M.tags.lock[i] === "key"),
   // The last build shows what it is made of: from the letter outwards, the tools appear on the table and its chairs.
@@ -2961,30 +2902,10 @@ const alarmed_ = { v: 0, red: new T.Color("#f4532e") },
   swing = () => cl(prog.v * 1.08 + 0.03 * Math.sin(time * 1.3)),
   // The same without any life of its own: nothing but the scroll.
   pull = () => cl(prog.v * 1.08),
-  // Parts that answer the scroll although no words of their own go with them, and how far each block is turned by it.
-  PLAYS = {
-    arcade: new Set(["stick", "button"]),
-    camera: new Set(["shutter"]),
-  },
+  // How far each block is turned by the scroll.
   twist = new Float32Array(64),
-  // What was earned, in the order of its dates: the first is there from the start, the others follow at this point of the way and take this long.
-  earned = new Map(
-    secs
-      .find((s) => s.el.id === "credentials")
-      .boards.map((b) => [
-        b.lit,
-        b.el.dataset.lit.slice(1).split(/[-/]/).map(Number),
-      ])
-      .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
-      .flatMap(([lit], n) => [...lit].map((i) => [i, n])),
-  ),
-  DUE = [null, [0.08, 0.2], [0.42, 0.3]],
-  // The shutter of the camera is pressed this fast.
-  PRESS = 0.06,
-  // Whoever asks for a picture presses it, too: how far it has come up for that, and how far down it is.
-  trip = { up: 0, down: 0 },
-  // How far it comes out of the front of the stair.
-  OUT = 0.48;
+  // Whoever asks for a picture sends the robot onto the button once more: how far that has come.
+  trip = { v: 0, asked: false, run: null };
 // How far the car goes: across the road, or a little nearer on an upright screen.
 const road = () => (stack ? 0.9 : 2);
 // Which parts of a build move by themselves, and how far. Robots have to leave room there for the blocks they carry.
@@ -2998,14 +2919,25 @@ const moving = (s) => {
         ? { on: /boat|house|load|crate/ }
         : fig === "bridge"
           ? { on: /pier|span|load/ }
-          : fig === "cloud"
-            ? { on: /^(?!stand|post|store)/ }
-            : fig === "car"
-              ? { on: /./, by: [road(), 0, 0] }
-              : s.el.id === "credentials"
-                ? { on: /./, by: [0, 0.25, OUT], only: s.lit[0]?.has }
-                : null;
+          : fig === "lock"
+            ? { on: /shackle|bad|good/ }
+            : fig === "gate"
+              ? { on: /item|spare|load[BC]/ }
+              : fig === "cloud"
+                ? { on: /^(?!stand|post|store)/ }
+                : fig === "car"
+                  ? { on: /./, by: [road(), 0, 0] }
+                  : fig === "stairs"
+                    ? { on: /./, only: EARNED }
+                    : null;
 };
+// The steps of the stair that come out in the end.
+const EARNED = partsOf(
+  "stairs",
+  secs
+    .find((s) => s.el.id === "credentials")
+    .boards.flatMap((b) => b.el.dataset.lit.split(" ")),
+);
 // The blocks that do so.
 const parting = (s) => {
   const move = moving(s),
@@ -3036,7 +2968,7 @@ const told = (fig, i, t, bob) =>
       const spots = new Map(),
         end = endOf(s.look);
       for (let n = 0; n <= 60 * end; n++)
-        for (const i of parting(s)) {
+        for (const i of parting(s) ?? []) {
           const at = told(s.look, i, taleAt(s.look, n / 60));
           spots.set(at[0].map((v) => Math.round(v * 2)).join(), at);
         }
@@ -3089,8 +3021,9 @@ function ready(fig, since) {
         ![...crew.loads.values()].some((l) => !l.crew) &&
         (SETS[fig]?.parts
           ? // A story begins when its pieces are there and all robots are at their marks, unless somebody has jumped ahead already. Somebody who dawdles does not hold it up for long.
-            goal.b.k > 0 ||
-            since > 2.5 ||
+            (goal.b.k > 0 && !tale.w) ||
+            // Nor one who has come straight to a later entry.
+            since > (goal.b.k > 0 ? 1.5 : 2.5) ||
             (whole(fig) && crew.all.every((m) => m.on))
           : (PAUSES[fig] && since > 1.6) ||
             crew.all.every(
@@ -3285,6 +3218,15 @@ function* sideways() {
     for (const m of all) if (m.on && m.job && m.job === jobs[m.n]) crew.stop(m);
   }
 }
+// Two sections can share a build and its story. How many entries of it come before this section, and where on the way it begins. The career is long: whoever comes straight to a later entry sees how the one before it has ended, and nobody has to race down the stair.
+const before = (s) =>
+    secs
+      .slice(0, s.i)
+      .filter((q) => PAUSES[q.look] && q.look === s.look)
+      .reduce((n, q) => n + q.n, 0),
+  nth = (b) => before(b.s) + b.k,
+  begins = (b) =>
+    b.s.look === "stairs" && nth(b) ? wayTo("stairs", nth(b) - 1, 1) : 0;
 // How far the story of a build has come. It follows the scroll through all the entries, never faster than one can watch.
 const tale = { w: 0, to: 0 };
 function tell(fig, k, u, go, dt) {
@@ -3295,6 +3237,47 @@ function tell(fig, k, u, go, dt) {
     most = PACE * dt * paceOf(fig, tale.w, Math.abs(gap));
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
   else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
+}
+// The same for whoever plays in it, with how large they are, and how far the picture has come that somebody has asked for.
+const moment = (fig) => ({
+  ...taleAt(fig, tale.w),
+  big: crew.big,
+  again: trip.v,
+});
+// What happens in one moment, however far the scroll has come: the flash, or a note that is met. On the way back it is only forgotten.
+let beat = 0;
+const untake = () => {
+  trip.run?.cancel();
+  trip.v = 0;
+  trip.asked = false;
+};
+function strike(fig, t) {
+  const n = SETS[fig]?.beats?.(t) ?? 0,
+    more = n > beat;
+  beat = n;
+  if (fig !== "camera") {
+    if (more && !still) knock(0.7, 1 + 0.25 * n);
+    return;
+  }
+  // Whoever asks for a picture gets it as soon as everybody is in it.
+  if (trip.asked && clear_ && t.held[0] === 1 && !trip.v) {
+    trip.asked = false;
+    trip.run = animate(trip, {
+      v: { from: 0.001, to: 1 },
+      duration: 1150,
+      ease: "linear",
+      onComplete: () => (trip.v = 0),
+    });
+  }
+  if (!more) return;
+  // Without motion there is no flash, only the picture.
+  snap = trip.v ? 2 : 1;
+  if (still) return;
+  knock(0.7, 2.4);
+  animate(flare, { v: [1, 1, 0], duration: 460, ease: "outQuad" });
+  flare.v = 1;
+  lamp.intensity = 24;
+  animate(lamp, { intensity: 0, delay: 60, duration: 400, ease: "outQuad" });
 }
 // In some builds every robot has a part in the story. Whoever has none yet goes there, and when the build goes they all get off first, to where there is floor.
 let playing = null;
@@ -3311,7 +3294,8 @@ function perform(fig) {
       }
     return;
   }
-  if (!whole(fig) || crew.loads.size) return;
+  // Where the blocks alone are enough to stand on they set off at once, and all are there when the pieces are.
+  if (!(whole(fig) || set.early) || crew.loads.size) return;
   if (!playing) {
     // Whatever they were about to do can wait.
     playing = crew.aboard = fig;
@@ -3319,11 +3303,17 @@ function perform(fig) {
       if (!m.on && !m.fly && !m.down && !m.hidden) crew.stop(m);
   }
   for (const m of crew.all) {
-    const part = () => SETS[fig].parts(taleAt(fig, tale.w))[m.n];
+    const part = () => SETS[fig].parts(moment(fig))[m.n];
     if (still) crew.pose(m, part);
     else if (m.hidden && !m.job && !m.busy) m.job = crew.emerge(m, null);
     else if (!m.job && !m.on && !m.down && !m.fly && !m.hidden && !m.load)
-      m.job = crew.play(m, part, 0.12 * m.n, set.cut);
+      m.job = crew.play(
+        m,
+        part,
+        // One after the other, and whoever leads the story first.
+        0.12 * (m.n === set.lead ? 0 : m.n),
+        set.cut,
+      );
   }
 }
 // The car goes along with the scroll, or drifts when somebody has asked for it.
@@ -3376,23 +3366,6 @@ function act(fig, i, p, q, k) {
   if (tag === "chairR") {
     // The seat for the visitor is offered.
     p[0] += cl(prog.v * 2.1) * k;
-  } else if (fig === "stairs" && goal.s.el.id === "credentials") {
-    // What was earned comes out of the stair, towards the visitor.
-    const due = DUE[earned.get(i) ?? 0];
-    p[2] += OUT * k * (due ? sm((pull() - due[0]) / due[1]) : 1);
-    p[1] += 0.25 * k;
-  } else if (tag === "shutter") {
-    // The button comes up, and then it is pressed.
-    const u = pull();
-    const up = sm(cl(u / 0.4)) * (1 - cl((u - 0.5) / PRESS));
-    p[1] += 0.34 * k * (up + (1 - up) * trip.up) * (1 - trip.down);
-  } else if (tag === "stick") {
-    // The knob makes half a turn.
-    twist[i] = Math.PI * pull() * k;
-  } else if (fig === "arcade" && tag === "button") {
-    // One button after the other goes down and comes back.
-    const at = cl(pull() * 3 - (Math.round(p[0]) + 1));
-    p[1] -= 0.22 * k * Math.sin(Math.PI * at) ** 2;
   }
 }
 const m4 = new T.Matrix4(),
@@ -3683,13 +3656,12 @@ function draw(t) {
     // Most of it comes with the first notch, so that the answer cannot be missed.
     apart.floors +=
       ((stack ? 0.13 : 0.24) * (1 - (1 - u_) ** 2.4) - apart.floors) * near;
-  const moved_ = (g_.u - hand.u) * near;
-  hand.u += moved_;
+  hand.u += (g_.u - hand.u) * near;
   hand.y += (g_.y - hand.y) * near;
   if (still) hand.y = 0;
   // Before the build falls, whatever has moved in its story goes home the same way.
   if (S.leg && tale.w)
-    tale.w = Math.max(0, tale.w - (dt / 0.14) * endOf(FIGS[S.leg.A - 7]));
+    tale.w = Math.max(0, tale.w - (dt / 0.12) * endOf(FIGS[S.leg.A - 7]));
   drive(dt);
   const l = S.leg,
     n = Math.floor(S.T),
@@ -3700,18 +3672,11 @@ function draw(t) {
     rest = !l && S.T === goal.T,
     since = time - settled,
     fig = rest ? FIGS[S.T - 7] : null,
-    works = M.work[fig],
     // What stands here until it really starts to fall.
     stood = !l || !S.f ? FIGS[S.T - 7] : null;
-  // Machines run slowly by themselves; scrolling drives them on, and back.
-  if (works && !still) {
-    mv.phase += dt * 0.4;
-    mv.crank += moved_ * s.chapter.n * 4.4;
-  }
-  if (fig === "lock") clasp();
   const go = ready(fig, since);
   rolling(fig, go ? dt : 0);
-  tell(fig, k, u_, go, dt);
+  tell(fig, nth(at), u_, go, dt);
   roll(fig, dt);
   {
     const on = fig === "table",
@@ -3753,19 +3718,24 @@ function draw(t) {
   const dip =
     l && l.inv ? Math.min(1, 0.8 + 0.2 * (Math.abs(f - SW) / 0.05) ** 2) : 1;
   let alarm = 0;
-  // The gate checks one thing after the other, from the bottom up: which row is at work, and does it find something?
-  let row = 0,
-    found = false;
-  if (S.T === 10 && !l)
-    for (const wk of M.work.gate) {
-      const u = wk ? working("gate", wk, mv.phase + mv.crank).u : 0;
-      if (u <= GATE.from || u >= GATE.to) continue;
-      row = 1 + Math.floor((3 * (u - GATE.from)) / (GATE.to - GATE.from));
-      found = row === 3 && fails(wk);
-    }
   // Stories go on until their build really falls.
-  const tale_ = PAUSES[stood] && taleAt(stood, tale.w),
-    bob = 0.07 * (1 + Math.sin(time * 1.7));
+  const tale_ = PAUSES[stood] && moment(stood),
+    bob = 0.07 * (1 + Math.sin(time * 1.7)),
+    // Which padlocks are shut and have been scanned.
+    scanned = fig === "lock" ? locks(tale_).safe : [],
+    lying = stood === "gate" ? belt(tale_).items : null;
+  // The gate checks one thing after the other, from the bottom up: which row is at work, and does it find something?
+  const checks_ = new Map();
+  if (fig === "gate")
+    for (const { x, off, bad } of lying) {
+      if (!off && x > BELT.in && x < BELT.out)
+        checks_.set(
+          Math.floor((3 * (x - BELT.in)) / (BELT.out - BELT.in)),
+          bad,
+        );
+      // The light on top says so until somebody has it in hand.
+      if (bad && !off && x > BELT.start) alarm = 0.8;
+    }
   const falling = flying && f < FALL && f > was,
     again_ = !!l?.kick && f < was;
   // The build comes in a little high and sets down with the last of its speed, so that dust and shake come when it touches the ground.
@@ -3785,6 +3755,7 @@ function draw(t) {
     time,
     still,
     bob,
+    crew,
     high: l ? 0 : drop.v,
   });
   for (let i = 0; i < 64; i++) {
@@ -3823,10 +3794,7 @@ function draw(t) {
       pp[0] += aside(i, rows.v);
     }
     {
-      const part =
-        fig && !still && (lit?.has.has(i) || PLAYS[fig]?.has(M.tags[fig]?.[i]))
-          ? 1
-          : 0;
+      const part = fig && !still && lit?.has.has(i) ? 1 : 0;
       if (fig) twist[i] = 0;
       acts[i] += (part - acts[i]) * (1 - Math.exp(-dt * 3));
       if (acts[i] > 0.002 && fig) act(fig, i, pp, q, acts[i]);
@@ -3854,40 +3822,23 @@ function draw(t) {
       if (Math.abs(twist[i]) > 1e-4) q = qm(aa(0, 1, 0, twist[i]), q);
     }
     data.set(q, 256 + o);
-    const wk =
-      (works || mv.phase > 0) &&
-      (M.work[FIGS[Math.floor(S.T + 1e-6) - 7]] || 0)[i];
-    let wu = -1;
-    if (wk) {
-      const w = working(
-        FIGS[Math.floor(S.T + 1e-6) - 7],
-        wk,
-        mv.phase + mv.crank,
-      );
-      pp[0] = w.p[0];
-      pp[1] = w.p[1];
-      pp[2] = w.p[2];
-      data[o + 3] = w.s * mv.amt * x.sq;
-      wu = w.u;
-      // The change that fails the check does not ship: it turns red inside the gate, and is gone right behind it.
-      if (fails(wk)) data[o + 3] *= 1 - sm(cl((wu - GATE.to) / 0.05));
-    } else {
-      // In the toolkit a piece is only there from the step on that needs it.
-      const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
-      gone[i] += (none - gone[i]) * (still ? 1 : 1 - Math.exp(-dt * 5));
-      // With a group open the others shrink, so that all of its blocks can be seen, also those in the middle.
-      shrunk[i] +=
-        (+!!(racks && !l && !s.rows && !racks.has.has(i)) - shrunk[i]) *
-        (still ? 1 : 1 - Math.exp(-dt * 9));
-      data[o + 3] =
-        x.sq *
-        dip *
-        (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
-        big *
-        (1 - 0.68 * shrunk[i]) *
-        naked *
-        bare(skin, M.tags[skin]?.[i]);
-    }
+    // What lies on the belt.
+    const item = l && S.f ? undefined : lying?.[ITEMS.get(i)];
+    // In the toolkit a piece is only there from the step on that needs it.
+    const none = +(goal.s.groups.length > 0 && waits(i, goal.T));
+    gone[i] += (none - gone[i]) * (still ? 1 : 1 - Math.exp(-dt * 5));
+    // With a group open the others shrink, so that all of its blocks can be seen, also those in the middle.
+    shrunk[i] +=
+      (+!!(racks && !l && !s.rows && !racks.has.has(i)) - shrunk[i]) *
+      (still ? 1 : 1 - Math.exp(-dt * 9));
+    data[o + 3] =
+      x.sq *
+      dip *
+      (gone[i] > 0.98 ? 0 : 1 - gone[i]) *
+      big *
+      (1 - 0.68 * shrunk[i]) *
+      naked *
+      bare(skin, M.tags[skin]?.[i]);
     if (ajar > 0.001) {
       // All move apart alike, so nothing can touch, and there is something to see behind the ones in front.
       const far = 1 + 0.11 * ajar;
@@ -3910,9 +3861,7 @@ function draw(t) {
       }
     }
     if (l) pp[1] += hang;
-    else if (stood && !M.work[stood]) pp[1] += drop.v;
-    if (stood === "lock" && M.tags.lock[i] === "shackle")
-      pp[1] += 1.05 * open_(LOCK[i]);
+    else if (stood) pp[1] += drop.v;
     data[o] = pp[0];
     data[o + 1] = pp[1];
     data[o + 2] = pp[2];
@@ -3939,44 +3888,31 @@ function draw(t) {
       const tg = M.tags[fig][i];
       if (!still) {
         if (tg === "lens") g = 0.6;
-        if (tg === "button")
-          g = Math.sin(time * 6 + pp[0] * 2) > 0.4 ? 0.8 : 0.1;
         if (tg === "lamp")
           g =
             since % 5 < 0.12 || (since % 5 > 0.24 && since % 5 < 0.36)
               ? 0.2
               : 1;
       }
-      // Notes fall down the screen of the machine, a lane for each button.
-      if (fig === "arcade" && tg === "screen") {
-        const lane = Math.round(pp[0]) + 1,
-          row = Math.round(pp[1] - 4.5),
-          note =
-            2 - (Math.floor((still ? 1 : time * 3.2) + lane * 2.3) % 4) === row;
-        hue = note ? LANE[lane] : NIGHT;
-        g = note ? 0.9 : 0.12;
+      // The story can change the colour of a block.
+      const own = hued(fig, tg, p0, tale_);
+      if (own) {
+        const [c, glows, much] = own;
+        hue = lin(c).map((v, a) => A[i][a] + (v - A[i][a]) * much);
+        g += (glows - g) * much;
       }
-      if (tg === "key") {
-        // Red as long as its padlock is still open.
-        const warn = shut.on ? 0 : cl(open_(LOCK[i]) * 6),
-          safe_ = 1 - warn;
-        hue = KEY.map(
-          (v, a) =>
-            v +
-            (MINT[a] + (RED[a] - MINT[a]) * warn - v) * Math.max(warn, safe_),
-        );
-        g = 0.25 * Math.max(warn, safe_);
+      // A padlock nobody has looked at is off. What has been scanned has the colour of what has passed.
+      if (tg === "key") hue = IDLE;
+      if (/good|key/.test(tg) && token[i] === PASS) {
+        const own = hue ?? A[i];
+        hue = MINT.map((v, a) => own[a] + (v - own[a]) * drawn[i]);
+        g = 0.25 * drawn[i];
       }
-      if (wu >= 0 && fig === "gate") {
-        const bad = fails(wk) && wu > GATE.last,
-          inn = wu > GATE.from && wu < GATE.to;
-        if (inn && bad) alarm = 1;
-        if (inn || bad) [hue, g] = [bad ? RED : MINT, 0.8];
-        else if (wu >= GATE.to) [hue, g] = [MINT, 0.12];
-      }
-      if (row && ROWS[row - 1].has(i)) [hue, g] = [found ? RED : MINT, 0.8];
-      // The monitor answers with light, and keeps the colour of its entry.
-      if (tg === "monitor" && alarmed) g = 1.1;
+      if (item && !item.bad && item.x > BELT.in)
+        [hue, g] = [MINT, item.x < BELT.out ? 0.8 : 0.12];
+      if (item?.bad && item.x < BELT.out) g = alarm;
+      const row = ROWS.findIndex((r) => r.has(i));
+      if (checks_.has(row)) [hue, g] = [checks_.get(row) ? RED : MINT, 0.8];
     }
     // The part the words are about has the colour of their board. The others step back a little and keep their colour.
     {
@@ -3987,11 +3923,14 @@ function draw(t) {
               ? racks
               : null,
         mine = now?.has.has(i),
-        busy_ = wu >= 0 && fig === "gate" && goal.b.k === 0,
+        busy_ = item && goal.b.k === 0,
         off = !now || mine || busy_ ? 0 : racks ? 0.36 : 0.26,
         soon = still ? 1 : 1 - Math.exp(-dt * 7);
       dim[i] += (off - dim[i]) * soon;
-      tone[i] += (+!!((mine || now?.tiers) && now.hue) - tone[i]) * soon;
+      // What was earned takes the colour of its card when it comes out.
+      const yet = fig === "stairs" && EARNED.has(i) && wish[i] < 0;
+      tone[i] +=
+        (+!!((mine || now?.tiers) && now.hue && !yet) - tone[i]) * soon;
       if (tone[i] > 0.004 || dim[i] > 0.004)
         hue ??= [0, 1, 2].map((a) => A[i][a] + (to[a] - A[i][a]) * k);
       if (tone[i] > 0.004 && now?.hue) {
@@ -4050,9 +3989,14 @@ function draw(t) {
       data[512 + o + a] = hue ? hue[a] : A[i][a] + (to[a] - A[i][a]) * k;
     data[512 + o + 3] = g;
     // On the belt a change goes into the gate, and an application comes out of it.
-    if (fig === "gate" && wu >= 0)
-      wish[i] =
-        wu < GATE.last ? CHANGE : fails(wk) ? CROSS : wu > GATE.to ? APP : PASS;
+    if (fig === "gate" && item)
+      wish[i] = item.bad
+        ? CROSS
+        : item.x < BELT.last
+          ? CHANGE
+          : item.x > BELT.out
+            ? APP
+            : PASS;
     // The two lights on top say what the gate has found.
     if (fig === "gate" && M.tags.gate[i] === "light")
       wish[i] = alarmed ? CROSS : PASS;
@@ -4126,26 +4070,13 @@ function draw(t) {
     alarmed_.v = still ? alarm : cl(alarmed_.v + (alarm ? dt : -dt) / 0.15);
     lamp.color.set(s.c.k[0]).lerp(alarmed_.red, alarmed_.v);
   }
-  // Whoever scrolls takes the picture: the flash goes off when the button is down.
-  if (fig === "camera") {
-    const down = pull() > 0.5 + PRESS;
-    if (down !== pressed && down && !still) {
-      show?.seek(890);
-      const i = M.tags.camera.indexOf("shutter");
-      animate(fx[i], { ...tapped_(0.86), ease: "outQuad" });
-    }
-    pressed = down;
-  }
-  // A repository whose padlock is shut has nothing open any more: its warning becomes a tick.
+  strike(fig && whole(fig) ? fig : null, tale_);
+  // A padlock gets its tick when the scan has come past it.
   if (fig === "lock" && k === 0)
     for (const i of KEYS) {
-      const o = open_(LOCK[i]);
-      if (still || o > 0.12) wish[i] = WARN;
-      else if (o < 0.04 && wish[i] !== PASS) {
-        wish[i] = PASS;
-        flash(i);
-        knock(0.7, 1.1);
-      }
+      const sign = scanned[LOCK[i]] ? PASS : OPEN;
+      if (sign === PASS && wish[i] === OPEN && !still) knock(0.7, 1.1);
+      wish[i] = sign;
     }
   // The camera glides to its place and then holds still, so the words can be read.
   for (const k in goalV) {
@@ -4247,8 +4178,13 @@ function draw(t) {
     badges.s = null;
   }
   mean(rest ? goal.b : null);
-  if (PAUSES[fig]) mark_(fig, k, taleAt(fig, tale.w).u[k]);
-  else if (rest && MARKS[fig]?.[k]) mark_(fig, k, still ? 1 : pull());
+  if (PAUSES[fig] && MARKS[fig]) {
+    const n = nth(goal.b),
+      { u, held } = taleAt(fig, tale.w);
+    // Below nothing it is still in the pause before the entry.
+    mark_(fig, n, held[n] < 1 ? held[n] - 1 : u[n]);
+  } else if (rest && MARKS[fig]?.[k] && !PAUSES[fig])
+    mark_(fig, k, still ? 1 : pull());
   signpost(
     !rest || stunt
       ? []
@@ -4320,7 +4256,7 @@ function draw(t) {
     r.debug.checkShaderErrors = true;
   }
   r.render(scene, cam);
-  if (snap && clock > snap) develop();
+  if (snap) develop(snap > 1);
   if (!print.hidden && goal.s.look !== "camera") print.hidden = true;
   crew.warm = false;
   if (!window.ready) {
@@ -4643,7 +4579,7 @@ const tokens = new Map(
   ),
   CROSS = signed_("x"),
   CHANGE = signed_("git-commit"),
-  WARN = signed_("warning"),
+  OPEN = signed_("keyhole"),
   APP = signed_("app-window"),
   PASS = signed_("check"),
   // Which sign a block has, which it should have, and how far it is there.
@@ -4699,34 +4635,19 @@ const inRow = (fig, tag, a = 0) => {
     ],
     lock: [
       () => [],
-      // Every pull request is scanned, and only the one with something new in it has to wait.
+      // Both changes are scanned, and the one with a crack does not get in. The old one below is in there and stays.
       () => {
-        const [a, b, c] = inRow("lock", "key");
+        const [[bad], [good]] = ["bad", "good"].map((n) => inRow("lock", n));
         return [
-          [a, 0.25, PASS],
-          [c, 0.35, PASS],
-          // Its old issue below stays, and holds up nobody.
-          [b, 0.45, CROSS],
-          [b, 0.78, PASS],
+          [bad, 0.19, CROSS],
+          [good, 0.67, PASS],
         ];
       },
     ],
     gate: [
       () => [],
-      // An alert, a load test, and then the cost.
-      () =>
-        ids
-          .filter(
-            (i) => ["desk", "monitor"].includes(M.tags.gate[i]) && wish[i] >= 0,
-          )
-          .map((i) => [
-            i,
-            { "bell-ringing": 0.08, gauge: 0.36, coins: 0.68 }[
-              SIGNS[wish[i] - 64]
-            ],
-            wish[i],
-            -1,
-          ]),
+      // The monitor says it all.
+      () => [],
     ],
     // The screen shows everything by itself.
     laptop: [() => [], () => [], () => []],
@@ -4748,6 +4669,19 @@ const inRow = (fig, tag, a = 0) => {
     ],
     // What happens there needs no signs.
     bridge: [() => [], () => [], () => []],
+    // What was earned gets its sign when it comes out.
+    stairs: [
+      () => [],
+      () => [],
+      () => [],
+      () => [],
+      () =>
+        [...EARNED].map((i) => {
+          const [[x, y]] = poseAt(M, S.T, i),
+            first = x < 0 && x < -3;
+          return [i, first ? -0.24 : y > 4 ? 0.74 : 0.8, wish[i], -1];
+        }),
+    ],
   };
 let marked_ = { of: null, all: [] };
 function mark_(fig, k, u) {
@@ -4795,6 +4729,8 @@ function scatter(own, list, put) {
         return { i, sides, at: toPx(v3.set(...data.slice(i * 4, i * 4 + 3))) };
       })
       .filter((o) => o.sides);
+  // Where there is only one place for it, something may be passing in front of that just now.
+  if (own.length === 1 && !open.length) return put(own[0], list[0]);
   const taken = [];
   for (const tool of list) {
     let best = null,
@@ -5129,16 +5065,14 @@ const rests = (n) => {
 function signpost(now) {
   if (PAUSES[goal.s.look] && !still) {
     // After a jump the story has to come to this entry first.
-    const [from, to] = [0, 1].map((u) => wayTo(goal.s.look, goal.b.k, u)),
+    const [from, to] = [0, 1].map((u) => wayTo(goal.s.look, nth(goal.b), u)),
       there = tale.w > from - 0.01 && tale.w < to + 0.01;
     now = now.filter((n) => there && rests(n));
   }
-  // A warning that has become a tick is no warning any more.
-  if (goal.s.look === "lock" && goal.b.k === 0)
+  // What the scan has caught gets its name once it is out of the way again.
+  if (goal.s.look === "lock")
     now = now.filter(
-      (n) =>
-        !n.own.every((i) => KEYS.includes(i)) ||
-        wish[(n.end ?? n.own)[0]] !== PASS,
+      ({ own: [i] }) => M.tags.lock[i] !== "bad" || data[i * 4] < -2.4,
     );
   if (now.length !== posted.length || now.some((n, i) => n !== posted[i])) {
     for (const n of posted) if (!now.includes(n)) n.a.classList.remove("on");
@@ -5224,24 +5158,27 @@ function signpost(now) {
 }
 // Where a job stands above its years, the name is not needed, only the line: from the edge of the card to the top of its steps.
 function stem(n) {
-  const l = goal.s.lay,
-    b = goal.s.boards.find((q) => q.lit.has(n.own[0])),
+  const s_ = goal.s,
+    l = s_.lay,
+    b = s_.boards.find((q) => q.lit.has(n.own[0])),
     left = l.x - l.w / 2 + b.x,
     top = l.foot - l.h + b.y,
     // The oldest ones stand beside their steps, the others above them.
     over = b.x > Math.min(...goal.s.boards.map((q) => q.x)) + 1,
-    // Beside its part the line of a card goes to the nearest side that can be seen, otherwise to the top.
-    near = !over && line(n),
-    at = (i, side = 3) => sideAt(i, near ? side : 3),
-    start = near ? [left + b.wide, top + 20] : [left + b.wide / 2, top],
+    // What stands on the steps is not crossed by the line: it ends above it, or in a corner of the front, beside the sign.
+    [more, deep] = SETS[s_.look]?.above?.[M.tags[s_.look][n.own[0]]] ?? [0],
+    at = (i) => {
+      const [x, y, z] = data.slice(i * 4, i * 4 + 3);
+      return toPx(
+        over
+          ? v3.set(x, y + 0.5 + more, deep ?? z)
+          : v3.set(x - 0.34, y + 0.34, z + 0.5),
+      );
+    },
+    start = over ? [left + b.wide / 2, top] : [left + b.wide, top + 20],
     far = (p) => Math.hypot(p[0] - start[0], p[1] - start[1]),
     // High up on the stair the tops are hardly to be seen, but their front is.
-    face = (i) =>
-      near
-        ? [0, 1, 3, 5]
-            .filter((side) => seen(i, side))
-            .sort((a, c) => far(at(i, a)) - far(at(i, c)))[0]
-        : [3, 5].find((side) => seen(i, side)),
+    face = (i) => (over ? [3, 5] : [5]).find((side) => seen(i, side)),
     // Straight down, where the card is above its part.
     fits = ([x]) => !over || (x > left + 24 && x < left + b.wide - 24);
   if (
@@ -5277,10 +5214,10 @@ function stem(n) {
 const flights = () => {
   const fig = goal.s.look;
   if (!PAUSES[fig]) return [];
-  const [from, to] = [0, 1].map((u) => wayTo(fig, goal.b.k, u)),
+  const [from, to] = [0, 1].map((u) => wayTo(fig, nth(goal.b), u)),
     e = (0.5 * H) / (FOV * V.d),
     out = [];
-  for (const i of parting(goal.s)) {
+  for (const i of parting(goal.s) ?? []) {
     const [at] = told(fig, i, taleAt(fig, from));
     for (let n = 1; n <= 16; n++) {
       const [p] = told(fig, i, taleAt(fig, from + ((to - from) * n) / 16));
@@ -5348,6 +5285,12 @@ function place_(now, ahead) {
           e = (0.39 * crew.big * H) / (FOV * D);
         return [x - e, y - e * 1.3, x + e, y + e * 1.2];
       }),
+    // What the story of the build is about, where it is no block.
+    things = (SETS[goal.s.look]?.things ?? []).map(([x_, y_, z_, size]) => {
+      const [x, y] = toPx(v3.set(x_, y_, z_)),
+        e = (size * H) / (FOV * D);
+      return [x - e, y - e, x + e, y + e];
+    }),
     // Room for the line between a name and its part.
     air = now.some((n) => n.zone !== crew.zone || n.wide !== W || n.bad)
       ? flights()
@@ -5424,6 +5367,7 @@ function place_(now, ahead) {
           taken.reduce((t, b) => t + meet(x, y, b), 0) * 20 +
           signs.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
           own.reduce((t, c) => t + on(x, y, c, 0.8), 0) * 4 +
+          things.reduce((t, b) => t + meet(x, y, b), 0) * 4 +
           // Nor a robot, when the place is chosen. Later they keep out of its way.
           (first === true
             ? robots.reduce((t, b) => t + meet(x, y, b), 0) * (stack ? 0.5 : 3)
@@ -5453,6 +5397,9 @@ function place_(now, ahead) {
           };
         for (const c of signs)
           if (!own.includes(c) && aside(c) < c[2] * 0.6) q += 90;
+        // Nor over what the story is about.
+        for (const [a, c, d] of things)
+          if (aside([(a + d) / 2, c + (d - a) / 2]) < (d - a) * 0.4) q += 90;
         // Where a story has parts below and behind others, nor over those.
         if (air.length)
           for (const c of cubes)
@@ -5640,85 +5587,71 @@ $("push").onclick = () => {
   asked = goal.s;
   sign.rows.forEach((_, row) => sign.bump(row, 0.5));
 };
-// A picture for the visitor: the crew poses, and a moment later a second camera stands in front of them.
+// The picture, taken through the lens of the camera in the moment of the flash. "snap" is 1 when it only comes out of the camera, and 2 when the visitor has asked for it and gets it as well.
 let snap = 0;
 const lens = new T.PerspectiveCamera(),
   print = $("print"),
-  film = print.firstElementChild;
+  film = print.firstElementChild,
+  sheet = new T.CanvasTexture(film);
+sheet.colorSpace = T.SRGBColorSpace;
+sheet.anisotropy = 4;
 print.onanimationend = (e) => {
   if (e.animationName === "print") print.hidden = true;
 };
 $("shoot").onclick = () => {
-  if (snap || still) return;
+  if (trip.v || trip.asked || still) return;
   print.hidden = true;
-  crew.all.forEach((m) => crew.greet(m));
+  // The robot at the button does it, as soon as the camera stands and everybody poses.
+  trip.asked = true;
   aloud("shoot");
-  const i = M.tags.camera.indexOf("shutter");
-  // It comes up, if it is not up already, and the flash goes off when it is down. Then it is again where the scroll has it.
-  if (S.T === goal.T && !S.leg) {
-    animate(trip, {
-      up: [
-        { to: 1, duration: 220, ease: "outQuad" },
-        { to: 0, duration: 10, delay: 210 },
-      ],
-      down: [
-        { to: 1, duration: 90, delay: 300, ease: "inQuad" },
-        { to: 0, duration: 380, delay: 130, ease: "inOutSine" },
-      ],
-    });
-    animate(fx[i], { ...tapped_(0.86), delay: 370, ease: "outQuad" });
-  }
-  knock(0.7, 2.4);
-  snap = clock + 0.4;
+  crew.all[0].joy = 1.4;
+  knock(0.8, 2.1);
 };
-function develop() {
+function develop(wanted) {
   snap = 0;
   if (goal.s.look !== "camera") return;
-  let who = crew.all.filter((m) => !m.hidden);
-  if (!who.length) return;
-  const mid = (a) => who.reduce((sum, m) => sum + m[a], 0) / who.length;
-  let x, z, far;
-  // Whoever stands too far from the others is not in the picture.
-  for (;;) {
-    x = mid("x");
-    z = mid("z");
-    const from = (m) => Math.hypot(m.x - x, m.z - z);
-    far = Math.max(...who.map(from));
-    if (far < 2.4 || who.length < 3) break;
-    who = who.filter((m) => from(m) < far);
-  }
-  // Two at opposite ends do not fit: then it is a portrait.
-  if (far > 2.8) {
-    who = who.slice(0, 1);
-    x = mid("x");
-    z = mid("z");
-    far = 0.6;
-  }
-  const yaw = Math.atan2(cam.position.x - x, cam.position.z - z),
-    // The middle of the window, in the shape of the print.
-    wide = Math.min(W, H * 1.5),
+  // The middle of the window, in the shape of the print.
+  const wide = Math.min(W, H * 1.5),
     tall = wide / 1.5,
-    half = 0.32,
-    d = 3.4 + far * 2.1;
-  lens.fov = (Math.atan((half * H) / tall) * 360) / Math.PI;
+    c = film.getContext("2d"),
+    k = r.getPixelRatio(),
+    { width: w, height: h } = film,
+    // The place in the middle of the group.
+    [x, y, z] = [0, 0.9 * crew.big, 5.2],
+    far = z - LOOKS.from[2];
+  lens.fov = (Math.atan((0.98 * crew.big * H) / tall / far) * 360) / Math.PI;
   lens.aspect = W / H;
-  lens.near = 0.5;
+  lens.near = LOOKS.near;
   lens.far = 400;
   lens.updateProjectionMatrix();
-  lens.position.set(x + Math.sin(yaw) * d, 1.9, z + Math.cos(yaw) * d);
-  lens.lookAt(x, 1.05, z);
-  // Without the words that stand in the scene, and without the gaps the blocks leave for the words on the page.
+  lens.position.set(...LOOKS.from);
+  lens.lookAt(x, y, z);
+  // Without the words that stand in the scene, without the gaps the blocks leave for the words on the page, and without the rays of the flash.
   const words = signs.filter((q) => q.g.visible),
     gaps = U.uMa.value;
   for (const q of words) q.g.visible = false;
   U.uMa.value = gaps.map(() => 0);
+  dark(true);
+  // They face the lens with their eyes open, and the light comes from the camera.
+  const glow = lamp.intensity,
+    there = lamp.position.clone(),
+    who = LOOKS.who.map((n) => crew.all[n]),
+    yaws = who.map((m) => m.g.rotation.y);
+  for (const m of who) {
+    m.g.rotation.y = Math.PI;
+    for (const e of m.eyes) e.scale.y = 0.12;
+  }
+  lamp.intensity = 48;
+  lamp.position.set(...LOOKS.lit);
   r.render(scene, lens);
+  lamp.intensity = glow;
+  lamp.position.copy(there);
+  who.forEach((m, n) => (m.g.rotation.y = yaws[n]));
+  dark(false);
   U.uMa.value = gaps;
   for (const q of words) q.g.visible = true;
-  const c = film.getContext("2d"),
-    k = r.getPixelRatio(),
-    { width: w, height: h } = film;
-  c.fillStyle = getComputedStyle(root).getPropertyValue("--g");
+  // What the flash does not reach is pale, so that the print stands out from the ground it was taken on.
+  c.fillStyle = "#ffe3c8";
   c.fillRect(0, 0, w, h);
   c.drawImage(
     r.domElement,
@@ -5731,6 +5664,12 @@ function develop() {
     w,
     h,
   );
+  // This is what comes out of the camera. The date is only on the large one.
+  sheet.needsUpdate = true;
+  r.initTexture(sheet);
+  onSheet(sheet);
+  r.render(scene, cam);
+  if (!wanted) return;
   // The date in the corner, as cameras used to print it.
   const now = new Date(),
     two = (n) => String(n).padStart(2, "0");
@@ -5745,7 +5684,6 @@ function develop() {
     h - 24,
   );
   c.shadowBlur = 0;
-  r.render(scene, cam);
   print.hidden = false;
   knock(0.9, 1.6);
 }
@@ -6083,6 +6021,7 @@ function settleDown() {
   // The picture goes with it, instead of lying over the text page.
   print.hidden = true;
   snap = 0;
+  untake();
   // No tool stays underlined on the text page or on paper.
   guide(goal.s, false, 0);
   run?.pause();
@@ -6095,7 +6034,7 @@ function settleDown() {
   S.f = 0;
   for (const f of fx) f.sq = 1;
   for (const q of signs) q.drop();
-  lift.v = drop.v = pop.v = ledge.v = 0;
+  drop.v = pop.v = ledge.v = 0;
   Object.assign(apart, openAs(null));
   perform(null);
   for (const m of crew.all) {
@@ -6317,17 +6256,18 @@ window.test = {
   sign_: (i) => SIGNS[wish[i] - 64] ?? null,
   part: (fig, tag) => ids.filter((i) => M.tags[fig][i] === tag),
   // How large the shaped pieces over a block of this build are.
+  // How bright the flash of the camera is.
+  flare,
   // How far the new colour of the floor has spread.
   spill: () => U.uSp.value.z,
-  // Where the change is that does not pass the gate, from 0 to 1 along the belt.
-  belt: () => working("gate", { k: 1 }, mv.phase + mv.crank).u,
   // How far the story of the build has come.
   tale: () => taleAt(goal.s.look, tale.w),
   // The sections in which every robot has a part.
   // How much of a block is hidden under the shaped pieces of its build.
   under: (fig, i) => 1 - bare(fig, M.tags[fig]?.[i]),
   cast: () => secs.filter((s) => SETS[s.look]?.parts).map((s) => s.el.id),
-  failing: () => M.work.gate.findIndex((w) => w && fails(w)),
+  // The change that does not pass the gate at first.
+  failing: () => [...ITEMS].find(([, k]) => k === BELT.bad)[0],
   turned: () => Math.hypot(dy, dp),
   hand,
   beats: () => beats,

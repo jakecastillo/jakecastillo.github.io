@@ -320,9 +320,9 @@
     <section
       id="delivery"
       data-b="gate"
-      data-tools="beam:GitHub Actions,Docker,Helm;desk monitor:Grafana"
-      data-notes="0|@first|a commit;0|@last|in production;1|desk monitor|load and cost|list;0,1|post|;0,1|desk monitor|"
-      data-signs="0,1|@first|git-commit,git-commit;0,1|@last|app-window,app-window;0,1|@row1|scan|all;0,1|@row2|database|all;0,1|@row3|check|all;0,1|light|check|all;1|desk monitor|bell-ringing,gauge,coins"
+      data-tools="beam:GitHub Actions,Docker,Helm;graf:Grafana"
+      data-notes="0|@first|a commit;0|app|in production;1|monitor|load and cost|list;0,1|post|;0,1|monitor|"
+      data-signs="0,1|@first|git-commit,git-commit;0,1|app spare|app-window|all;0,1|@row1|scan|all;0,1|@row2|database|all;0,1|@row3|check|all;0,1|light|check|all"
     >
       <span class="was" id="delivery-detail"></span>
       <div class="in">
@@ -350,7 +350,12 @@
             </li>
             <li class="fact" data-at="1" data-paint="gate monitor">
               <h3>Monitoring and load testing</h3>
-              <p class="bit" data-at="2" data-only data-lit="desk monitor">
+              <p
+                class="bit"
+                data-at="2"
+                data-only
+                data-lit="desk monitor graf app spare loadA loadB loadC"
+              >
                 Set up alerts, load-test on real clusters, then tune autoscaling
                 and cost from the results.
               </p>
@@ -362,8 +367,8 @@
     <section
       id="security"
       data-b="lock"
-      data-notes="0|base|shared scans;0|bodyB|a repo;0|key|an issue;1|key#1|caught early"
-      data-signs="0,1|base|scan|all;0|bodyA|code;1|bodyA|code,warning;0|bodyB|brackets-curly;1|bodyB|brackets-curly,warning;0,1|bodyC|file-code;0|key|warning|all;1|key|git-pull-request|all"
+      data-notes="0,1|base|shared scans;0|bodyB|a repo;1|bad|caught early"
+      data-signs="0,1|base|scan|all;0,1|bodyA|code;0,1|bodyB|brackets-curly;0,1|bodyC|file-code;0|key|keyhole|all;1|key|check|all"
     >
       <span class="was" id="trust"></span>
       <div class="in">
@@ -385,7 +390,7 @@
                 class="bit"
                 data-at="2"
                 data-only
-                data-lit="bodyA bodyB bodyC key"
+                data-lit="bodyA bodyB bodyC old key shackle bad good"
               >
                 Scans run on every pull request and only block new issues, so
                 nobody gets stuck fixing old ones.
@@ -724,7 +729,7 @@
         </div>
       </div>
     </section>
-    <section id="away" data-b="camera" data-notes="0|body|X100VI">
+    <section id="away" data-b="camera">
       <div class="in">
         <h2><span>Photography</span></h2>
         <div class="copy">
@@ -744,12 +749,7 @@
         </div>
       </div>
     </section>
-    <section
-      id="games"
-      data-b="arcade"
-      data-notes="0|button|buttons;0|stick|knob"
-      data-signs="0|button|radio-button|all;0|stick|gauge|all;0|sign|music-notes|all"
-    >
+    <section id="games" data-b="arcade" data-signs="0|sign|music-notes|all">
       <div class="in">
         <h2><span>Video games</span></h2>
         <div class="copy">

@@ -118,7 +118,7 @@ const jobs = {
     const p = await swift();
     const [up, free, laden] = await p.evaluate(() => {
       // Not where all of them have a part in the story.
-      window.reach("away");
+      window.reach("contact");
       const c = test.crew;
       // Nobody mounts where it would end up in front of the words, so the first pair that may do so is taken.
       const mount = () => {
@@ -809,18 +809,32 @@ const jobs = {
         `reduced motion: section ${i} does not show its own words alone`,
       );
     }
-    // The padlocks are open in the first entry, and shut in the second.
-    const top = async (k) => {
+    // Every entry shows how it ends: the padlocks are shut in the first one, and in the second only the good change is inside.
+    const lock = async (k) => {
       await go(p, "security", k);
       await p.waitForTimeout(400);
-      return p.evaluate(() =>
-        Math.max(...Array.from({ length: 64 }, (_, i) => test.data[i * 4 + 1])),
-      );
+      return p.evaluate(() => {
+        const at = (tag) => {
+          const [i] = test.part("lock", tag);
+          return [...test.data.slice(i * 4, i * 4 + 3)];
+        };
+        return {
+          top: Math.max(
+            ...test.part("lock", "shackle").map((i) => test.data[i * 4 + 1]),
+          ),
+          good: at("good")[2],
+          bad: at("bad")[2],
+        };
+      });
     };
-    const [up, down] = [await top(0), await top(1)];
+    const [one, two] = [await lock(0), await lock(1)];
     need(
-      up - down > 0.9,
-      `reduced motion: the padlocks are ${(up - down).toFixed(2)} higher when open`,
+      one.top < 5.6 && two.top < 5.6,
+      `reduced motion: a padlock is open at ${Math.max(one.top, two.top).toFixed(2)}`,
+    );
+    need(
+      one.good > 0.4 && two.good < -0.4 && two.bad > 0.4,
+      `reduced motion: the changes are at ${JSON.stringify([one, two])}`,
     );
     await go(p, "games");
     need(

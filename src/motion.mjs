@@ -137,13 +137,6 @@ export function poseAt(M, T, i) {
   return legAt(M.legs.at(-1), i, 1);
 }
 
-// Builds that keep working after they are finished. Travellers fade in and out by size at each end, so nothing ever jumps or touches.
-const ends = (u) => sm(Math.min(u, 1 - u) / 0.09);
-export function working(name, m, phase) {
-  const u = (((phase * 0.075 + (m.k + 0.5) / 4) % 1) + 1) % 1;
-  return { p: [-6.6 + u * 13.2, 1.52, 0], s: ends(u), u };
-}
-
 // Builds that tell a story while the visitor scrolls. The way through it is one line, so that it can stop, turn round and run back anywhere: every entry is one long, and before some of them something happens that takes its own time, the pause.
 // "w" is the place on that line. Everything that can be on screen is a function of it, so the planner checks all of it.
 // So many entries a second at most, or a block would be in its new place before anybody has seen it go.
@@ -158,6 +151,16 @@ export const PACE = 1.25,
     laptop: [0, 0.75, 0.8],
     // The weight comes to the first plank; the pages of the board turn.
     bridge: [0, 0.9, 0.9],
+    // The robot walks down to the next job. The last entry is the one of Credentials: it turns round and climbs to the first of them.
+    stairs: [0, 0.7, 1.1, 0.65, 0.8],
+    // The crew poses.
+    camera: [1.1],
+    // The first note is on its way.
+    arcade: [1.1],
+    // Two robots get down from their padlocks, and the first change goes to its place.
+    lock: [0, 1.1],
+    // More and more load comes onto the application.
+    gate: [0, 1.1],
   };
 // The place on the line for a share "u" of entry "k".
 export const wayTo = (fig, k, u) =>
@@ -384,12 +387,171 @@ export const bridge = ({ u: [one, two, three], held }) => {
     pages: [0.12, 0.38, 0.62].map((from) => over(held[2], from, from + 0.22)),
   };
 };
+// ---- The stair of the career, one step after the other from the left. "c" is a place along it: 0 is the middle of the first step, 15 that of the last.
+export const STAIR = {
+  x: (c) => (c - 7.5) * 1.02,
+  top: (n) => 2.01 + 0.32 * n,
+  // How high somebody is who walks there. The way up or down is always over the lower step, close to the edge.
+  up(c) {
+    const n = Math.round(c);
+    return STAIR.top(n + sm((c - n - 0.1) / 0.3));
+  },
+  // The steps of the months in which something was earned: their fronts come out like drawers. The page says the same with its dates.
+  EARNED: [2, 8],
+  OUT: 0.5,
+};
+// The same as "glide" for the longest ways: nearly all of it at one speed.
+const stroll = (u, from, to) => {
+  const k = cl((u - from) / (to - from)),
+    end = (v) => (v * v) / 0.18;
+  return k < 0.1 ? end(k) : k > 0.9 ? 1 - end(1 - k) : (k - 0.05) / 0.9;
+};
+// Everything that happens on it. One robot goes back in time, from the newest job on top down to the first one, and finishes one thing at each. Then it turns round, and climbs again to what it has earned on the way.
+export const career = ({ u: [a, b, c, d, e], held }) => {
+  const [, down, far, last, back] = held,
+    leap = (u, from, long) => Math.sin(Math.PI * cl((u - from) / long));
+  return {
+    // It jumps up and down on the first belt, then down to the next and the next, and off the last one. Its weight tilts them, the highest first. Then they are one line, and all parcels run on it.
+    jumps: [0.03, 0.26, 0.48, 0.7].map((from) => cl((a - from) / 0.12)),
+    tilt: [0.6, 0.38, 0.15].map((from) => over(a, from, from + 0.06)),
+    run: over(a, 0.74, 0.92),
+    // Where it is from then on.
+    at:
+      11.9 -
+      2.7 * glide(down, 0, 1) -
+      6.05 * stroll(far, 0, 1) -
+      2.13 * over(c, 0.18, 0.5) +
+      1.06 * over(c, 0.7, 0.84) -
+      2.28 * glide(last, 0, 1) +
+      2.25 * glide(back, 0, 0.75) +
+      5.8 * stroll(e, 0.17, 0.76),
+    // Close to the screen it can reach that.
+    near: over(last, 0.75, 1) * (1 - over(back, 0, 0.15)),
+    hop: 0.5 * (leap(back, 0.75, 0.15) + leap(e, 0.7, 0.08)),
+    // It has read the plan and shows the way. The place is drawn there, and the two others put down what they hold.
+    shows: over(b, 0.16, 0.22) * (1 - over(b, 0.8, 0.86)),
+    drawn: over(b, 0.2, 0.32),
+    base: over(b, 0.36, 0.56),
+    // The first of them goes down a step, so that nobody stands in front of it.
+    aside: 1.04 * over(b, 0.57, 0.7),
+    top: over(b, 0.62, 0.8),
+    // The hardware goes from hand to hand, and into its place. Then one lamp after the other goes on, while the robot steps aside.
+    asks: over(far, 0.85, 1) * (1 - over(c, 0.7, 0.76)),
+    given: over(c, 0.02, 0.16),
+    into: over(c, 0.53, 0.68),
+    lamps: [0.69, 0.76, 0.83].map((from) => over(c, from, from + 0.04)),
+    // Each part of the page is picked up, and a jump takes it to its place.
+    lifts: [over(d, 0, 0.14), over(d, 0.42, 0.56)],
+    leaps: [leap(d, 0.16, 0.22), leap(d, 0.58, 0.18)],
+    stuck: [over(d, 0.22, 0.28), over(d, 0.63, 0.68)],
+    frees: [over(d, 0.3, 0.38), over(d, 0.7, 0.78)],
+    done: over(d, 0.72, 0.78),
+    // What was earned: the steps open under whoever lands on them. At the second one there are two, in the order of their dates.
+    drawers: [
+      [over(back, 0.86, 1), over(back, 0.86, 1)],
+      [over(e, 0.82, 0.87), over(e, 0.77, 0.82)],
+    ],
+    cap: cl(e / 0.11),
+    papers: [cl((e - 0.79) / 0.08), cl((e - 0.83) / 0.08)],
+    e,
+  };
+};
 // How many times the usual pace a story goes at "w" when it is "far" behind the scroll. Whoever has jumped ahead sees it all in short, and the last entry in full.
-// On the bridge they have long ways to go, so the first two entries take their time.
+// Where robots have long ways to go, an entry takes its time: the least pace of each. At the arcade every note has to be seen, and the picture has to come out of the camera after the flash.
+const CALM = {
+  bridge: [0.5, 0.5],
+  lock: [0.5, 0.6],
+  gate: [0.5, 0.6],
+  stairs: [0.5, 0.5, 0.5, 0.5, 0.5],
+  camera: [0.5],
+  arcade: [0.5],
+};
 export const pace = (fig, w, far) => {
   const { u, held } = taleAt(fig, w),
-    calm = fig === "bridge" && [0, 1].some((k) => held[k] === 1 && u[k] < 1);
-  return Math.max(calm ? 0.5 : 1, far);
+    least = CALM[fig]?.find((_, k) => held[k] === 1 && u[k] < 1) ?? 1;
+  return Math.max(least, far);
+};
+// ---- The camera. The crew poses, one of them jumps on the button, and the picture comes out at the top.
+// A jump from 0 to 1 and down again, as things fall.
+const leap = (u, from, to) => {
+  const k = cl((u - from) / (to - from));
+  return 4 * k * (1 - k);
+};
+// "again" is how far the same thing has come that somebody has asked for with the button beside the words, from 0 to 1.
+export const camera = ({ u: [u], held: [h], again = 0 }) => {
+  const there = over(u, 0.1, 0.28),
+    // Whoever stands on the button jumps up from it, and whoever does not comes over and goes back.
+    comes = over(again, 0.08, 0.5) * (1 - over(again, 0.8, 1)),
+    lands = over(again, 0.52, 0.58);
+  return {
+    // The two below come together, then the third one jumps up.
+    close: over(h, 0, 0.45),
+    climb: over(h, 0.5, 0.9),
+    high: leap(h, 0.5, 0.9),
+    pose: h > 0.92,
+    on: Math.max(there, comes),
+    jump:
+      0.75 * leap(u, 0.1, 0.28) +
+      0.95 * leap(again, 0.08, 0.5) +
+      0.6 * (1 - there) * leap(again, 0.8, 1),
+    down:
+      again > 0.51
+        ? lands * Math.max(there, 1 - over(again, 0.78, 0.82))
+        : over(u, 0.28, 0.32) * (1 - over(again, 0.04, 0.12)),
+    // The flash goes off when the button is down: once for the scroll and once whenever somebody asks for it.
+    fired: +(u >= 0.32),
+    asked: +(again >= 0.58),
+    print: over(u, 0.42, 0.78),
+    // When the picture is out they turn round to the visitor. For another one they turn to the lens again.
+    round:
+      over(u, 0.8, 0.9) *
+      (1 - over(again, 0, 0.3) * (1 - over(again, 0.74, 1))),
+  };
+};
+// ---- The arcade. Every note falls in the lane of the button or knob it is meant for, and is met at the line.
+export const ARCADE = {
+  // The knob, and three buttons.
+  LANES: [-1.6, -0.46, 0.56, 1.58],
+  LINE: 5.05,
+  TOP: 6.9,
+  NOTES: [
+    [1, 0.3],
+    [2, 0.45],
+    [3, 0.6],
+    [0, 0.78],
+  ],
+};
+export const arcade = ({ u: [u], held: [h] }) => {
+  const { LANES, LINE, NOTES } = ARCADE,
+    v = 0.36 * h + 0.64 * u,
+    AIR = 0.12,
+    last = NOTES[3][1],
+    jumps = NOTES.slice(0, 3).map(([, at]) => cl((v - at + AIR) / AIR)),
+    // It begins at the middle one.
+    x = [2, 1, 2].reduce(
+      (x, from, n) => x + (LANES[NOTES[n][0]] - LANES[from]) * jumps[n],
+      LANES[2],
+    ),
+    up = 0.62 * jumps.reduce((s, k) => s + 4 * k * (1 - k), 0);
+  return {
+    x,
+    up,
+    // A button is down as long as somebody stands on it.
+    down: LANES.map((at) => cl(1 - Math.abs(x - at) / 0.4) * cl(1 - up / 0.2)),
+    // It swings back a little, and round when the note is there.
+    turn:
+      -0.35 * over(v, last - 0.15, last - 0.05) +
+      2.75 * over(v, last - 0.03, last + 0.09),
+    notes: NOTES.map(([lane, at]) => ({
+      lane,
+      y: LINE + Math.max(0, at - v) * 8.5,
+      met: cl((v - at) / 0.02),
+      // It shines for a moment, and is gone.
+      gone: over(v, at + 0.07, at + 0.13),
+    })),
+    // Then they all turn round to the visitor.
+    done: over(v, 0.88, 0.94),
+  };
 };
 // ---- The cloud. Three projects share one base. As long as they are one piece with it, a change that lands on one of them tips them all.
 export const SKY = [-0.6, 5.9, -0.59],
@@ -520,7 +682,214 @@ const request = {
     ];
   },
 };
+// ---- The padlocks. A robot sits on every shackle, and its weight brings it down. Whatever is shut is scanned, because that comes with the base. Then two changes want to get into the middle one: the scan stops the first and lets the second in.
+export const RAISED = 1.25;
+// The free place is behind the middle of the row in front of the padlocks, and the changes wait on that row.
+const WAIT = 2,
+  // One padlock after the other.
+  EACH = 0.27;
+export const locks = ({ u: [one, two], held: [, h] }) => {
+  const shut = [0, 1, 2].map(
+      (n) => 1 - (1 - cl((one - 0.12 - EACH * n) / 0.1)) ** 2,
+    ),
+    // A frame goes up around something, and down again.
+    scan = (u, from, long) =>
+      over(u, from, from + long) *
+      (1 - over(u, from + long + 0.01, from + 1.5 * long + 0.01));
+  return {
+    up: shut.map((k) => RAISED * (1 - k)),
+    // The jump that ends on the shackle.
+    hop: [0, 1, 2].map((n) => {
+      const k = cl((one - 0.01 - EACH * n) / 0.11);
+      return 0.55 * 4 * k * (1 - k);
+    }),
+    // The scan of each padlock, and whether it has come past the middle.
+    checks: [0, 1, 2].map((n) => scan(one, 0.22 + EACH * n, 0.09)),
+    safe: [0, 1, 2].map((n) => one > 0.265 + EACH * n),
+    // Two of them get down.
+    down: cl(h / 0.5),
+    // It is taken back further than it was, out of the way of the other one.
+    bad: -WAIT * (1 - glide(h, 0.52, 0.93)) - 2.5 * glide(two, 0.28, 0.5),
+    good: WAIT * (1 - glide(two, 0.34, 0.52)),
+    // Who has pushed a change under the scan steps back from it.
+    clear: [
+      over(two, 0, 0.07) * (1 - over(two, 0.23, 0.28)),
+      over(two, 0.52, 0.57),
+    ],
+    scan: scan(two, 0.07, 0.13) + scan(two, 0.56, 0.12),
+    // The fourth one comes to the middle, takes a run, and its push sends the change all the way in.
+    comes: glide(two, 0.46, 0.66),
+    runs: over(two, 0.74, 0.8) * (1 - over(two, 0.86, 0.92)),
+    hops: cl((two - 0.74) / 0.12),
+    into: 1 - (1 - cl((two - 0.8) / 0.09)) ** 2,
+  };
+};
+// ---- The belt. Four changes lie on it, and those that have passed the gate wait at its end. One of them fails the last check: a robot carries it back to the start, and the second time it passes.
+export const BELT = {
+  // Where each of them is at first, and which one fails.
+  at: [3.5, 0.1, -1.7, -3.5],
+  bad: 2,
+  // Where the gate begins, where its last check begins, and where it ends.
+  in: -2.12,
+  last: -0.627,
+  out: 0.12,
+  start: -5.5,
+};
+// The place of each at the end of the belt, one behind the other.
+const ENDS = [3.5, 2.47, 0.41, 1.44],
+  // From here it is carried back: past the gate, and close to the belt at both ends.
+  PATH = { x: 1.4, z: 1.62, out: 2.72 };
+// Which of them a block of the figure is.
+export const itemOf = ([x]) => BELT.at.findIndex((v) => Math.abs(v - x) < 0.01);
+// Everything on the belt. "big" is how large the robots are.
+export const belt = ({ u: [one], big = 1 }) => {
+  const run = 3.1 * over(one, 0.01, 0.145) + 1.9 * glide(one, 0.26, 0.5),
+    walk = glide(one, 0.2, 0.562),
+    x = PATH.x + (BELT.start - PATH.x) * walk,
+    z =
+      // Away from the belt first, and only then past the gate.
+      PATH.z +
+      (PATH.out - PATH.z) *
+        over(one, 0.185, 0.285) *
+        sm((x - BELT.start) / (-2.6 - BELT.start)),
+    // Up onto its hands, and down from there: first one way, then the other, so that it does not go through the edge of the belt.
+    up = over(one, 0.15, 0.2) * (1 - over(one, 0.597, 0.65)),
+    near = over(one, 0.162, 0.222) * (1 - over(one, 0.563, 0.62)),
+    off = one > 0.15 && one < 0.65,
+    mended = one > 0.665;
+  return {
+    items: BELT.at.map((from, k) => {
+      if (k !== BELT.bad) {
+        const on = Math.min(ENDS[k], from + run);
+        return { at: [on, 1.52, 0], x: on };
+      }
+      const on = Math.min(PATH.x, from + run),
+        back = BELT.start + (ENDS[k] - BELT.start) * glide(one, 0.685, 0.92),
+        mine = walk ? back : on;
+      return {
+        at: off ? [x, 1.52 + (1.02 * big - 1) * up, z * near] : [mine, 1.52, 0],
+        x: mine,
+        off,
+        // Until hands have been on it at the start of the belt.
+        bad: !mended && (off || walk === 1 || on > BELT.last),
+      };
+    }),
+    // The robot that looks after it.
+    keeper: {
+      at: [x, z],
+      goes: walk > 0 && walk < 1,
+      holds: over(one, 0.11, 0.15) * (1 - over(one, 0.65, 0.675)),
+      busy: one < 0.69,
+    },
+  };
+};
+// ---- The monitor. Load is thrown onto the one application until it is too much. A second one comes and takes some of it. It goes when somebody has taken its load away again.
+export const STAND = {
+  x: 6.35,
+  beside: 7.4,
+  z: 1.5,
+  // Where the second application waits.
+  back: 0.3,
+  // Where the load lies that is not needed, and where somebody puts it down.
+  floor: [3.5, 3.4],
+  puts: [4.65, 3.4],
+  // In front of the second application, and between the two blocks that are thrown.
+  takes: [7.4, 2.65],
+  throws: [3.7, 3.4],
+};
+export const load = ({ u: [, two], held: [, h], big = 1 }) => {
+  const lands = [cl(h / 0.5), cl((h - 0.38) / 0.54)],
+    { throws, takes, puts } = STAND,
+    goes = glide(two, 0.28, 0.6),
+    back = glide(two, 0.68, 0.86),
+    here = glide(two, 0.02, 0.21),
+    gone = glide(two, 0.72, 0.89);
+  return {
+    lands,
+    slide: over(two, 0.23, 0.33),
+    fall: cl((two - 0.31) / 0.11) ** 1.6,
+    beside: here * (1 - gone),
+    // The jump up to the topmost block.
+    leap: cl((two - 0.03) / 0.4),
+    // Whoever has thrown the load takes the last of it down again.
+    hand: {
+      at: [0, 1].map(
+        (a) =>
+          throws[a] +
+          (takes[a] - throws[a]) * goes +
+          (puts[a] - takes[a]) * back,
+      ),
+      goes: goes > 0 && goes < 1,
+      back: back > 0,
+      holds: over(two, 0.59, 0.62) * (1 - over(two, 0.91, 0.93)),
+      // Up onto the hands, over to them, and down again on the other side.
+      up: over(two, 0.62, 0.66),
+      over: over(two, 0.625, 0.68),
+      out: over(two, 0.84, 0.885),
+      down: over(two, 0.865, 0.91),
+      high: 0.52 + 1.02 * big,
+    },
+    // How much one application has to carry, now and before: a bar for each, and how far it has grown.
+    bars: [
+      [1, 1],
+      [1, 1],
+      [2, cl((h - 0.47) / 0.08)],
+      [3, cl((h - 0.89) / 0.08)],
+      [3, over(two, 0.1, 0.18)],
+      [1.5, over(two, 0.41, 0.48)],
+      [1.5, over(two, 0.54, 0.6)],
+      [2, over(two, 0.84, 0.89)],
+    ],
+    alarm: cl((h - 0.93) / 0.05) * (1 - over(two, 0.41, 0.45)),
+  };
+};
+// Thrown from the floor onto something and back: up first, and across on the way.
+const thrown = (from, to, k, high) => {
+    const over_ = sm((k - 0.06) / 0.9);
+    return [
+      from[0] + (to[0] - from[0]) * over_,
+      from[1] + (to[1] - from[1]) * k + 4 * high * k * (1 - k),
+      from[2] + (to[2] - from[2]) * over_,
+    ];
+  },
+  STACK = 1.02;
 const TALES = {
+  stairs(tag, [x, y, z], q, t) {
+    const k = STAIR.EARNED.indexOf(Math.round(x / 1.02 + 7.5));
+    if (k < 0 || z < 0) return null;
+    const high = +(y > 1 + STAIR.top(STAIR.EARNED[k]) - 2.01);
+    return [[x, y, z + STAIR.OUT * career(t).drawers[k][high]], q];
+  },
+  lock(tag, [x, y, z], q, t) {
+    const s = locks(t);
+    if (tag === "shackle")
+      return [[x, y - RAISED + s.up[Math.round(x / 4) + 1], z], q];
+    if (tag === "bad") return [[s.bad, y, z], q];
+    if (tag === "good") return [[s.good, y, z - s.into], q];
+    return null;
+  },
+  gate(tag, p, q, t) {
+    if (tag === "item") return [belt(t).items[itemOf(p)].at, q];
+    if (!/spare|load[BC]/.test(tag)) return null;
+    const s = load(t),
+      { x, beside, z, floor } = STAND,
+      on = (n) => [x, 0.5 + STACK * n, z];
+    if (tag === "spare")
+      return [[beside, p[1], p[2] + (z - p[2]) * s.beside], q];
+    if (tag === "loadB") return [thrown(p, on(2), s.lands[0], 1.1), q];
+    if (!s.slide) return [thrown(p, on(3), s.lands[1], 1.2), q];
+    const at = [x + (beside - x) * s.slide, on(3)[1] - 2 * STACK * s.fall, z],
+      { up, over: to, out, down, high, at: hand } = s.hand;
+    if (!up) return [at, q];
+    return [
+      [
+        at[0] + (hand[0] + (floor[0] - hand[0]) * out - at[0]) * to,
+        at[1] + (high - at[1]) * up + (0.5 - high) * down,
+        at[2] + (hand[1] - at[2]) * to,
+      ],
+      q,
+    ];
+  },
   laptop(tag, p, q, t) {
     const n = ["dataA", "dataB", "dataC"].indexOf(tag);
     if (n < 0) return null;
@@ -590,7 +959,7 @@ const TALES = {
 };
 // Where a block of the finished build is at "t" of its story, or nothing if it never moves. "bob" is how high the water lifts what floats, from 0 to 0.14.
 export const story = (fig, tag, [p, q], t, bob = 0) =>
-  TALES[fig](tag, p, q, t, bob);
+  TALES[fig]?.(tag, p, q, t, bob) ?? null;
 
 // A direct route: the same recorded fall as usual, then a lift from that rubble into any later build.
 export function directLeg(F, target, r) {

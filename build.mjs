@@ -85,7 +85,7 @@ const pics = {
   architecture: ["cloud", { yaw: 0.3, tip: 0.2 }],
   "ai-work": ["laptop", { yaw: -0.4, tip: 0.42 }],
   delivery: ["gate", { yaw: 0.98, tip: 0.4 }],
-  security: ["lock", { yaw: 0.42, tip: 0.2 }],
+  security: ["lock", { yaw: 0.42, tip: 0.2, after: 1 }],
   "lead-work": ["lighthouse", { yaw: 0.36, tip: 0.18, after: 1 }],
   history: ["stairs", { yaw: -0.16, tip: 0.2 }],
   skills: ["cube", { yaw: 0.5, stage: 4 }],

@@ -2203,20 +2203,31 @@ export class Crew {
     m.wave = 1;
   }
   // Its part in the story of a build. It goes there, and from then on it is wherever the story has it, forwards and backwards.
+  // "high" says how high the build is at a place, where they have to jump over it.
   // "cut" says that the build cuts the floor in two: who is on the wrong side takes the way below it.
   *play(m, part, after, cut = false) {
     m.busy = true;
     m.part = part;
     yield* this.wait(after);
     const seat = () => part().at,
-      { at, by } = part(),
-      // Where something is in the way it comes from the open side.
-      near = this.spot(m, ...(by ?? [at[0], at[2]]), 0.35);
+      // Where something is in the way it comes from the open side: from somewhere near "by", or right from "from" where anywhere else is no good.
+      { at, from, by = from } = part(),
+      near = from ?? this.spot(m, ...(by ?? [at[0], at[2]]), 0.35);
     if (near && part().soon) {
       // Whoever begins the story jumps from where it stands, and walks only until that does not lead across the words.
       const w = this.walk(m, ...near, { pace: 6, easy: true });
       let dt = 0.016;
-      while (this.crosses(m, seat()) && !w.next(dt).done) dt = yield;
+      // A number says how near it comes first. But when others are in its way it does not wait there for long.
+      const { soon } = part(),
+        far = () => Math.hypot(m.x - seat()[0], m.z - seat()[2]) > soon;
+      let left = soon > 1 ? 1.3 : 0;
+      while (
+        ((left > 0 && far()) || this.crosses(m, seat(), part().high)) &&
+        !w.next(dt).done
+      ) {
+        dt = yield;
+        left -= dt;
+      }
       m.path = m.dest = null;
     } else if (near && cut && near[0] * m.x < 0) yield* this.hide(m, near);
     else if (
@@ -2224,7 +2235,15 @@ export class Crew {
       Math.hypot(near[0] - m.x, near[1] - m.z) > (by ? 0.8 : 2.2)
     )
       yield* this.walk(m, ...near, { pace: 6, easy: true });
-    const high = this.lowest([m.x, m.y, m.z], seat(), "on", () => 0);
+    // It did not get there, and from here the jump could lead through the build or across the words: then it takes the way below.
+    if (from && Math.hypot(from[0] - m.x, from[1] - m.z) > 1)
+      yield* this.hide(m, from);
+    const high = this.lowest(
+      [m.x, m.y, m.z],
+      seat(),
+      "on",
+      part().high ?? (() => 0),
+    );
     yield* this.leap(m, seat, high, this.airtime(m, seat()), false, "on");
     m.on = seat;
     let [a, b] = part().foot;
@@ -2233,6 +2252,8 @@ export class Crew {
         dt = yield,
         [c, d] = p.foot,
         fast = Math.min(6, Math.hypot(c - a, d - b) / Math.max(dt, 0.001));
+      // Whoever is turned by the story itself keeps up with it.
+      if (p.turns) m.yaw += wrap(p.yaw - m.yaw) * (1 - Math.exp(-22 * dt));
       m.tread += (fast - m.tread) * Math.min(1, dt * 14);
       if (m.tread < 0.05) m.tread = 0;
       [a, b] = [c, d];
@@ -2243,16 +2264,16 @@ export class Crew {
     return 0.55 + 0.04 * Math.max(0, Math.hypot(m.x - x, m.z - z) - 3);
   }
   // Would a jump up to there be seen in front of the words?
-  crosses(m, to) {
+  crosses(m, to, high = () => 0) {
     const secs = this.airtime(m, to),
-      high = this.lowest([m.x, m.y, m.z], to, "on", () => 0);
+      up_ = this.lowest([m.x, m.y, m.z], to, "on", high);
     for (let t = 0.05; t < 1; t += 0.1) {
       const [k, up] = this.arc(t, false, "on");
       if (
         this.inked(
           this.later(t * secs),
           m.x + (to[0] - m.x) * k,
-          m.y + (to[1] - m.y) * up + 4 * high * t * (1 - t),
+          m.y + (to[1] - m.y) * up + 4 * up_ * t * (1 - t),
           m.z + (to[2] - m.z) * k,
         )
       )
@@ -2264,6 +2285,9 @@ export class Crew {
     const p = part();
     m.want = p.yaw;
     m.reach = p.reach ?? 0;
+    // Nobody has an aerial where somebody else stands.
+    m.bare = !!p.bare;
+    m.out = p.spread ?? 0;
     if (p.wave) m.wave = Math.max(m.wave || 0, 0.25);
     return p;
   }
@@ -3037,7 +3061,9 @@ export class Crew {
       l.rotation.x = side * s * Math.max(m.step, 0.5 * (m.pat || 0));
       l.position.y = 0.18 + 0.075 * g * Math.max(0, -side * c);
     });
-    m.arm = (m.arm || 0) + (m.reach - (m.arm || 0)) * Math.min(1, dt * 18);
+    m.arm = this.still
+      ? m.reach
+      : (m.arm || 0) + (m.reach - (m.arm || 0)) * Math.min(1, dt * 18);
     const up = -2.9 * m.arm;
     m.flown = Math.max(0, Math.min(1, m.flown + (m.flag ? dt : -dt) / 0.15));
     m.hail = Math.max(

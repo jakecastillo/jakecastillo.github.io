@@ -1,5 +1,6 @@
 // What the shaped pieces of all scenes are made with, so that they look as if they came out of the same box: one material, one kind of edge, one set of colours.
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { soft } from "./stage.mjs";
 export const DARK = "#2b2b3a",
   BLUE = "#2440e0",
@@ -13,7 +14,8 @@ export const DARK = "#2b2b3a",
   GLOW = "#ffb020",
   // Drawn with light: planned, and not there yet.
   PLAN = "#fff6c4",
-  WATER = "#62bfd8";
+  WATER = "#62bfd8",
+  METAL = "#6b6a78";
 const MATS = {};
 export const mat = (c, glow = 0) =>
     (MATS[c + glow] ??= soft(
@@ -97,4 +99,36 @@ export const scenery = () => {
       return into;
     },
   };
+};
+// A ring cut into panels like the tower, standing on y = 0: from "inner" to "outer", "h" high, with something dark in its joints.
+export const bricks = (inner, outer, h, n, c, [x, y, z], to, joint = DARK) => {
+  const gap = 0.025 / outer,
+    e = Math.min(0.045, h / 4),
+    parts = Array.from({ length: n }, (_, i) => {
+      const s = new T.Shape(),
+        a = (i / n) * 2 * Math.PI + gap,
+        b = ((i + 1) / n) * 2 * Math.PI - gap;
+      s.absarc(0, 0, outer - e, a, b, false);
+      s.absarc(0, 0, inner + e, b, a, true);
+      return new T.ExtrudeGeometry(s, {
+        depth: h - 2 * e,
+        bevelSize: e,
+        bevelThickness: e,
+        bevelSegments: 2,
+        curveSegments: Math.max(2, Math.round(40 / n)),
+      })
+        .rotateX(-Math.PI / 2)
+        .translate(0, e, 0);
+    }),
+    m = add(mergeGeometries(parts), c, to);
+  m.position.set(x, y, z);
+  cyl(
+    outer - 0.05,
+    outer - 0.05,
+    h - 0.06,
+    joint,
+    [x, y + h / 2 - 0.02, z],
+    to,
+  );
+  return m;
 };

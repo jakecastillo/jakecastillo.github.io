@@ -21,14 +21,7 @@ const SEEN = [
   );
 // Signs that parts of a build carry while the words are about them. They share a sheet with the logos and come after them.
 // Those the scene puts up by itself, whatever the page says.
-export const OWN = [
-  "x",
-  "check",
-  "git-commit",
-  "app-window",
-  "note-pencil",
-  "warning",
-];
+export const OWN = ["x", "check", "git-commit", "app-window", "note-pencil"];
 export const SIGNS = [
   ...new Set([
     ...OWN,
@@ -124,6 +117,11 @@ export const paint = {
     bodyC: ["#7cc4ec", 0],
     key: ["#2b2b3a", 0],
     shackle: ["#dfe2ea", 0],
+    // What has been broken for long has faded.
+    old: ["#aaa8c8", 0],
+    // Two changes for the repository in the middle, which has their colour.
+    bad: ["#8583b8", 0],
+    good: ["#8583b8", 0],
   },
   gate: {
     belt: ["#2b2b3a", 0],
@@ -131,7 +129,14 @@ export const paint = {
     beam: ["#2440e0", 0],
     light: ["#ffc233", 0.5],
     desk: ["#f2ece0", 0],
-    monitor: ["#7cc4ec", 0.7],
+    monitor: ["#7cc4ec", 0],
+    graf: ["#f2ece0", 0],
+    // What has passed and runs, and the load it carries, in the colour of the bars.
+    app: ["#6df0b2", 0],
+    spare: ["#6df0b2", 0],
+    loadA: ["#ffc233", 0],
+    loadB: ["#ffc233", 0],
+    loadC: ["#ffc233", 0],
     item: ["#f2ece0", 0],
   },
   lighthouse: {
@@ -155,21 +160,20 @@ export const paint = {
   },
   camera: {
     body: ["#2b2b3a", 0],
-    top: ["#e6e5e8", 0],
+    top: ["#d2d4dd", 0],
     barrel: ["#b4b7c6", 0],
     lens: ["#4f7bff", 0.7],
-    finder: ["#e6e5e8", 0],
-    dial: ["#e6e5e8", 0],
     shutter: ["#ffc233", 0],
-    grip: ["#2b2b3a", 0],
   },
   arcade: {
     body: ["#6a55ea", 0],
     deck: ["#f2ece0", 0],
-    button: ["#ffc233", 0.45],
-    screen: ["#7cc4ec", 0.8],
-    sign: ["#f4532e", 0.6],
-    stick: ["#f4532e", 0],
+    screen: ["#24307e", 0],
+    // Each lights up when its note is met.
+    sign: ["#ffd84d", 0.5],
+    // What falls on the screen looks like what it is meant for.
+    button: ["#7cc4ec", 0],
+    knob: ["#f4532e", 0],
   },
   car: {
     wheel: ["#2b2b3a", 0],
@@ -245,13 +249,12 @@ export const partsOf = (build, names) =>
           const [x, y] = poseAt(M, 0, i)[0];
           return Math.floor(y) === +n[1] && (!n[2] || (n[2] === "a") === x < 0);
         }
-        // Both ends of the conveyor belt.
-        if (n === "@first" || n === "@last") {
-          const x = poseAt(M, 7 + FIGS.indexOf(build), i)[0][0];
+        // The start of the conveyor belt.
+        if (n === "@first")
           return (
-            M.tags[build][i] === "belt" && (n === "@last" ? x > 5 : x < -5)
+            M.tags[build][i] === "belt" &&
+            poseAt(M, 7 + FIGS.indexOf(build), i)[0][0] < -5
           );
-        }
         // The three rows of the gate's front posts, counted from below. The lowest row stands behind the belt.
         if (n.startsWith("@row")) {
           const [, y, z] = poseAt(M, 7 + FIGS.indexOf(build), i)[0];

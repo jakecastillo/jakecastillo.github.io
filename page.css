@@ -886,7 +886,7 @@ button.way {
   margin-right: 0;
 }
 
-/* The picture a visitor takes: the flash fills the window for a moment, then the print slides in from below, comes to rest, stays a while and goes. */
+/* The picture a visitor takes: after the flash of the camera the print slides in from below, comes to rest, stays a while and goes. */
 #print:not([hidden]) {
   position: fixed;
   z-index: 5;
@@ -904,21 +904,6 @@ button.way {
   display: block;
   width: 100%;
   height: auto;
-}
-#print::before {
-  content: "";
-  position: fixed;
-  inset: -200vmax;
-  background: #fff;
-  animation: flash 0.42s ease-out both;
-}
-@keyframes flash {
-  from {
-    opacity: 0.8;
-  }
-  to {
-    opacity: 0;
-  }
 }
 @keyframes print {
   0%,

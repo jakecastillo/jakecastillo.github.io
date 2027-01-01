@@ -5,7 +5,22 @@ import * as laptop from "./desk.mjs";
 import * as lighthouse from "./harbour.mjs";
 import * as bridge from "./bridge.mjs";
 import * as cloud from "./sky.mjs";
-export const SETS = { cloud, laptop, lighthouse, bridge };
+import * as camera from "./camera.mjs";
+import * as arcade from "./arcade.mjs";
+import * as stairs from "./stairs.mjs";
+import * as lock from "./locks.mjs";
+import * as gate from "./line.mjs";
+export const SETS = {
+  cloud,
+  laptop,
+  lighthouse,
+  bridge,
+  camera,
+  arcade,
+  stairs,
+  lock,
+  gate,
+};
 const on = {},
   snap = (t) => 1 + 2.3 * (t - 1) ** 3 + 1.3 * (t - 1) ** 2;
 for (const [name, { root }] of Object.entries(SETS)) {
@@ -20,8 +35,13 @@ for (const [name, { root }] of Object.entries(SETS)) {
 export const bare = (fig, tag) =>
   on[fig] && SETS[fig].hides.test(tag) ? 1 - sm(cl((on[fig] - 0.4) / 0.3)) : 1;
 export const whole = (fig) => on[fig] === 1;
+// Blocks that change their colour in the story, as [colour, glow, how much of it].
+export const tint = (fig, tag, at, t) => {
+  const own = t && on[fig] && SETS[fig]?.tint?.(tag, at, t);
+  return own ? [...own, on[fig]] : null;
+};
 // "there" is the build that stands, "t" how far its story is.
-export function dress(there, t, { dt, time, still, high, bob }) {
+export function dress(there, t, { dt, time, still, high, bob, crew }) {
   for (const [name, set] of Object.entries(SETS)) {
     const here = there === name;
     on[name] = still ? +here : cl(on[name] + (here ? dt / 0.95 : -dt / 0.2));
@@ -29,7 +49,7 @@ export function dress(there, t, { dt, time, still, high, bob }) {
     set.root.visible = k > 0;
     if (!k) continue;
     set.root.position.y = high;
-    if (t) set.show(t, { k, time, still, bob });
+    if (t) set.show(t, { k, time, still, bob, crew });
     set.grow.forEach((g, i) => {
       const v = here
         ? cl((k * 1.55 - (i / set.grow.length) * 0.55 - 0.3) / 0.6)
