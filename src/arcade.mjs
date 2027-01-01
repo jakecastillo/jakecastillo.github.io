@@ -851,6 +851,7 @@ export function parts(t) {
         foot: [0, 0],
         by: [x, 4.6],
         soon: 8,
+        snug: done > 0,
         reach: 0.5 * busy,
         wave,
       };
@@ -870,6 +871,8 @@ export function parts(t) {
         foot: [0, 0],
         by: [x, 4.6],
         soon: 8,
+        // The screen is right behind them when they turn to the visitor.
+        snug: done > 0,
         reach: cl(3 * up),
         wave,
       };

@@ -520,7 +520,12 @@ export function parts({ u, held }) {
     ashore = (p, yaw, more) => ({ at: p, yaw, foot: [p[0], p[2]], ...more }),
     shoves = between(two, 0.36, 0.43) * (1 - between(two, 0.62, 0.68)),
     // From where it stands to the corner of the crate, and along with it.
-    x = 3.3 - 0.24 * (1 - h.askew) - 0.12 * (1 - shoves);
+    // At the end it steps up to the bow.
+    x =
+      3.3 -
+      0.24 * (1 - h.askew) -
+      0.12 * (1 - shoves) +
+      0.34 * between(three, 0.02, 0.12);
   return [
     ashore(
       [behind + (-4.95 - behind) * away, 1, 1.54 - 0.1 * away],

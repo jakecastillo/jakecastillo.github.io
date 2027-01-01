@@ -1097,6 +1097,18 @@ const drawnAt = (i) => [
   [...data.slice(i * 4, i * 4 + 3)],
   [...data.slice(256 + i * 4, 260 + i * 4)],
 ];
+// Whether a place is in a block, or nearer to one than that.
+const within = ([x, y, z], room) =>
+  ids.some((i) => {
+    const half = data[i * 4 + 3] * 0.49,
+      most = half + room,
+      [a, b, c] = [x - data[i * 4], y - data[i * 4 + 1], z - data[i * 4 + 2]];
+    if (half < 0.1 || a * a + b * b + c * c > 3 * most * most) return false;
+    const d = v3
+      .set(a, b, c)
+      .applyQuaternion(q4.fromArray(data, 256 + i * 4).invert());
+    return Math.max(...d.toArray().map(Math.abs)) < most;
+  });
 const crew = new Crew({
     scene,
     still,
@@ -1110,6 +1122,7 @@ const crew = new Crew({
     // Where a block is now, which may not be its place in the build.
     now: (i) => [...data.slice(i * 4, i * 4 + 3)],
     drawn: () => ids.map(drawnAt),
+    within,
   }),
   signs = [new Sign(scene, still), new Sign(scene, still)];
 await pause();

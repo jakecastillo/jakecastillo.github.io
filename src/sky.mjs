@@ -165,7 +165,8 @@ const LOW = 0.06,
       [1.2, 1.15, 0.25],
       [
         [-1.32, 1.52, -0.25, 1.7],
-        [1.4, 1.75, -0.35, 1.8],
+        // Far enough back for the robot that lands beside it.
+        [1.35, 2, -0.95, 1.55],
         [1.25, 0.65, 0.7, 1.2],
       ],
     ],
@@ -409,6 +410,8 @@ export function parts(t) {
       at: tipped(h.tip, first),
       yaw: g > 0.02 ? HALF : -HALF,
       foot: [x, z],
+      // It passes close to the next cloud, and ends up with its back to it.
+      snug: g > 0,
       wave: c > 0.84,
       reach:
         hop > 0 && hop < 1

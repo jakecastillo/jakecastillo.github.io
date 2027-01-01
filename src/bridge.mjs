@@ -475,7 +475,8 @@ export function parts({ u, held }) {
       0.6 * (hop(one, 0.02, 0.15) + hop(one, 0.53, 0.65)),
     ),
     on(
-      5.88 - 0.1 * between(two, 0.6, 0.7),
+      // A step away from the winch before it turns its back to it.
+      5.88 - 0.1 * between(two, 0.6, 0.7) + 0.16 * between(reads, 0, 0.09),
       -0.55,
       // Between the winch and the board it has both at hand. It lets the ropes down and winds them up, and then it turns the pages: the highest one with the highest jump.
       turn(
@@ -487,6 +488,7 @@ export function parts({ u, held }) {
       ),
       {
         wave,
+        snug: true,
         reach:
           (0.5 + 0.12 * sin(4 * PI * s.crank)) *
             between(two, 0.08, 0.14) *
@@ -510,6 +512,8 @@ export function parts({ u, held }) {
     ),
     on(pink, 0, turn(0.3, [pulls > 0, HALF], [two > 0.94, 0.5]), {
       wave,
+      // The next plank is higher than its own.
+      snug: pulls > 0 && two < 0.94,
       reach: 0.5 * between(pulls, 0, 0.08) * (1 - between(two, 0.92, 0.96)),
     }),
   ];

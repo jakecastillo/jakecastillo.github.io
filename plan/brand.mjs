@@ -52,26 +52,52 @@ const p = await visit(
   (e) => console.log(e),
   { seed: 7 },
 );
-await p.evaluate(async () => {
-  skip(400, () => {});
-  await show();
-});
 await p.addStyleTag({
   content: "body>:not(#c),main *{opacity:0!important}",
 });
-const cube = (
-    await p.screenshot({ clip: { x: 640, y: 130, width: 560, height: 370 } })
-  ).toString("base64"),
-  font = async (name, weight) =>
-    `@font-face{font-family:Blocks;font-weight:${weight};src:url(data:font/woff2;base64,${(
-      await readFile(new URL(`../src/data/${name}.woff2`, import.meta.url))
-    ).toString("base64")})}`;
+await p.evaluate(() => {
+  // All four look this way, in front of the cube, apart from each other and clear of the name on the left.
+  const { crew } = test;
+  window.posed = () => {
+    const at = crew.all.map((m) => test.toPx([m.x, m.y + 0.5, m.z]));
+    return crew.all.every(
+      (m, n) =>
+        Math.cos(m.yaw - crew.viewer) > 0.75 &&
+        Math.sin(crew.viewer) * m.x + Math.cos(crew.viewer) * m.z > 1.5 &&
+        at[n][0] > (at[n][1] > 400 ? 705 : 660) &&
+        at[n][0] < 1095 &&
+        at[n][1] < 500 &&
+        at.every(
+          (q, o) =>
+            o === n || Math.hypot(q[0] - at[n][0], q[1] - at[n][1]) > 60,
+        ),
+    );
+  };
+  skip(900, () => {});
+});
+// The page goes on while the picture is taken, so only one counts after which they still stand like that.
+let cube = null;
+for (let n = 0; n < 20 && !cube; n++) {
+  await p.evaluate(async () => {
+    for (let n = 0; n < 400 && !window.posed(); n++) skip(50, () => {});
+    await show();
+  });
+  const shot = await p.screenshot({
+    clip: { x: 620, y: 80, width: 580, height: 470 },
+  });
+  if (await p.evaluate(() => window.posed())) cube = shot.toString("base64");
+}
+if (!cube) throw new Error("they never all look this way");
+const font = async (name, weight) =>
+  `@font-face{font-family:Blocks;font-weight:${weight};src:url(data:font/woff2;base64,${(
+    await readFile(new URL(`../src/data/${name}.woff2`, import.meta.url))
+  ).toString("base64")})}`;
 await p.close();
 const card = await b.newPage({ viewport: { width: 1200, height: 630 } });
 await card.setContent(`<style>
 ${await font("text", "440 750")}${await font("sign", "850")}
 body{margin:0;height:630px;position:relative;overflow:hidden;background:#2440e0;font-family:Blocks}
-img{position:absolute;right:-70px;top:62px;width:860px;-webkit-mask:linear-gradient(90deg,#0000 2%,#000 17%)}
+img{position:absolute;left:566px;top:34px;width:684px;-webkit-mask:linear-gradient(#0000,#000 4% 92%,#0000),linear-gradient(90deg,#0000,#000 4%);-webkit-mask-composite:source-in}
 h1{position:absolute;left:64px;top:150px;margin:0;font:850 88px/1.04 Blocks;color:#fffaf0;text-shadow:4px 5px #14249a}
 p{position:absolute;left:64px;top:470px;margin:0;padding:16px 26px;background:#ffc233;color:#14141a;font:700 34px/1.2 Blocks}
 </style><img src="data:image/png;base64,${cube}"><h1>So, what’s<br>the actual<br>problem?</h1><p>Jake Castillo, software engineer</p>`);

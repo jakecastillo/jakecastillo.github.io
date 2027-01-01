@@ -73,9 +73,10 @@ const mix = (a, b, k) => a + (b - a) * k,
 const BELTS = [13, 14, 15],
   THICK = 0.26,
   HIGH = 0.44,
-  SIZE = 0.38,
-  // The parcel lies on the upper half of its belt, and the robot lands on the lower one.
-  HALVES = 0.3,
+  SIZE = 0.34,
+  // The robot lands on the lower half of a belt. The parcel lies on the upper one, far enough from its tail.
+  HALVES = 0.34,
+  AHEAD = 0.44,
   belts = BELTS.map((c) => {
     const y = TOP(c) + HIGH,
       to = part(root, X(c), y, LINE),
@@ -387,7 +388,7 @@ export function show(t, { k, crew }) {
   });
   parcels.forEach((g, i) => {
     const n = BELTS[i],
-      c = mix(n + HALVES, ENDS[i], s.run),
+      c = mix(n + AHEAD, ENDS[i], s.run),
       a = STEEP * s.tilt[i],
       up = (THICK + SIZE) / 2 + 0.02;
     g.position.set(
@@ -493,6 +494,8 @@ export function parts(t) {
         wave,
         soon: true,
         high,
+        // The plan, and what is built from it, stands right behind them.
+        snug: true,
         ...more,
       };
     };
@@ -513,7 +516,9 @@ export function parts(t) {
       foot: [x, z],
       soon: true,
       high,
-      // The cap sits where the aerial is.
+      // Behind it are the parcels on the belts, and then the next step up.
+      snug: true,
+      // The cap sits on the ears.
       bare: s.cap > 0.8,
       spread: SPREAD * sm((e - 0.8) / 0.05),
       yaw: turn(

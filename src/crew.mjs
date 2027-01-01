@@ -2,6 +2,13 @@
 // Block movement is known in advance, so while blocks are falling or flying the robots plan a path through space and time that dodges all of them. In between they work through small jobs, each written as a generator that runs one step per frame.
 import * as T from "three";
 import { animate } from "animejs";
+import {
+  CATS,
+  bands,
+  coat as paint,
+  ears as prick,
+  tail as wag,
+} from "./cats.mjs";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
   mergeGeometries,
@@ -48,7 +55,16 @@ const STEP = 0.5,
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // The colours of the four.
-export const COATS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"];
+export const COATS = CATS.map((c) => c.coat);
+// Where a block would touch the ears, and where the tail: to the side, up, and behind.
+const EARS = [-0.24, 0.24].map((side) => [side, 0.85, 0]),
+  TAIL = [
+    [0, 0.2, 0.42],
+    [0, 0.45, 0.52],
+    [0, 0.72, 0.52],
+  ];
+// What they wear has the colours of the page.
+const CLOTHS = ["#f4532e", "#ffc233", "#1f9a86", "#f58fb3"];
 // What is under the floor cannot be seen. Three.js can cut things off as well, but then their programs cannot be made ahead of time.
 const cut = (m) => {
   m.onBeforeCompile = (s) => {
@@ -70,7 +86,6 @@ function robots(scene) {
     dark = cut(new T.MeshDepthMaterial()),
     bone = mat("#f7f2e8"),
     ink = mat("#1b1b25"),
-    eye = mat("#9ff3ff", { emissive: "#6fe3ff", emissiveIntensity: 0.9 }),
     yel = mat("#ffc233"),
     red = mat("#f4532e"),
     navy = mat("#24307e"),
@@ -107,7 +122,8 @@ function robots(scene) {
       mergeVertices(new RoundedBoxGeometry(...size, 2, r)),
     torso = round(0.055, 0.66, 0.5, 0.54),
     hand = round(0.025, 0.12, 0.1, 0.15),
-    tip = round(0.03, 0.12, 0.12, 0.12),
+    // Stretched to the size it is used in, so its edges stay round enough.
+    knob = round(0.2, 1, 1, 1),
     disc = new T.CylinderGeometry(1, 1, 1, 20),
     cloth = new T.ExtrudeGeometry(
       new T.Shape([
@@ -129,12 +145,24 @@ function robots(scene) {
         p.add(q);
         return q;
       },
-      coat = mat(colour);
+      coat = mat(colour),
+      cloth_ = mat(CLOTHS[n]),
+      cat = CATS[n],
+      // Lit from within, so that each keeps its own colour in every light.
+      eye = mat("#1b1b25", { emissive: cat.eye, emissiveIntensity: 1 }),
+      limb = mat(cat.limb),
+      paw = mat(cat.paw),
+      // The same for the parts that make it a cat: by the name of the shape and the colour.
+      part = (p, geo, c, ...at) =>
+        add(p, { cube, knob, trunk: torso }[geo] ?? geo, mat(c), ...at);
     const legs = [-0.15, 0.15].map((x) => {
       const l = new T.Group();
       l.position.set(x, 0.18, 0);
       g.add(l);
-      add(l, cube, ink, 0, -0.09, 0, 0.13, 0.18, 0.17);
+      add(l, cube, limb, 0, -0.07, 0, 0.13, 0.14, 0.17);
+      add(l, cube, paw, 0, -0.155, 0.015, 0.145, 0.05, 0.2);
+      bands(cat, part, l, true);
+      fuse(l);
       return l;
     });
     hd.position.y = 0.18;
@@ -144,23 +172,29 @@ function robots(scene) {
     add(hd, cube, bone, 0, 0.33, -0.325, 0.22, 0.035, 0.03);
     add(hd, cube, bone, 0, 0.23, -0.325, 0.22, 0.035, 0.03);
     add(hd, cube, ink, 0, 0.29, 0.275, 0.5, 0.25, 0.03);
+    paint(cat, part, hd);
     const eyes = [-0.12, 0.12].map((x) =>
-      add(hd, cube, eye, x, 0.29, 0.295, 0.08, 0.12, 0.02),
+      add(hd, cube, eye, x, 0.31, 0.295, 0.08, 0.12, 0.02),
     );
     const arms = [-1, 1].map((s) => {
       const a = new T.Group();
       a.position.set(s * 0.39, 0.32, 0);
       hd.add(a);
-      add(a, cube, ink, 0, -0.13, 0, 0.09, 0.3, 0.12);
-      add(a, hand, bone, 0, -0.29, 0.02, 1, 1, 1);
+      add(a, cube, limb, 0, -0.13, 0, 0.09, 0.3, 0.12);
+      add(a, hand, paw, 0, -0.29, 0.02, 1, 1, 1);
+      bands(cat, part, a);
       return a;
     });
-    const aerial = new T.Group();
-    // It bends where it comes out of the head.
-    aerial.position.y = 0.49;
-    hd.add(aerial);
-    add(aerial, cube, ink, 0, 0.08, 0, 0.035, 0.15, 0.035);
-    add(aerial, tip, bone, 0, 0.19, 0, 1, 1, 1);
+    // The ears fold where they are attached, and the tail bends at its root and half way up.
+    const ears = new T.Group(),
+      tail = new T.Group(),
+      tip = new T.Group();
+    ears.position.y = 0.49;
+    hd.add(ears);
+    prick(cat, part, ears);
+    tail.position.set(0, 0.06, -0.27);
+    hd.add(tail);
+    wag(cat, part, tail, tip);
     const hatch = new T.Mesh(
       disc,
       new T.MeshBasicMaterial({ color: "#0c0c1c" }),
@@ -175,28 +209,51 @@ function robots(scene) {
     hatch.add(rim);
     scene.add(g, hatch);
     const kit = {},
-      wear = (names, f) => {
+      // "out" and "base": where the ears stand beside or on a hat that leaves no room for them below.
+      wear = (names, f, out, base) => {
         const k = new T.Group();
         k.visible = false;
+        if (out) {
+          const own = (k.userData.ears = new T.Group());
+          own.position.y = base;
+          prick(cat, part, own, out);
+          fuse(own);
+          k.add(own);
+        }
         hd.add(k);
         for (const i of names) kit[i] = k;
         f((...a) => add(k, ...a), k);
       };
-    wear(["cloud", "lock", "gate", "bridge"], (a) => {
-      a(disc, yel, 0, 0.53, 0, 0.42, 0.05, 0.42);
-      a(disc, yel, 0, 0.62, 0, 0.31, 0.17, 0.31);
-      a(cube, bone, 0, 0.71, 0, 0.12, 0.05, 0.5);
-    });
-    wear(["laptop"], (a) => {
-      a(disc, coat, 0, 0.55, 0, 0.3, 0.1, 0.3);
-    });
+    wear(
+      ["cloud", "lock", "gate", "bridge"],
+      (a) => {
+        a(disc, yel, 0, 0.53, 0, 0.42, 0.05, 0.42);
+        a(disc, yel, 0, 0.62, 0, 0.22, 0.17, 0.31);
+        a(cube, bone, 0, 0.71, 0, 0.1, 0.05, 0.5);
+      },
+      0.3,
+      0.55,
+    );
+    wear(
+      ["laptop"],
+      (a) => {
+        a(disc, cloth_, 0, 0.55, 0, 0.21, 0.1, 0.27);
+      },
+      0.26,
+      0.49,
+    );
     // A cap for the coast.
-    wear(["lighthouse"], (a) => {
-      a(disc, navy, 0, 0.54, 0, 0.33, 0.08, 0.33);
-      a(disc, bone, 0, 0.63, 0, 0.4, 0.11, 0.4);
-      a(cube, ink, 0, 0.53, 0.36, 0.4, 0.03, 0.16);
-      a(cube, yel, 0, 0.61, 0.39, 0.1, 0.08, 0.04);
-    });
+    wear(
+      ["lighthouse"],
+      (a) => {
+        a(disc, navy, 0, 0.54, 0, 0.2, 0.08, 0.31);
+        a(disc, bone, 0, 0.63, 0, 0.24, 0.11, 0.37);
+        a(cube, ink, 0, 0.53, 0.36, 0.4, 0.03, 0.16);
+        a(cube, yel, 0, 0.61, 0.36, 0.1, 0.08, 0.04);
+      },
+      0.29,
+      0.49,
+    );
     wear(["stairs"], (a) => {
       a(cube, red, 0, -0.03, 0.29, 0.1, 0.09, 0.05);
       a(cube, red, -0.11, -0.03, 0.29, 0.13, 0.13, 0.04);
@@ -214,14 +271,20 @@ function robots(scene) {
         a(disc, red, x, 0.25, 0, 0.15, 0.1, 0.15).rotation.z = Math.PI / 2;
       }
     });
-    wear(["car"], (a) => {
-      a(cube, coat, 0, 0.5, -0.02, 0.76, 0.2, 0.64);
-      a(cube, bone, 0, 0.605, -0.02, 0.2, 0.03, 0.64);
-      a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
-    });
+    wear(
+      ["car"],
+      (a) => {
+        a(cube, cloth_, 0, 0.5, -0.02, 0.76, 0.2, 0.64);
+        a(cube, bone, 0, 0.605, -0.02, 0.2, 0.03, 0.64);
+        a(cube, ink, 0, 0.47, 0.31, 0.6, 0.05, 0.1);
+      },
+      0.22,
+      0.59,
+    );
     fuse(hd, eyes);
-    for (const part of [...arms, aerial, ...new Set(Object.values(kit))])
-      fuse(part);
+    for (const q of [...arms, ears, tail, tip, ...new Set(Object.values(kit))])
+      fuse(q);
+    tail.add(tip);
     // The pennant of whoever is posted at the part the words are about, in the hand that waves. It has the colour of the open card.
     const pole = new T.Group(),
       dye = mat("#ffffff", { side: T.DoubleSide });
@@ -243,7 +306,9 @@ function robots(scene) {
       eyes,
       arms,
       legs,
-      aerial,
+      ears,
+      tail,
+      tip,
       hatch,
       kit,
       x: 0,
@@ -267,7 +332,9 @@ function robots(scene) {
       hail: 0,
       whip: { x: 0, z: 0, vx: 0, vz: 0, a: 0, b: 0, da: 0, db: 0 },
       bare: false,
-      crest: 1,
+      fold: 0,
+      snug: false,
+      tuck: 0,
       hat: null,
       cap: null,
       worn: 0,
@@ -2329,8 +2396,10 @@ export class Crew {
     const p = part();
     m.want = p.yaw;
     m.reach = p.reach ?? 0;
-    // Nobody has an aerial where somebody else stands.
+    // Nobody pricks up the ears where somebody else stands.
     m.bare = !!p.bare;
+    // Nobody hangs the tail into what is behind it.
+    m.snug = !!p.snug;
     m.out = p.spread ?? 0;
     if (p.wave) m.wave = Math.max(m.wave || 0, 0.25);
     return p;
@@ -2573,7 +2642,7 @@ export class Crew {
     m.squash = 1;
     m.dest = null;
     this.lower(m);
-    m.bare = m.sways = false;
+    m.bare = m.snug = m.sways = false;
     m.heel = 1;
     m.tread = 0;
     // Whoever is under the floor stays there until somebody calls emerge().
@@ -3176,16 +3245,44 @@ export class Crew {
     m.cap.scale.setScalar(Math.max(0.02, size));
     m.cap.position.y = 0.3 * (1 - size);
   }
-  // The aerial is springy: it stays behind when its robot sets off, and swings on when that stops.
+  // The ears lie flat under whatever is on them. The tail is springy: it stays behind when its robot sets off, and swings on when that stops.
   bend(m, dt) {
-    const to = this.still ? 1 : +!m.bare;
-    m.crest += (to - m.crest) * (this.still ? 1 : Math.min(1, dt * 16));
-    m.aerial.scale.y = Math.max(0.01, m.crest);
-    m.aerial.visible = m.crest > 0.05;
+    // A place as its robot sees it: to the side, up, and behind it.
+    const s = Math.sin(m.yaw),
+      c = Math.cos(m.yaw),
+      hits = ([side, up, back], room) => {
+        const x = m.x + this.big * (c * side - s * back),
+          y = m.y + this.big * up,
+          z = m.z - this.big * (s * side + c * back);
+        return (
+          this.within([x, y, z], room) ||
+          this.all.some(
+            (o) =>
+              o !== m &&
+              !o.hidden &&
+              Math.hypot(o.x - x, o.z - z) < 0.4 * this.big &&
+              Math.abs(o.y + 0.4 * this.big - y) < 0.4 * this.big,
+          )
+        );
+      },
+      flat = m.bare || EARS.some((at) => hits(at, 0.1)),
+      close = m.snug || TAIL.some((at) => hits(at, 0.1)),
+      // Quickly out of the way, and slowly back, so that no tail flaps at every step of a stair.
+      to = (now, goal) =>
+        this.still
+          ? goal
+          : now + (goal - now) * Math.min(1, dt * (goal > now ? 20 : 3)),
+      hat = m.cap?.visible && m.cap.userData.ears;
+    m.fold = to(m.fold, +flat);
+    m.tuck = to(m.tuck, +close);
+    // A hat with ears of its own takes their place. Between raised arms they stand closer.
+    m.ears.visible = !hat;
+    (hat || m.ears).scale.set(1 - 0.25 * (m.arm || 0), 1 - 0.8 * m.fold, 1);
+    // Held close, the tail stands up along the back, below the brim of a hat.
+    m.tail.scale.set(1, 1 - 0.14 * m.tuck, 1 - 0.75 * m.tuck);
+    m.tail.position.z = -0.27 - 0.06 * m.tuck;
     if (this.still || !dt) return;
     const { whip: w } = m,
-      s = Math.sin(m.yaw),
-      c = Math.cos(m.yaw),
       vx = (m.x - w.x) / dt,
       vz = (m.z - w.z) / dt,
       most = (v) => Math.max(-4, Math.min(4, v)),
@@ -3198,6 +3295,10 @@ export class Crew {
     w.db = (w.db + off * 3.2 - 676 * w.b * dt) * calm;
     w.a = Math.max(-0.6, Math.min(0.6, w.a + w.da * dt));
     w.b = Math.max(-0.6, Math.min(0.6, w.b + w.db * dt));
-    m.aerial.rotation.set(w.a, 0, w.b);
+    // At rest it sways a little, each in its own time.
+    const loose = 1 - m.tuck,
+      sway = 0.16 * loose * Math.sin(this.time() * 1.7 + 1.9 * m.n);
+    m.tail.rotation.set(0.6 * loose * w.a, 0, 0.7 * w.b + 0.5 * sway);
+    m.tip.rotation.set(0.5 * loose * w.a, 0, 0.8 * w.b + sway);
   }
 }

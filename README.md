@@ -39,6 +39,7 @@ Everything in this repository is public, and so is its history. `npm run check:p
 | `src/page.mjs`                       | The parts that work without the scene: menu, copying the address, dates                                                               |
 | `src/words.mjs`                      | The boards and the solid letters, and how headings break to fit                                                                       |
 | `src/crew.mjs`                       | The robots: finding their way, and their jobs                                                                                         |
+| `src/cats.mjs`                       | What the four robots look like: four cats                                                                                             |
 | `src/car.mjs`, `src/gr86.mjs`        | The car: how it snaps together, drives and smokes; its model, brick by brick                                                          |
 | `src/drift.mjs`                      | The drift, worked out from the forces on the car before it starts                                                                     |
 | `src/flank.mjs`                      | The names beside the open stack of the toolkit, and the room for them                                                                 |
