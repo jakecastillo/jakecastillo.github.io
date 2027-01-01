@@ -155,7 +155,7 @@ export const PACE = 1.25,
     stairs: [0, 0.7, 1.1, 0.65, 0.8],
     // The crew poses.
     camera: [1.1],
-    // The first note is on its way.
+    // Somebody jumps on the start button, and the first notes come.
     arcade: [1.1],
     // Two robots get down from their padlocks, and the first change goes to its place.
     lock: [0, 1.1],
@@ -464,12 +464,16 @@ const CALM = {
   gate: [0.5, 0.6],
   stairs: [0.5, 0.5, 0.5, 0.5, 0.5],
   camera: [0.5],
-  arcade: [0.5],
+  arcade: [0.3],
 };
+// A song keeps its time: even for whoever has jumped ahead it goes no faster than this, or nobody could follow the jumps from button to button.
+const MOST = { arcade: 0.42 };
 export const pace = (fig, w, far) => {
   const { u, held } = taleAt(fig, w),
-    least = CALM[fig]?.find((_, k) => held[k] === 1 && u[k] < 1) ?? 1;
-  return Math.max(least, far);
+    least = CALM[fig]?.find((_, k) => held[k] > 0.999 && u[k] < 1);
+  return least
+    ? Math.min(MOST[fig] ?? Infinity, Math.max(least, far))
+    : Math.max(1, far);
 };
 // ---- The camera. The crew poses, one of them jumps on the button, and the picture comes out at the top.
 // A jump from 0 to 1 and down again, as things fall.
@@ -477,11 +481,11 @@ const leap = (u, from, to) => {
   const k = cl((u - from) / (to - from));
   return 4 * k * (1 - k);
 };
-// From where it jumps until the button is down and the flash has gone off. Nobody stops in the air: once begun, this goes on to its end, wherever the scroll stays.
-export const WHOLE = { camera: [0.1, 0.34] };
+// From where it jumps until the button is down and the flash has gone off.
+const SNAP = [0.1, 0.34];
 // "again" is how far the same thing has come that somebody has asked for with the button beside the words, from 0 to 1.
 export const camera = ({ u: [u], held: [h], again = 0 }) => {
-  const there = over(u, WHOLE.camera[0], 0.28),
+  const there = over(u, SNAP[0], 0.28),
     // Whoever stands on the button jumps up from it, and whoever does not comes over and goes back.
     comes = over(again, 0.08, 0.5) * (1 - over(again, 0.8, 1)),
     lands = over(again, 0.52, 0.58);
@@ -493,7 +497,7 @@ export const camera = ({ u: [u], held: [h], again = 0 }) => {
     pose: h > 0.92,
     on: Math.max(there, comes),
     jump:
-      0.75 * leap(u, WHOLE.camera[0], 0.28) +
+      0.75 * leap(u, SNAP[0], 0.28) +
       0.95 * leap(again, 0.08, 0.5) +
       0.6 * (1 - there) * leap(again, 0.8, 1),
     down:
@@ -510,50 +514,163 @@ export const camera = ({ u: [u], held: [h], again = 0 }) => {
       (1 - over(again, 0, 0.3) * (1 - over(again, 0.74, 1))),
   };
 };
-// ---- The arcade. Every note falls in the lane of the button or knob it is meant for, and is met at the line.
+// ---- The arcade. Four robots play it together, as the two hands of one player: one has the square buttons, one the wide ones, and two turn the knobs.
+// Its song is counted in beats. What is on the chart reaches the line of the screen at its beat, and there the right button or knob has to meet it.
 export const ARCADE = {
-  // The knob, and three buttons.
-  LANES: [-1.6, -0.46, 0.56, 1.58],
-  LINE: 5.05,
-  TOP: 6.9,
-  NOTES: [
-    [1, 0.3],
-    [2, 0.45],
-    [3, 0.6],
-    [0, 0.78],
+  // The middle of each control on the desk: across it, and towards whoever plays.
+  SQUARES: [-1.275, -0.425, 0.425, 1.275].map((x) => [x, 1.2]),
+  WIDES: [
+    [-0.85, 2],
+    [0.85, 2],
   ],
+  KNOBS: [
+    [-2.45, 0.8],
+    [2.45, 0.8],
+  ],
+  START: [0, 0.42],
+  // White notes: the lane and the beat.
+  TAPS: [
+    [3, 0],
+    [2, 1],
+    [1, 2],
+    [0, 4],
+  ],
+  // The long one, for the right wide button.
+  HOLD: [3, 5],
+  // The line of each knob: beat by beat, and where it is then, from -1 on the left to 1 on the right. The first one slants, the second jumps across at a right angle.
+  LINES: [
+    [
+      [5.1, -1],
+      [5.35, -1],
+      [7, 1],
+      [7.15, 1],
+    ],
+    [
+      [7.45, 1],
+      [8, 1],
+      [8.2, -1],
+      [8.5, -1],
+    ],
+  ],
+  // A knob turns by this much when its line crosses the whole track.
+  TURN: 1.7,
+  // Whoever presses the start button may come a little late.
+  BEGIN: -2.2,
+  // How deep a button goes down.
+  PRESS: 0.09,
 };
-export const arcade = ({ u: [u], held: [h] }) => {
-  const { LANES, LINE, NOTES } = ARCADE,
-    v = 0.36 * h + 0.64 * u,
-    AIR = 0.12,
-    last = NOTES[3][1],
-    jumps = NOTES.slice(0, 3).map(([, at]) => cl((v - at + AIR) / AIR)),
-    // It begins at the middle one.
-    x = [2, 1, 2].reduce(
-      (x, from, n) => x + (LANES[NOTES[n][0]] - LANES[from]) * jumps[n],
-      LANES[2],
-    ),
-    up = 0.62 * jumps.reduce((s, k) => s + 4 * k * (1 - k), 0);
-  return {
-    x,
-    up,
-    // A button is down as long as somebody stands on it.
-    down: LANES.map((at) => cl(1 - Math.abs(x - at) / 0.4) * cl(1 - up / 0.2)),
-    // It swings back a little, and round when the note is there.
-    turn:
-      -0.35 * over(v, last - 0.15, last - 0.05) +
-      2.75 * over(v, last - 0.03, last + 0.09),
-    notes: NOTES.map(([lane, at]) => ({
-      lane,
-      y: LINE + Math.max(0, at - v) * 8.5,
-      met: cl((v - at) / 0.02),
-      // It shines for a moment, and is gone.
-      gone: over(v, at + 0.07, at + 0.13),
-    })),
-    // Then they all turn round to the visitor.
-    done: over(v, 0.88, 0.94),
+const // Where somebody waits who has nothing to press: behind the square buttons, or before the song on the edge in front of the wide ones.
+  BEHIND = 0.42,
+  RIM = 2.66,
+  // Every jump: when it begins, when it ends, where to, and how high.
+  LEAPS = [
+    [-3, -2.2, ...ARCADE.START, 0.5],
+    [-1.4, 0, ...ARCADE.SQUARES[3], 0.55],
+    [0.4, 1, ...ARCADE.SQUARES[2], 0.34],
+    [1.4, 2, ...ARCADE.SQUARES[1], 0.34],
+    [2.4, 3.1, -0.85, BEHIND, 0.34],
+    [3.4, 4, ...ARCADE.SQUARES[0], 0.34],
+    [4.4, 5.1, -0.85, BEHIND, 0.34],
+  ],
+  CROSSES = [
+    [2, 3, ...ARCADE.WIDES[1], 0.5],
+    [5, 5.8, 0.85, BEHIND, 0.5],
+  ],
+  // How many beats the scroll takes it on, after the pause.
+  LONG = 8.46,
+  // Where somebody is who does these jumps one after the other.
+  path = (v, from, jumps) => {
+    let [x, z] = from,
+      up = 0;
+    for (const [a, b, X, Z, high] of jumps) {
+      const k = cl((v - a) / (b - a));
+      x += (X - x) * k;
+      z += (Z - z) * k;
+      up += 4 * high * k * (1 - k);
+    }
+    return { x, z, up };
+  },
+  // Down from the moment somebody lands on it until they leave.
+  pressed = (v, jumps) => {
+    const n = jumps.findLastIndex(([, b]) => v >= b - 0.1);
+    return n < 0
+      ? [0, 0, 0]
+      : [
+          jumps[n][2],
+          jumps[n][3],
+          cl((v - jumps[n][1] + 0.1) / 0.1) *
+            (1 - cl((v - (jumps[n + 1]?.[0] ?? 1e3)) / 0.1)),
+        ];
   };
+// Where the line of a knob is at this beat.
+export const lineAt = (points, v) =>
+  points.reduce(
+    (x, [b, to], n) =>
+      n && v > points[n - 1][0]
+        ? points[n - 1][1] +
+          (to - points[n - 1][1]) *
+            cl((v - points[n - 1][0]) / (b - points[n - 1][0]))
+        : x,
+    points[0][1],
+  );
+export const arcade = ({ u: [u], held: [h] }) => {
+  const { SQUARES, WIDES, START, TAPS, HOLD, LINES, BEGIN } = ARCADE,
+    // The pause takes it past the first two notes, the scroll does the rest.
+    v = -4 + 5.4 * h + LONG * u,
+    jumper = path(v, [-0.85, BEHIND], LEAPS),
+    holder = path(v, [1.95, RIM], CROSSES),
+    downs = [pressed(v, LEAPS), pressed(v, CROSSES)],
+    down = ([x, z]) =>
+      Math.max(
+        ...downs.map(([a, b, k]) => (Math.hypot(a - x, b - z) < 0.01 ? k : 0)),
+      ),
+    at = LINES.map((points) => lineAt(points, v)),
+    hit = (b) => sm((v - b) / 0.14),
+    // Panel by panel, as long as something is held or turned.
+    climb = (from, to) =>
+      [0, 1, 2].map((n) => hit(from + ((to - from) * (n + 0.4)) / 3));
+  return {
+    v,
+    jumper,
+    holder,
+    squares: SQUARES.map(down),
+    wides: WIDES.map(down),
+    start: down(START),
+    // The screen wakes up when the start button goes down.
+    wake: over(v, BEGIN, BEGIN + 0.6),
+    at,
+    // Who turns to the right turns as a clock does, seen from above.
+    turns: [at[0] + 1, at[1] - 1].map((d) => (-ARCADE.TURN * d) / 2),
+    // The track leans to the side a knob is turned to.
+    lean:
+      -0.075 *
+      (over(v, 5.35, 6.6) * (1 - over(v, 7.1, 7.6)) -
+        1.2 * over(v, 8, 8.25) * (1 - over(v, 8.35, 8.7))),
+    // The lights of the cabinet: each goes on when something is met.
+    lights: {
+      front: hit(TAPS[0][1]),
+      wedges: [hit(TAPS[2][1]), hit(TAPS[1][1])],
+      tops: hit(TAPS[3][1]),
+      wings: [climb(LINES[0][1][0], LINES[0][2][0]), climb(...HOLD)],
+      sign: hit(LINES[1][1][0] + 0.15),
+    },
+    // Then they all turn round to the visitor.
+    done: over(v, 8.45, 9.1),
+  };
+};
+// Nobody stops in the air: once one of these has begun it goes on to its end, wherever the scroll stays. Jumps that overlap are one, and each ends with the light it turns on.
+export const WHOLE = {
+  camera: [SNAP],
+  arcade: [...LEAPS, ...CROSSES]
+    .map(([a, b]) => [a - 1.4, b + 0.15 - 1.4].map((v) => v / LONG))
+    .filter(([a]) => a > -0.01)
+    .sort(([a], [b]) => a - b)
+    .reduce((all, [a, b]) => {
+      const last = all.at(-1);
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else all.push([a, b]);
+      return all;
+    }, []),
 };
 // ---- The cloud. Three projects share one base. As long as they are one piece with it, a change that lands on one of them tips them all.
 export const SKY = [-0.6, 5.9, -0.59],

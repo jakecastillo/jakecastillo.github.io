@@ -3233,8 +3233,8 @@ const tale = { w: 0, to: 0 };
 function tell(fig, k, u, go, dt) {
   if (!PAUSES[fig]) return;
   // Without motion every entry shows how it ends.
-  const [from, to] = WHOLE[fig] ?? [1, 0];
-  tale.to = wayTo(fig, k, still ? 1 : u > from && u < to ? to : u);
+  const jump = WHOLE[fig]?.find(([from, to]) => u > from && u < to);
+  tale.to = wayTo(fig, k, still ? 1 : (jump?.[1] ?? u));
   // While a picture is taken that somebody has asked for, the rest waits.
   if (trip.v && !still) return;
   const gap = tale.to - tale.w,
@@ -3264,7 +3264,7 @@ function strike(fig, t) {
     return;
   }
   // Whoever asks for a picture gets it as soon as everybody is in it and nobody is in the air.
-  const [from, to] = WHOLE.camera,
+  const [[from, to]] = WHOLE.camera,
     stands = t.u[0] <= from || t.u[0] >= to - 0.005;
   if (trip.asked && clear_ && t.held[0] === 1 && stands && !trip.v) {
     trip.asked = false;
@@ -6264,6 +6264,8 @@ window.test = {
   // How large the shaped pieces over a block of this build are.
   // How bright the flash of the camera is.
   flare,
+  // The lights of the arcade, in the order in which they go on.
+  lit: SETS.arcade.lit,
   // How far the new colour of the floor has spread.
   spill: () => U.uSp.value.z,
   // How far the story of the build has come.

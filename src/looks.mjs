@@ -142,8 +142,8 @@ export const WHITE = "#fffdf8",
       g: "#1d1544",
       f: "#2a1f60",
       R: 8,
-      // From above, so that nobody on the desk stands before the line where the notes are met.
-      y: -0.35,
+      // From above, so that nobody on the desk stands before the line where the notes are met, and nearly from the front, so that its lanes are easy to read.
+      y: -0.22,
       p: 0.3,
       l: ["#b9c2ff", 1.3, 0.36],
       // Without a colour of its own, so that the lamps are as warm a yellow as everywhere.

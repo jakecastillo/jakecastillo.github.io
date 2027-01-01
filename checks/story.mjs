@@ -1,5 +1,6 @@
 // What nobody sees by scrolling through once: no block jumps where one entry ends and the next begins, the blocks of a story are home when the build falls, whoever jumps to the end still sees the story, a change that fails its check does not ship and comes back, the scan lets in only what is good, and the letter reaches the visitor without going through anything.
 import { launch, rulers, run, screens, visit } from "./page.mjs";
+import { ARCADE, arcade } from "../src/motion.mjs";
 const b = await launch(),
   bad = [];
 const open = async (say) => {
@@ -385,64 +386,110 @@ await run(
         if (got[k] !== want) say(`${k} is ${got[k]} and not ${want}`);
       if (got.jumps < 0.3) say("nobody jumps on the button");
     },
-    // Whenever a note reaches the line somebody is on its button, or turns its knob, and only then does a lamp go on.
+    // Whenever something reaches the line, its robot is on the right button or turns the right knob to the right side, and only then do the next lights go on.
     async song() {
       const say = (t) => bad.push(`games: ${t}`),
         p = await open(say),
-        { met, end, back } = await p.evaluate(() => {
+        { log, high, back, alone, again } = await p.evaluate(() => {
           const s = test.secs.find((s) => s.el.id === "games").steps[0],
-            signs = test.part("arcade", "sign"),
-            // Yellow has far less blue than grey.
-            lit = (i) =>
-              test.data[512 + i * 4 + 2] < 0.4 * test.data[512 + i * 4],
-            lamps = () => signs.filter(lit).length,
-            // Where those are that have just gone on.
-            fresh = () =>
-              signs
-                .filter(lit)
-                .map((i) => test.data[i * 4])
-                .filter((x) => met.every((m) => m[3] !== x))[0],
-            met = [];
-          let on = 0,
-            yaw = 0;
-          const [, , turner, jumper] = test.crew.all;
+            log = [],
+            look = () => {
+              if (test.goal.s.el.id !== "games" || test.busy()) return;
+              const [right, wide, left, square] = test.crew.all;
+              log.push({
+                t: test.tale(),
+                lit: test.lit().map((v) => v > 0.5),
+                square: [square.x, square.y, square.z],
+                wide: [wide.x, wide.y, wide.z],
+                left: left.yaw,
+                right: right.yaw,
+              });
+            };
           scrollTo(0, s.from + 4);
-          skip(500, () => {
-            if (test.goal.s.el.id !== "games" || test.busy()) return;
-            const n = test.tale().held[0] > 0 ? lamps() : 0;
-            if (n > on)
-              met.push([jumper.x, jumper.y, turner.yaw - yaw, fresh()]);
-            on = n;
-            yaw = turner.yaw;
-          });
-          for (let u = 0; u < 0.98; u += 0.004) {
+          skip(500, look);
+          for (let u = 0; u < 0.98; u += 0.003) {
             scrollTo(0, s.from + (s.to - s.from) * u);
-            skip(3, () => {
-              const n = lamps();
-              if (n > on)
-                met.push([jumper.x, jumper.y, turner.yaw - yaw, fresh()]);
-              on = n;
-              yaw = turner.yaw;
-            });
+            skip(3, look);
           }
-          const end = lamps();
-          scrollTo(0, s.from + 4);
+          skip(60, look);
+          // Wherever the scroll stays, nobody hangs in the air between two buttons.
+          const high = [];
+          // Back to the start first, which takes as long as the song.
+          scrollTo(0, s.from);
           skip(300, () => {});
-          return { met, end, back: lamps() };
-        });
-      if (met.length !== 4 || end !== 4)
-        say(`${met.length} notes are met and ${end} lamps are on at the end`);
-      if (back > 1) say(`${back} lamps are still on after going back`);
-      // Each time it is the lamp over the lane of the note.
-      met.forEach(([, , , x], n) => {
-        if (Math.abs(x - [-0.51, 0.51, 1.53, -1.53][n]) > 0.1)
-          say(`note ${n} lights the lamp at ${x}`);
-      });
-      met.slice(0, 3).forEach(([x, y], n) => {
-        if (Math.abs(x - [-0.46, 0.56, 1.58][n]) > 0.15 || y > 3.9)
-          say(`note ${n} is met by nobody (${x.toFixed(2)}, ${y.toFixed(2)})`);
-      });
-      if (met[3] && Math.abs(met[3][2]) < 0.005) say("nobody turns the knob");
+          for (let u = 0.01; u < 1; u += 0.03) {
+            scrollTo(0, s.from + (s.to - s.from) * u);
+            skip(70, () => {});
+            high.push(test.crew.all.map((m) => m.y));
+          }
+          // All the way: the first step into the entry already brings the next note.
+          scrollTo(0, s.from);
+          skip(300, () => {});
+          const back = test.lit().filter((v) => v > 0.5).length;
+          // Knocked over at the end of its entry, it is played again from the start, and by everybody.
+          scrollTo(0, s.from + (s.to - s.from) * 0.97);
+          skip(400, () => {});
+          document.getElementById("push").click();
+          let alone = 0,
+            again = 0;
+          skip(600, () => {
+            if (test.busy()) return;
+            again = test.lit().filter((v) => v > 0.5).length;
+            if (again && !test.crew.all.every((m) => m.on)) alone++;
+          });
+          return { log, high, back, alone, again };
+        }),
+        { SQUARES, WIDES, TAPS, HOLD, LINES, TURN } = ARCADE,
+        // The first picture after this beat, and how much is on then.
+        at = (b) => log.find(({ t }) => arcade(t).v >= b) ?? log.at(-1),
+        on = (b) => at(b).lit.filter(Boolean).length,
+        stands = (who, [x, z], b, what) => {
+          const [X, y, Z] = at(b)[who];
+          if (Math.hypot(X - x, Z - z) > 0.15 || y > 3.7)
+            say(
+              `${what} is met by nobody (${[X, y, Z].map((v) => v.toFixed(2))})`,
+            );
+        };
+      if (on(TAPS[0][1] - 0.1)) say("a light is on before the first note");
+      for (const [lane, b] of TAPS) {
+        stands("square", SQUARES[lane], b, `the white note of beat ${b}`);
+        if (on(b + 0.3) <= on(b - 0.02)) say(`beat ${b} lights nothing`);
+      }
+      for (let b = HOLD[0]; b < HOLD[1]; b += 0.25)
+        stands("wide", WIDES[1], b, `the long note at beat ${b.toFixed(2)}`);
+      // As far as its line goes, and the way a clock turns when that goes to the right.
+      for (const [who, [, [from], [to]], way] of [
+        ["left", LINES[0], -1],
+        ["right", LINES[1], 1],
+      ]) {
+        const turned = at(to + 0.2)[who] - at(from)[who],
+          before = at(from)[who] - at(from - 1)[who];
+        if (Math.abs(turned - way * TURN) > 0.2 || Math.abs(before) > 0.02)
+          say(
+            `the ${who} knob turns ${turned.toFixed(2)}, before ${before.toFixed(2)}`,
+          );
+        if (on(to + 0.4) <= on(from)) say(`the ${who} knob lights nothing`);
+      }
+      // Nothing goes off again, and at the end all of it shines.
+      if (
+        log.some(
+          ({ lit }, n) => n && lit.some((v, i) => !v && log[n - 1].lit[i]),
+        )
+      )
+        say("a light goes off on the way");
+      if (!log.at(-1).lit.every(Boolean))
+        say("not all lights are on at the end");
+      for (const n of [0, 1, 2, 3]) {
+        const ys = high.map((y) => y[n]);
+        if (Math.max(...ys) - Math.min(...ys) > 0.13)
+          say(
+            `robot ${n} hangs in the air: ${ys.map((y) => y.toFixed(2)).join(" ")}`,
+          );
+      }
+      if (back > 2) say(`${back} lights are still on after going back`);
+      if (alone) say("after a fall the song is played without its robots");
+      if (again < log[0].lit.length)
+        say("after a fall the song is not played to its end");
     },
     // Every piece of data goes into the laptop, one after the other, and comes out again on the way back.
     async data() {

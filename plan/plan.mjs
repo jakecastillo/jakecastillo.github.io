@@ -94,20 +94,30 @@ export const FIG = {
     { p: [0, 2.02, 1.53], q: I, t: "lens" },
     { p: [-2.04, 4.58, 0.51], q: I, t: "shutter" },
   ],
-  // The cabinet: a base, a desk with a knob and three buttons, the screen, and four lamps on top, one for each note.
+  // The cabinet: a base with side walls that reach further to the front, a silver desk, a column with the screen, and on top the sign between two speakers.
   arcade: [
-    ...wall([-1.53, 0.5, -1.02], 4, 2, 3, "body"),
-    ...wall([-1.53, 2.54, -1.02], 4, 1, 1, "body"),
-    ...wall([-1.53, 2.54, 0], 4, 1, 2, "deck"),
-    ...wall([-1.53, 3.56, -1.02], 4, 4, 1, "body").map((b) =>
-      Math.abs(b.p[0]) < 1 ? { ...b, t: "screen" } : b,
-    ),
-    ...wall([-1.53, 7.64, -1.02], 4, 1, 1, "body"),
-    ...wall([-1.53, 7.64, 0], 4, 1, 1, "sign"),
-    ...wall([-1.53, 3.56, 1.02], 4, 1, 1, "button").map((b, n) =>
-      n ? b : { ...b, t: "knob" },
-    ),
-  ],
+    ...wall([-2.04, 0.5, -1.02], 5, 3, 3, "body"),
+    ...wall([-2.04, 0.5, 2.04], 1, 3, 1, "side"),
+    ...wall([2.04, 0.5, 2.04], 1, 3, 1, "side"),
+    ...wall([-1.02, 3.56, -1.02], 3, 5, 1, "screen"),
+    ...wall([-2.04, 7.64, -1.02], 1, 1, 1, "speaker"),
+    ...wall([2.04, 7.64, -1.02], 1, 1, 1, "speaker"),
+    ...wall([-1.02, 8.66, -1.02], 3, 1, 1, "sign"),
+  ]
+    // Nobody sees what is right inside the base.
+    .filter(
+      ({ p: [x, y, z] }) =>
+        !(Math.abs(x) < 1.5 && y < 2 && Math.abs(z) < 0.1) &&
+        !(Math.abs(x) < 0.1 && y < 1 && z < -1),
+    )
+    .map((b) => {
+      const [x, y, z] = b.p;
+      // The row under the desk, and the light panel in the middle of the front.
+      if (b.t === "body" && y > 2) return { ...b, t: "deck" };
+      if (b.t === "body" && Math.abs(x) < 0.1 && z > 1)
+        return { ...b, t: "panel" };
+      return b;
+    }),
   car: drawn("car"),
 };
 // Two banks with a river between them, a deck between two towers, and a pier in the water under its loose middle. On the right wait the weight and the board.
@@ -356,7 +366,7 @@ for (const [name, f] of Object.entries(FIG)) {
           const at = (t) =>
             clash((i) => legAt(L, i, FALL + (1 - FALL) * t)) > 0;
           for (let t = 1; t < 48 && !bad; t += 2) bad = at(t / 48);
-          if (!bad) for (let t = 0; t <= 500 && !bad; t++) bad = at(t / 500);
+          if (!bad) for (let t = 0; t <= 1000 && !bad; t++) bad = at(t / 1000);
           if (!bad) {
             ok = L;
             ok.note = fallBad;

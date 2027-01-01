@@ -166,14 +166,14 @@ export const paint = {
     shutter: ["#ffc233", 0],
   },
   arcade: {
-    body: ["#6a55ea", 0],
-    deck: ["#f2ece0", 0],
+    body: ["#2b2b3a", 0],
+    side: ["#2b2b3a", 0],
+    deck: ["#c3c6d2", 0],
+    speaker: ["#2b2b3a", 0],
     screen: ["#24307e", 0],
-    // Each lights up when its note is met.
-    sign: ["#ffd84d", 0.5],
-    // What falls on the screen looks like what it is meant for.
-    button: ["#7cc4ec", 0],
-    knob: ["#f4532e", 0],
+    // Its lights are green, as on the real one.
+    panel: ["#a5e02c", 0.3],
+    sign: ["#a5e02c", 0.3],
   },
   car: {
     wheel: ["#2b2b3a", 0],
