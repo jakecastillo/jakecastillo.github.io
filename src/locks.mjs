@@ -172,11 +172,12 @@ export function parts(t) {
     seat = (n, [x, z], yaw, more) => {
       const k = s.down,
         high = TOP + s.up[n] + s.hop[n],
-        gone = n === 1 ? 0 : sm(k);
+        gone = n === 1 ? 0 : k;
       return {
         at: [
           AT[n] + (x - AT[n]) * gone,
-          n === 1 ? high : high + (1 - high) * (k * k * (1.6 - 0.6 * k)),
+          // Up and over the edge first.
+          n === 1 ? high : high + (1 - high) * k * k + 3.2 * k * (1 - k),
           BACK + (z - BACK) * gone,
         ],
         yaw: k > 0.1 ? yaw : 0.42,

@@ -261,6 +261,7 @@ function robots(scene) {
       step: 0,
       tread: 0,
       squash: 1,
+      heel: 1,
       dent: 0,
       give: 0,
       hail: 0,
@@ -2246,12 +2247,43 @@ export class Crew {
     );
     yield* this.leap(m, seat, high, this.airtime(m, seat()), false, "on");
     m.on = seat;
-    let [a, b] = part().foot;
+    let [a, b] = part().foot,
+      air = 1,
+      size = 0,
+      level = m.y,
+      steps = false;
     for (;;) {
       const p = this.acts(m, part),
         dt = yield,
+        [k, large] = p.jump,
+        flies = k > 0 && k < 1,
         [c, d] = p.foot,
-        fast = Math.min(6, Math.hypot(c - a, d - b) / Math.max(dt, 0.001));
+        // In the air the legs do not walk.
+        fast = flies
+          ? 0
+          : Math.min(9, Math.hypot(c - a, d - b) / Math.max(dt, 0.001)),
+        along = (c - a) * Math.sin(m.yaw) + (d - b) * Math.cos(m.yaw),
+        climbs = k === 1 && Math.abs(p.at[1] - level) > 1.2 * dt;
+      // The knees bend, the legs push it off, and when it lands they give: the more, the larger the jump.
+      m.squash = this.spring(k, large);
+      if (flies) {
+        size = large;
+        m.tread = 0;
+        m.reach = Math.max(
+          m.reach,
+          (0.2 + 0.25 * large) * Math.sin(Math.PI * k),
+        );
+      } else if (air > 0.5 && air < 1)
+        // Less when they are about to bend for the next jump.
+        this.settles(m, k < 0 ? 0.06 : 0.12 + 0.14 * size);
+      // A step up or down is felt a little.
+      else if (steps && !climbs && k === 1) this.settles(m, 0.08);
+      air = k;
+      steps = climbs;
+      level = p.at[1];
+      m.sways = !p.turns;
+      // Whoever goes backwards steps backwards.
+      if (fast > 0.3) m.heel = along < -0.3 * fast * dt ? -1 : 1;
       // Whoever is turned by the story itself keeps up with it.
       if (p.turns) m.yaw += wrap(p.yaw - m.yaw) * (1 - Math.exp(-22 * dt));
       m.tread += (fast - m.tread) * Math.min(1, dt * 14);
@@ -2259,9 +2291,21 @@ export class Crew {
       [a, b] = [c, d];
     }
   }
-  // A long jump takes longer.
-  airtime(m, [x, , z]) {
-    return 0.55 + 0.04 * Math.max(0, Math.hypot(m.x - x, m.z - z) - 3);
+  // How tall somebody is in a jump of the story, see jumpOf. It bends its knees, and is stretched when its feet leave the floor.
+  spring(k, large) {
+    if (k >= 1) return 1;
+    const low = 1 - (0.14 + 0.14 * large),
+      tall = 1.07;
+    if (k < -0.35) return 1 + (low - 1) * sm((k + 1) / 0.65);
+    if (k < 0) return low + (tall - low) * sm(1 + k / 0.35);
+    return 1 + 0.155 * Math.sin(Math.PI * (0.15 + 0.85 * k));
+  }
+  // A long jump takes longer, and a high one as well.
+  airtime(m, [x, y, z]) {
+    return Math.max(
+      0.55 + 0.04 * Math.max(0, Math.hypot(m.x - x, m.z - z) - 3),
+      0.18 + 0.25 * Math.sqrt(Math.max(0, y - m.y)),
+    );
   }
   // Would a jump up to there be seen in front of the words?
   crosses(m, to, high = () => 0) {
@@ -2529,7 +2573,8 @@ export class Crew {
     m.squash = 1;
     m.dest = null;
     this.lower(m);
-    m.bare = false;
+    m.bare = m.sways = false;
+    m.heel = 1;
     m.tread = 0;
     // Whoever is under the floor stays there until somebody calls emerge().
     if (m.hidden && m.y > -0.05) {
@@ -2542,7 +2587,15 @@ export class Crew {
     m.on = m.home = m.rides = null;
   }
   fall(m, to = null) {
-    return { t: 0, y: m.y, from: [m.x, m.z], to, secs: to ? 0.6 : 0.36 };
+    // From higher up it takes longer.
+    const secs = 0.25 * Math.sqrt(Math.max(0, m.y));
+    return {
+      t: 0,
+      y: m.y,
+      from: [m.x, m.z],
+      to,
+      secs: to ? Math.max(0.6, 1.25 * secs) : Math.max(0.36, secs),
+    };
   }
   // Whoever would fall through the words on its way down jumps clear of them instead.
   beyond(m) {
@@ -2984,7 +3037,7 @@ export class Crew {
       const went = afoot
         ? Math.min(speed * dt, 0.5) / (0.18 * this.big * Math.max(0.35, m.step))
         : 0;
-      m.stride += went;
+      m.stride += m.on ? went * m.heel : went;
       if (
         !m.job &&
         !this.move &&
@@ -3009,7 +3062,8 @@ export class Crew {
           j = ((m.whirl || 0) + 16 * e) * dt,
           k = Math.exp(-16 * dt),
           to = this.still ? 0 : (e + j) * k;
-        m.whirl = this.still || m.on ? 0 : ((m.whirl || 0) - 16 * j) * k;
+        m.whirl =
+          this.still || (m.on && !m.sways) ? 0 : ((m.whirl || 0) - 16 * j) * k;
         // Its feet go along.
         const by = Math.abs(to - e);
         m.yaw = m.want + to;

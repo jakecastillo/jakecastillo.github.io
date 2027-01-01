@@ -359,7 +359,10 @@ const DAY = new T.Color(ON),
   };
 export function show(t, { k, crew }) {
   const s = career(t),
-    { big } = crew;
+    { big } = crew,
+    pink = crew.all[lead],
+    // What the walker holds goes along when it bends its knees or stretches.
+    grown = big * crew.tall_(pink);
   size = big;
   const [x, y, z] = walker(s),
     // Lifts something from the hands of a robot over to its place, and then down.
@@ -406,7 +409,7 @@ export function show(t, { k, crew }) {
   // The hardware: from hand to hand, along with the robot, and in.
   {
     const from = overhead(HELPERS[2], BACK, UNIT[1] / 2),
-      at = [x, y + big + 0.02 + UNIT[1] / 2, z],
+      at = [x, y + grown + 0.02 + UNIT[1] / 2, z],
       to = [X(RACK), TOP(RACK) + SHELF + UNIT[1] / 2, BACK];
     unit.position.set(
       ...at.map((v, n) =>
@@ -428,7 +431,7 @@ export function show(t, { k, crew }) {
       face = 0.11;
     g.position.set(
       mix(mix(X(0) - 0.06, x, held), PANE[0] + face * sin(TURN), on),
-      mix(mix(TOP(0), y + high * big, held) + tall / 2, PANE[1] + up, on),
+      mix(mix(TOP(0), y + high * grown, held) + tall / 2, PANE[1] + up, on),
       mix(mix(rest, z - far * big, held), PANE[2] + face * cos(TURN), on),
     );
     g.rotation.y = TURN * on;
@@ -437,15 +440,14 @@ export function show(t, { k, crew }) {
   // What comes out of the steps, and only while they are open.
   const out = (c) => [X(c), TOP(c), 0.26],
     [cx, cy, cz] = out(STAIR.EARNED[0]),
-    set = sm((s.cap - 0.4) / 0.6),
-    pink = crew.all[lead];
+    set = sm((s.cap - 0.4) / 0.6);
   cap.visible = s.cap > 0;
   cap.scale.setScalar(big / 1.06);
   cap.position.set(
     mix(cx, x, set),
     mix(
       mix(cy - 0.5, cy + 1.05 * big + 0.2, sm(s.cap / 0.55)),
-      y + 0.66 * big * pink.squash,
+      y + 0.66 * grown,
       set,
     ),
     mix(cz, z, set),
@@ -513,7 +515,7 @@ export function parts(t) {
       high,
       // The cap sits where the aerial is.
       bare: s.cap > 0.8,
-      spread: SPREAD * sm((e - 0.77) / 0.05),
+      spread: SPREAD * sm((e - 0.8) / 0.05),
       yaw: turn(
         -HALF,
         [a > 0.84, 0.9],
@@ -547,7 +549,7 @@ export function parts(t) {
             mix(0.35, 1, s.lifts[i]) * sm(s.lifts[i] * 6) * (1 - s.frees[i]),
         ),
         s.cap > 0 && s.cap < 0.9 ? 1 : 0,
-        sm((e - 0.77) / 0.04),
+        sm((e - 0.8) / 0.04),
       ),
     },
   ];

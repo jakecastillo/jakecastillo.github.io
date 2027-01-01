@@ -156,7 +156,7 @@ export const PACE = 1.25,
     // The crew poses.
     camera: [1.1],
     // Somebody jumps on the start button, and the first notes come.
-    arcade: [1.1],
+    arcade: [1.7],
     // Two robots get down from their padlocks, and the first change goes to its place.
     lock: [0, 1.1],
     // More and more load comes onto the application.
@@ -418,16 +418,16 @@ export const career = ({ u: [a, b, c, d, e], held }) => {
     // Where it is from then on.
     at:
       11.9 -
-      2.7 * glide(down, 0, 1) -
-      6.05 * stroll(far, 0, 1) -
-      2.13 * over(c, 0.18, 0.5) +
+      2.82 * glide(down, 0, 1) -
+      5.99 * stroll(far, 0, 1) -
+      2.07 * over(c, 0.18, 0.5) +
       1.06 * over(c, 0.7, 0.84) -
       2.28 * glide(last, 0, 1) +
       2.25 * glide(back, 0, 0.75) +
-      5.8 * stroll(e, 0.17, 0.76),
+      5.8 * stroll(e, 0.15, 0.73),
     // Close to the screen it can reach that.
     near: over(last, 0.75, 1) * (1 - over(back, 0, 0.15)),
-    hop: 0.5 * (leap(back, 0.75, 0.15) + leap(e, 0.7, 0.08)),
+    hop: 0.5 * (leap(back, 0.75, 0.15) + leap(e, 0.73, 0.08)),
     // It has read the plan and shows the way. The place is drawn there, and the two others put down what they hold.
     shows: over(b, 0.16, 0.22) * (1 - over(b, 0.8, 0.86)),
     drawn: over(b, 0.2, 0.32),
@@ -449,10 +449,10 @@ export const career = ({ u: [a, b, c, d, e], held }) => {
     // What was earned: the steps open under whoever lands on them. At the second one there are two, in the order of their dates.
     drawers: [
       [over(back, 0.86, 1), over(back, 0.86, 1)],
-      [over(e, 0.82, 0.87), over(e, 0.77, 0.82)],
+      [over(e, 0.84, 0.88), over(e, 0.8, 0.84)],
     ],
     cap: cl(e / 0.11),
-    papers: [cl((e - 0.79) / 0.08), cl((e - 0.83) / 0.08)],
+    papers: [cl((e - 0.82) / 0.07), cl((e - 0.86) / 0.07)],
     e,
   };
 };
@@ -464,16 +464,18 @@ const CALM = {
   gate: [0.5, 0.6],
   stairs: [0.5, 0.5, 0.5, 0.5, 0.5],
   camera: [0.5],
-  arcade: [0.3],
+  arcade: [0.24],
 };
 // A song keeps its time: even for whoever has jumped ahead it goes no faster than this, or nobody could follow the jumps from button to button.
-const MOST = { arcade: 0.42 };
+const MOST = { arcade: 0.3 };
 export const pace = (fig, w, far) => {
   const { u, held } = taleAt(fig, w),
     least = CALM[fig]?.find((_, k) => held[k] > 0.999 && u[k] < 1);
   return least
     ? Math.min(MOST[fig] ?? Infinity, Math.max(least, far))
-    : Math.max(1, far);
+    : MOST[fig]
+      ? 1
+      : Math.max(1, far);
 };
 // ---- The camera. The crew poses, one of them jumps on the button, and the picture comes out at the top.
 // A jump from 0 to 1 and down again, as things fall.
@@ -482,12 +484,14 @@ const leap = (u, from, to) => {
   return 4 * k * (1 - k);
 };
 // From where it jumps until the button is down and the flash has gone off.
-const SNAP = [0.1, 0.34];
+const SNAP = [0.14, 0.38],
+  // It lands here, and then the button goes down.
+  LANDS = 0.32;
 // "again" is how far the same thing has come that somebody has asked for with the button beside the words, from 0 to 1.
 export const camera = ({ u: [u], held: [h], again = 0 }) => {
-  const there = over(u, SNAP[0], 0.28),
+  const there = cl((u - SNAP[0]) / (LANDS - SNAP[0])),
     // Whoever stands on the button jumps up from it, and whoever does not comes over and goes back.
-    comes = over(again, 0.08, 0.5) * (1 - over(again, 0.8, 1)),
+    comes = cl((again - 0.08) / 0.42) * (1 - cl((again - 0.77) / 0.23)),
     lands = over(again, 0.52, 0.58);
   return {
     // The two below come together, then the third one jumps up.
@@ -497,17 +501,17 @@ export const camera = ({ u: [u], held: [h], again = 0 }) => {
     pose: h > 0.92,
     on: Math.max(there, comes),
     jump:
-      0.75 * leap(u, SNAP[0], 0.28) +
+      0.75 * leap(u, SNAP[0], LANDS) +
       0.95 * leap(again, 0.08, 0.5) +
-      0.6 * (1 - there) * leap(again, 0.8, 1),
+      0.5 * (1 - there) * leap(again, 0.77, 1),
     down:
       again > 0.51
-        ? lands * Math.max(there, 1 - over(again, 0.78, 0.82))
-        : over(u, 0.28, 0.32) * (1 - over(again, 0.04, 0.12)),
+        ? lands * Math.max(there, 1 - over(again, 0.76, 0.8))
+        : over(u, LANDS, LANDS + 0.04) * (1 - over(again, 0.04, 0.12)),
     // The flash goes off when the button is down: once for the scroll and once whenever somebody asks for it.
-    fired: +(u >= 0.32),
+    fired: +(u >= LANDS + 0.04),
     asked: +(again >= 0.58),
-    print: over(u, 0.42, 0.78),
+    print: over(u, 0.44, 0.78),
     // When the picture is out they turn round to the visitor. For another one they turn to the lens again.
     round:
       over(u, 0.8, 0.9) *
@@ -564,20 +568,23 @@ const // Where somebody waits who has nothing to press: behind the square button
   RIM = 2.66,
   // Every jump: when it begins, when it ends, where to, and how high.
   LEAPS = [
-    [-3, -2.2, ...ARCADE.START, 0.5],
-    [-1.4, 0, ...ARCADE.SQUARES[3], 0.55],
-    [0.4, 1, ...ARCADE.SQUARES[2], 0.34],
-    [1.4, 2, ...ARCADE.SQUARES[1], 0.34],
-    [2.4, 3.1, -0.85, BEHIND, 0.34],
-    [3.4, 4, ...ARCADE.SQUARES[0], 0.34],
-    [4.4, 5.1, -0.85, BEHIND, 0.34],
+    [-3, -2.2, ...ARCADE.START, 0.32],
+    [-1.2, 0, ...ARCADE.SQUARES[3], 0.45],
+    [0.4, 1, ...ARCADE.SQUARES[2], 0.22],
+    [1.45, 2, ...ARCADE.SQUARES[1], 0.22],
+    [2.4, 3.1, -0.85, BEHIND, 0.22],
+    [3.4, 4, ...ARCADE.SQUARES[0], 0.22],
+    [4.4, 5.1, -0.85, BEHIND, 0.22],
   ],
   CROSSES = [
-    [2, 3, ...ARCADE.WIDES[1], 0.5],
-    [5, 5.8, 0.85, BEHIND, 0.5],
+    [2, 3, ...ARCADE.WIDES[1], 0.36],
+    [5, 5.8, 0.85, BEHIND, 0.36],
   ],
   // How many beats the scroll takes it on, after the pause.
-  LONG = 8.46,
+  LONG = 8.66,
+  // Where the song is when the pause begins, and when the scroll takes over.
+  WAITS = -4,
+  GOES = 1.2,
   // Where somebody is who does these jumps one after the other.
   path = (v, from, jumps) => {
     let [x, z] = from,
@@ -616,7 +623,7 @@ export const lineAt = (points, v) =>
 export const arcade = ({ u: [u], held: [h] }) => {
   const { SQUARES, WIDES, START, TAPS, HOLD, LINES, BEGIN } = ARCADE,
     // The pause takes it past the first two notes, the scroll does the rest.
-    v = -4 + 5.4 * h + LONG * u,
+    v = WAITS + (GOES - WAITS) * h + LONG * u,
     jumper = path(v, [-0.85, BEHIND], LEAPS),
     holder = path(v, [1.95, RIM], CROSSES),
     downs = [pressed(v, LEAPS), pressed(v, CROSSES)],
@@ -657,20 +664,6 @@ export const arcade = ({ u: [u], held: [h] }) => {
     // Then they all turn round to the visitor.
     done: over(v, 8.45, 9.1),
   };
-};
-// Nobody stops in the air: once one of these has begun it goes on to its end, wherever the scroll stays. Jumps that overlap are one, and each ends with the light it turns on.
-export const WHOLE = {
-  camera: [SNAP],
-  arcade: [...LEAPS, ...CROSSES]
-    .map(([a, b]) => [a - 1.4, b + 0.15 - 1.4].map((v) => v / LONG))
-    .filter(([a]) => a > -0.01)
-    .sort(([a], [b]) => a - b)
-    .reduce((all, [a, b]) => {
-      const last = all.at(-1);
-      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
-      else all.push([a, b]);
-      return all;
-    }, []),
 };
 // ---- The cloud. Three projects share one base. As long as they are one piece with it, a change that lands on one of them tips them all.
 export const SKY = [-0.6, 5.9, -0.59],
@@ -726,9 +719,9 @@ export const sky = ({ u, held }) => {
     back: over(h, 0.36, 0.7),
     behind: over(a, 0.08, 0.42),
     cross: g,
-    reach: over(h, 0.72, 1) * (1 - over(g, 0.1, 0.9)),
+    reach: cl((h - 0.72) / 0.28) * (1 - over(g, 0.1, 0.9)),
     // They let go when it is down.
-    hang: over(h, 0.72, 1) * (1 - over(a, 0.42, 0.56)),
+    hang: cl((h - 0.72) / 0.28) * (1 - cl((a - 0.42) / 0.14)),
     c,
   };
 };
@@ -826,7 +819,7 @@ export const locks = ({ u: [one, two], held: [, h] }) => {
     checks: [0, 1, 2].map((n) => scan(one, 0.22 + EACH * n, 0.09)),
     safe: [0, 1, 2].map((n) => one > 0.265 + EACH * n),
     // Two of them get down.
-    down: cl(h / 0.5),
+    down: cl((h - 0.1) / 0.4),
     // It is taken back further than it was, out of the way of the other one.
     bad: -WAIT * (1 - glide(h, 0.52, 0.93)) - 2.5 * glide(two, 0.28, 0.5),
     good: WAIT * (1 - glide(two, 0.34, 0.52)),
@@ -917,7 +910,7 @@ export const STAND = {
   throws: [3.7, 3.4],
 };
 export const load = ({ u: [, two], held: [, h], big = 1 }) => {
-  const lands = [cl(h / 0.5), cl((h - 0.38) / 0.54)],
+  const lands = [cl((h - 0.06) / 0.44), cl((h - 0.38) / 0.54)],
     { throws, takes, puts } = STAND,
     goes = glide(two, 0.28, 0.6),
     back = glide(two, 0.68, 0.86),
@@ -1079,6 +1072,164 @@ const TALES = {
 // Where a block of the finished build is at "t" of its story, or nothing if it never moves. "bob" is how high the water lifts what floats, from 0 to 0.14.
 export const story = (fig, tag, [p, q], t, bob = 0) =>
   TALES[fig]?.(tag, p, q, t, bob) ?? null;
+
+// ---- Everything that flies in a story: in which entry ("u") or in which pause ("held"), from when to when, how many seconds that takes, and who it is. Without a number it is no robot, only something that falls.
+// Nobody stops in the air: once a flight has begun it goes on to its end, wherever the scroll stays, and takes as long as such a jump takes. Before it the knees bend, and that belongs to it.
+const aloft = (high) => 0.5 * Math.sqrt(high),
+  fallen = (deep) => 0.25 * Math.sqrt(deep),
+  // The song has a tempo of its own. Each jump there ends with the light it turns on.
+  sung = (who) => (jump) => {
+    const [a, b] = jump,
+      [kind, from, long] =
+        a >= GOES ? ["u", GOES, LONG] : ["held", WAITS, GOES - WAITS],
+      at = (v) => (v - from) / long;
+    return Object.assign(
+      [kind, 0, at(a), at(b), 0, who, at(b + (kind === "u" ? 0.15 : 0))],
+      { lasts: aloft(jump[4]) },
+    );
+  },
+  FLIGHTS = {
+    cloud: [
+      ["held", 0, 0.72, 1, 0.34, 1],
+      ["held", 0, 0.72, 1, 0.34, 2],
+      ["u", 0, 0.42, 0.56, 0.3, 1],
+      ["u", 0, 0.42, 0.56, 0.3, 2],
+      ["u", 0, 0.64, 0.79, 0.35],
+      ["held", 1, 0.42, 0.97, 0.5, 0],
+      ["u", 2, 0.42, 0.55, 0.3],
+      ["u", 2, 0.57, 0.88, 0.6],
+    ],
+    laptop: [
+      ...PUSH.map((s) => ["u", 0, s + 0.045, s + 0.09, 0.2]),
+      ["held", 1, 0.25, 0.7, 0.5, 2],
+      ["u", 1, 0.62, 0.69, aloft(0.22), 2],
+      ["u", 2, 0.14, 0.19, fallen(1.35)],
+      ["u", 2, 0.51, 0.55, fallen(0.94)],
+      ["u", 2, 0.75, 0.81, aloft(0.22), 2],
+    ],
+    bridge: [
+      ["u", 0, 0.02, 0.15, aloft(0.6), 0],
+      ["u", 0, 0.53, 0.65, aloft(0.6), 0],
+      ["held", 2, 0.09, 0.36, aloft(0.95), 1],
+      ["held", 2, 0.38, 0.58, aloft(0.4), 1],
+      ["u", 2, 0.45, 0.68, aloft(0.62), 2],
+    ],
+    stairs: [
+      ...[0.03, 0.26, 0.48, 0.7].map((a) => ["u", 0, a, a + 0.12, 0.32, 3]),
+      ["u", 3, 0.16, 0.38, aloft(0.59), 3],
+      ["u", 3, 0.58, 0.76, aloft(0.24), 3],
+      ["held", 4, 0.75, 0.9, aloft(0.5), 3],
+      ["u", 4, 0.73, 0.81, aloft(0.5), 3],
+    ],
+    camera: [
+      ["held", 0, 0.5, 0.9, 0.44, 3],
+      ["u", 0, SNAP[0], LANDS, 0.42, 0, SNAP[1]],
+      ["again", 0, 0.08, 0.5, 0, 0],
+      ["again", 0, 0.77, 1, 0, 0],
+    ],
+    arcade: [...LEAPS.map(sung(3)), ...CROSSES.map(sung(1))],
+    lock: [
+      // Who leads the story is the last one.
+      ...[3, 0, 1].map((who, n) => [
+        "u",
+        0,
+        0.01 + EACH * n,
+        0.12 + EACH * n,
+        aloft(0.55),
+        who,
+      ]),
+      ["held", 1, 0.1, 0.5, 0.75, 1],
+      ["held", 1, 0.1, 0.5, 0.75, 3],
+      ["u", 1, 0.74, 0.86, aloft(0.4), 2],
+    ],
+    gate: [
+      ["held", 1, 0.06, 0.214, aloft(0.3), 3],
+      ["held", 1, 0.38, 0.569, aloft(0.3), 3],
+      ["u", 1, 0.03, 0.43, aloft(2.45), 0],
+    ],
+  };
+// How long the knees bend before it, as a share of the jump. Not before the flight that comes first has ended, or the two would be one.
+for (const all of Object.values(FLIGHTS))
+  for (const f of all) {
+    const [kind, k, from, to, , who] = f,
+      free = all
+        .filter((o) => o[0] === kind && o[1] === k)
+        .map((o) => from - (o[6] ?? o[3]))
+        .filter((gap) => gap >= 0);
+    f.lead = who === undefined ? 0 : Math.min(0.3 * (to - from), from, ...free);
+  }
+// How far somebody is in a jump: from -1 to 0 the knees bend, from 0 to 1 it is in the air, and 1 is the floor. And how large the jump is, from 0 for a hop to 1.
+export const jumpOf = (fig, who, t) => {
+  for (const f of FLIGHTS[fig] ?? []) {
+    const [kind, k, from, to, secs, by] = f;
+    if (by !== who) continue;
+    // Whoever already stands on the button has no way back.
+    if (kind === "again" && from > 0.5 && t.u[0] > SNAP[0]) continue;
+    const v = kind === "again" ? (t.again ?? 0) : t[kind][k];
+    // Whoever has come to the end of it has landed, whatever the last digits say.
+    if (v > from - f.lead + 1e-4 && v < to - 1e-4)
+      return [
+        v < from ? (v - from) / f.lead : (v - from) / (to - from),
+        cl(((f.lasts ?? (secs || 0.45)) - 0.2) / 0.3),
+      ];
+  }
+  return [1, 0];
+};
+export const airOf = (...of) => jumpOf(...of)[0];
+// The same on the line of the story, as [from, to, pace]. On the stair every step is one: nobody stands between two of them.
+const lines = {},
+  linesOf = (fig) => {
+    if (lines[fig]) return lines[fig];
+    const all = (FLIGHTS[fig] ?? [])
+      .filter(([kind]) => kind !== "again")
+      .map((f) => {
+        const [kind, k, from, to, secs, , till = to] = f,
+          at = (v) =>
+            wayTo(fig, k, 0) +
+            (kind === "u" ? v : (v - 1) * PAUSES[fig][k] * PACE);
+        return [
+          at(from - f.lead),
+          at(till),
+          secs ? (at(to) - at(from)) / secs / PACE : Infinity,
+        ];
+      });
+    if (fig === "stairs") {
+      const fine = 0.004,
+        between = (c) => {
+          const part = c - Math.round(c);
+          return part > 0.1 && part < 0.4;
+        };
+      for (const where of [(s) => s.at, (s) => 5 - s.aside]) {
+        let from = null;
+        for (let w = 0; w <= endOf(fig); w += fine) {
+          const s = career(taleAt(fig, w)),
+            on = s.jumps[3] === 1 && between(where(s));
+          if (on) from ??= w - fine;
+          else if (from !== null) {
+            all.push([from, w, Infinity]);
+            from = null;
+          }
+        }
+      }
+    }
+    return (lines[fig] = all.sort(([a], [b]) => a - b));
+  };
+// Where the next one begins on the way from "w" to "to", if there is any.
+export const nextFlight = (fig, w, to) =>
+  linesOf(fig)
+    .map(([a, b]) => (to > w ? a : b))
+    .filter((v) => (v - w) * (v - to) < 0 && Math.abs(v - w) > 1e-3)
+    .sort((a, b) => Math.abs(a - w) - Math.abs(b - w))[0] ?? to;
+// The flight that is under way at "w", with its end and its pace. Those that overlap are one.
+export const airborne = (fig, w) => {
+  let to = w,
+    fast = Infinity;
+  for (const [a, b, v] of linesOf(fig)) {
+    if (a < w - 1e-4 && b > w + 1e-4) fast = Math.min(fast, v);
+    if (a < to - 1e-4 && b > to + 1e-4) to = b;
+  }
+  return to > w ? { to, fast } : null;
+};
 
 // A direct route: the same recorded fall as usual, then a lift from that rubble into any later build.
 export function directLeg(F, target, r) {

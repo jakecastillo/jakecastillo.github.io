@@ -1,6 +1,6 @@
 // What nobody sees by scrolling through once: no block jumps where one entry ends and the next begins, the blocks of a story are home when the build falls, whoever jumps to the end still sees the story, a change that fails its check does not ship and comes back, the scan lets in only what is good, and the letter reaches the visitor without going through anything.
 import { launch, rulers, run, screens, visit } from "./page.mjs";
-import { ARCADE, arcade } from "../src/motion.mjs";
+import { ARCADE, STAIR, arcade } from "../src/motion.mjs";
 const b = await launch(),
   bad = [];
 const open = async (say) => {
@@ -47,10 +47,10 @@ const hurry = async (p, say, from, id, seen) => {
     [id, String(seen)],
   );
   if (up < 6) say("whoever jumps to its end does not see its story");
-  // It may wait 1.6 seconds for a robot in its way, but no longer. Once it has begun it goes straight on.
+  // It may wait 1.6 seconds for a robot in its way, but no longer. Once it has begun it goes straight on: what was skipped in about a second, and the last entry at the pace at which somebody jumps and walks.
   if (!start || start > 1.7 * 60)
     say(`its story begins ${start} pictures after a jump to its end`);
-  if (!end || end - start > 2.4 * 60)
+  if (!end || end - start > 3.7 * 60)
     say(`its story takes ${end - start} pictures after a jump to its end`);
 };
 // Slowly over every border between two entries, there and back: no block may jump.
@@ -143,6 +143,70 @@ const tale = (from, id, seen, limit) => async () => {
   await borders(p, say, id, limit);
   await home(p, say, id);
   await hurry(p, say, from, id, seen);
+};
+// Wherever the scroll stays, everybody stands on something, and a jump takes as long as a jump does, however fast somebody scrolls.
+const stops = (half) => async () => {
+  const say = (t) => bad.push(t),
+    p = await open(say);
+  for (const id of (await p.evaluate(() => test.cast())).filter(
+    (_, n) => n % 2 === half,
+  )) {
+    const { hang, steps, times } = await p.evaluate((id) => {
+      const q = test.secs.find((s) => s.el.id === id).steps,
+        { all } = test.crew,
+        hang = [],
+        steps = [],
+        times = [],
+        to = (k, u) => scrollTo(0, q[k].from + (q[k].to - q[k].from) * u);
+      to(0, 0.005);
+      skip(620, () => {});
+      const since = [0, 0, 0, 0],
+        look = () =>
+          test.air().forEach((k, n) => {
+            if (k > 0 && k < 1) since[n]++;
+            else if (since[n]) {
+              times.push([n, since[n] / 60]);
+              since[n] = 0;
+            }
+          });
+      for (let k = 0; k < q.length; k++)
+        for (let u = 0.02; u < 0.99; u += 0.05) {
+          to(k, u);
+          // The last moments are for the knees. At the beginning of an entry there may be a long way to walk first.
+          skip(u < 0.05 ? 150 : 70, look);
+          test.air().forEach((v, n) => {
+            if (v < 1 || Math.abs(all[n].squash - 1) > 0.01)
+              hang.push(`${n} at ${k + 1}/${u.toFixed(2)}`);
+          });
+          steps.push([k, u, all[3].y]);
+        }
+      // The same in one go.
+      to(0, 0.005);
+      skip(400, () => {});
+      since.fill(0);
+      for (let k = 0; k < q.length; k++) {
+        to(k, 0.98);
+        skip(200, look);
+      }
+      return { hang, steps, times };
+    }, id);
+    if (hang.length) say(`${id}: robots stop in a jump: ${hang}`);
+    for (const [n, secs] of times)
+      if (secs < 0.16 || secs > 1)
+        say(`${id}: robot ${n} jumps for ${secs.toFixed(2)} seconds`);
+    // On the stair everybody stands on a step, once the belts are behind them.
+    if (id === "history" || id === "credentials")
+      for (const [k, u, y] of steps) {
+        if (id === "history" && !k && u < 0.85) continue;
+        const off = Math.min(
+          ...Array.from({ length: 16 }, (_, n) => Math.abs(STAIR.top(n) - y)),
+        );
+        if (off > 0.03)
+          say(
+            `${id}: at ${k + 1}/${u.toFixed(2)} somebody floats ${off.toFixed(2)} above a step`,
+          );
+      }
+  }
 };
 await run(
   "story",
@@ -298,6 +362,9 @@ await run(
         if (high) say(`${id}: ${high} robots stay in the air afterwards`);
       }
     },
+    // In two halves, because it takes its time.
+    stops: stops(0),
+    stops2: stops(1),
     // The last entry, with the hole that is found and the arrow that says no.
     laptop: tale("security", "ai-work", () => {
       const [, , c] = test.tale().u;
@@ -432,7 +499,7 @@ await run(
           document.getElementById("push").click();
           let alone = 0,
             again = 0;
-          skip(600, () => {
+          skip(780, () => {
             if (test.busy()) return;
             again = test.lit().filter((v) => v > 0.5).length;
             if (again && !test.crew.all.every((m) => m.on)) alone++;

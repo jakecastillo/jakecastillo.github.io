@@ -493,7 +493,7 @@ export function parts({ u, held }) {
             (1 - between(two, 0.53, 0.57)) +
           between(reads, 0, 0.06) * (1 - between(reads, 0.86, 1)),
       },
-      0.95 * hop(reads, 0, 0.36) + 0.4 * hop(reads, 0.38, 0.58),
+      0.95 * hop(reads, 0.09, 0.36) + 0.4 * hop(reads, 0.38, 0.58),
     ),
     on(
       mix(6.7, 3.75, near) - 4.01 * goes,

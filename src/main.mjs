@@ -19,7 +19,10 @@ import {
   wayTo,
   endOf,
   taleAt,
-  WHOLE,
+  airOf,
+  jumpOf,
+  nextFlight,
+  airborne,
   story,
   seats,
   rowAt,
@@ -3229,18 +3232,58 @@ const before = (s) =>
   begins = (b) =>
     b.s.look === "stairs" && nth(b) ? wayTo("stairs", nth(b) - 1, 1) : 0;
 // How far the story of a build has come. It follows the scroll through all the entries, never faster than one can watch.
-const tale = { w: 0, to: 0 };
+const tale = { w: 0, to: 0 },
+  // Nobody runs faster than this, in blocks a second.
+  SPRINT = 7,
+  CLIMB = 4.5;
+// How far the one who runs fastest gets between two places of the story.
+function covered(fig, ...ends) {
+  const { parts } = SETS[fig] ?? {};
+  if (!parts) return 0;
+  const [a, b] = ends.map((w) => {
+    const t = { ...moment(fig), ...taleAt(fig, w) };
+    return parts(t).map((p, n) => [p.foot, airOf(fig, n, t)]);
+  });
+  return Math.max(
+    ...a.map(([[x, z], air], n) => {
+      const [[X, Z], then] = b[n];
+      return air === 1 && then === 1 ? Math.hypot(X - x, Z - z) : 0;
+    }),
+  );
+}
 function tell(fig, k, u, go, dt) {
   if (!PAUSES[fig]) return;
   // Without motion every entry shows how it ends.
-  const jump = WHOLE[fig]?.find(([from, to]) => u > from && u < to);
-  tale.to = wayTo(fig, k, still ? 1 : (jump?.[1] ?? u));
+  tale.to = wayTo(fig, k, still ? 1 : u);
+  if (!still) tale.to = airborne(fig, tale.to)?.to ?? tale.to;
   // While a picture is taken that somebody has asked for, the rest waits.
   if (trip.v && !still) return;
-  const gap = tale.to - tale.w,
-    most = PACE * dt * paceOf(fig, tale.w, Math.abs(gap));
+  const gap = tale.to - tale.w;
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
-  else if (go) tale.w += cl(gap * (1 - Math.exp(-dt / 0.08)), -most, most);
+  else if (go) {
+    const way = Math.sign(gap),
+      // A jump takes its time, and is not slower for somebody who scrolls slowly.
+      fly = airborne(fig, tale.w + way * 2e-4),
+      // What lies before the entry they have come to, with its pause, or behind it on the way back with the pause between: whoever has skipped that sees it in short, and only the last entry as it is.
+      left =
+        way > 0
+          ? wayTo(fig, k, 0) - PAUSES[fig][k] * PACE - tale.w
+          : tale.w - wayTo(fig, k, 1) - (PAUSES[fig][k + 1] ?? 0) * PACE,
+      skips = Math.max(1, 20 * left - 2),
+      most =
+        PACE *
+        dt *
+        Math.min(
+          (fly?.fast ?? Infinity) * skips,
+          paceOf(fig, tale.w, Math.abs(gap)),
+        ),
+      step = cl(fly ? gap : gap * (1 - Math.exp(-dt / 0.08)), -most, most),
+      // Never past the place where somebody begins to jump.
+      next = nextFlight(fig, tale.w, tale.w + step),
+      far = covered(fig, tale.w, next),
+      may = (fig === "stairs" ? CLIMB : SPRINT) * skips * dt;
+    tale.w += (next - tale.w) * Math.min(1, may / Math.max(far, 1e-6));
+  }
 }
 // The same for whoever plays in it, with how large they are, and how far the picture has come that somebody has asked for.
 const moment = (fig) => ({
@@ -3264,13 +3307,12 @@ function strike(fig, t) {
     return;
   }
   // Whoever asks for a picture gets it as soon as everybody is in it and nobody is in the air.
-  const [[from, to]] = WHOLE.camera,
-    stands = t.u[0] <= from || t.u[0] >= to - 0.005;
+  const stands = !airborne("camera", tale.w);
   if (trip.asked && clear_ && t.held[0] === 1 && stands && !trip.v) {
     trip.asked = false;
     trip.run = animate(trip, {
       v: { from: 0.001, to: 1 },
-      duration: 1150,
+      duration: 1350,
       ease: "linear",
       onComplete: () => (trip.v = 0),
     });
@@ -3309,7 +3351,10 @@ function perform(fig) {
       if (!m.on && !m.fly && !m.down && !m.hidden) crew.stop(m);
   }
   for (const m of crew.all) {
-    const part = () => SETS[fig].parts(moment(fig))[m.n];
+    const part = () => {
+      const t = moment(fig);
+      return { ...SETS[fig].parts(t)[m.n], jump: jumpOf(fig, m.n, t) };
+    };
     if (still) crew.pose(m, part);
     else if (m.hidden && !m.job && !m.busy) m.job = crew.emerge(m, null);
     else if (!m.job && !m.on && !m.down && !m.fly && !m.hidden && !m.load)
@@ -6270,6 +6315,12 @@ window.test = {
   spill: () => U.uSp.value.z,
   // How far the story of the build has come.
   tale: () => taleAt(goal.s.look, tale.w),
+  // How far each robot is in a jump of the story: 1 is on its feet.
+  air: () => {
+    const fig = goal.s.look,
+      t = moment(fig);
+    return crew.all.map((m) => (m.on ? airOf(fig, m.n, t) : 1));
+  },
   // The sections in which every robot has a part.
   // How much of a block is hidden under the shaped pieces of its build.
   under: (fig, i) => 1 - bare(fig, M.tags[fig]?.[i]),

@@ -394,7 +394,7 @@ export function parts(t) {
       return {
         at: [
           mix(X + x, hx, aside),
-          mix(SLIDE.high, hy - ARMS, h.hang) + 0.3 * sin(PI * h.hang),
+          mix(SLIDE.high, hy - ARMS, h.hang) + 1.2 * h.hang * (1 - h.hang),
           mix(SLIDE.z, Z + 1.75, aside),
         ],
         yaw: aside > 0.5 ? PI : -side * HALF,
