@@ -477,9 +477,11 @@ const leap = (u, from, to) => {
   const k = cl((u - from) / (to - from));
   return 4 * k * (1 - k);
 };
+// From where it jumps until the button is down and the flash has gone off. Nobody stops in the air: once begun, this goes on to its end, wherever the scroll stays.
+export const WHOLE = { camera: [0.1, 0.34] };
 // "again" is how far the same thing has come that somebody has asked for with the button beside the words, from 0 to 1.
 export const camera = ({ u: [u], held: [h], again = 0 }) => {
-  const there = over(u, 0.1, 0.28),
+  const there = over(u, WHOLE.camera[0], 0.28),
     // Whoever stands on the button jumps up from it, and whoever does not comes over and goes back.
     comes = over(again, 0.08, 0.5) * (1 - over(again, 0.8, 1)),
     lands = over(again, 0.52, 0.58);
@@ -491,7 +493,7 @@ export const camera = ({ u: [u], held: [h], again = 0 }) => {
     pose: h > 0.92,
     on: Math.max(there, comes),
     jump:
-      0.75 * leap(u, 0.1, 0.28) +
+      0.75 * leap(u, WHOLE.camera[0], 0.28) +
       0.95 * leap(again, 0.08, 0.5) +
       0.6 * (1 - there) * leap(again, 0.8, 1),
     down:

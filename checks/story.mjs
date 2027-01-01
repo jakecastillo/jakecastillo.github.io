@@ -326,7 +326,7 @@ await run(
             out = {};
           to(0.02, 700);
           out.posing = test.crew.all.every((m) => m.on);
-          out.early = to(0.2, 120);
+          out.early = to(0.08, 120);
           const high = [];
           let was = 0;
           out.lens = true;
@@ -336,18 +336,28 @@ await run(
               out.lens &&= faces().every((c) => c < -0.97);
             was = test.flare.v;
           };
-          out.first = to(0.95, 240, () => {
+          // Whoever stops scrolling in the middle of the jump sees all of it, and nobody hangs in the air.
+          out.first = to(0.2, 240, () => {
             high.push(who.y);
             look();
           });
+          const lands = high.at(-1);
+          const { hidden } = document.getElementById("print");
+          document.getElementById("shoot").click();
+          out.midway = to(0.2, 240, look);
+          out.print = hidden && !document.getElementById("print").hidden;
+          out.stands = Math.abs(who.y - lands) < 0.01;
+          for (let u = 0.1; u < 1; u += 0.03) {
+            to(u, 90);
+            out.stands &&= Math.abs(who.y - lands) < 0.01;
+          }
+          to(0.95, 120);
           out.turned = faces().every((c) => c > 0.9);
           out.jumps = Math.max(...high) - high.at(-1);
           out.still = to(0.95, 600);
           out.back = to(0.05, 240);
-          const { hidden } = document.getElementById("print");
           document.getElementById("shoot").click();
           out.asked = to(0.05, 240);
-          out.print = hidden && !document.getElementById("print").hidden;
           // And whoever did it is back beside the button.
           out.home = Math.abs(who.z + 0.62) < 0.01;
           // The same at the end, where they have turned round to the visitor already.
@@ -361,6 +371,8 @@ await run(
         ["posing", true],
         ["early", 0],
         ["first", 1],
+        ["midway", 1],
+        ["stands", true],
         ["still", 0],
         ["back", 0],
         ["asked", 1],

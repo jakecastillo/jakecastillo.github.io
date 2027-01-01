@@ -19,6 +19,7 @@ import {
   wayTo,
   endOf,
   taleAt,
+  WHOLE,
   story,
   seats,
   rowAt,
@@ -3232,7 +3233,10 @@ const tale = { w: 0, to: 0 };
 function tell(fig, k, u, go, dt) {
   if (!PAUSES[fig]) return;
   // Without motion every entry shows how it ends.
-  tale.to = wayTo(fig, k, still ? 1 : u);
+  const [from, to] = WHOLE[fig] ?? [1, 0];
+  tale.to = wayTo(fig, k, still ? 1 : u > from && u < to ? to : u);
+  // While a picture is taken that somebody has asked for, the rest waits.
+  if (trip.v && !still) return;
   const gap = tale.to - tale.w,
     most = PACE * dt * paceOf(fig, tale.w, Math.abs(gap));
   if (still || Math.abs(gap) < 0.002) tale.w = tale.to;
@@ -3259,8 +3263,10 @@ function strike(fig, t) {
     if (more && !still) knock(0.7, 1 + 0.25 * n);
     return;
   }
-  // Whoever asks for a picture gets it as soon as everybody is in it.
-  if (trip.asked && clear_ && t.held[0] === 1 && !trip.v) {
+  // Whoever asks for a picture gets it as soon as everybody is in it and nobody is in the air.
+  const [from, to] = WHOLE.camera,
+    stands = t.u[0] <= from || t.u[0] >= to - 0.005;
+  if (trip.asked && clear_ && t.held[0] === 1 && stands && !trip.v) {
     trip.asked = false;
     trip.run = animate(trip, {
       v: { from: 0.001, to: 1 },
